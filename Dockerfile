@@ -3,8 +3,7 @@ FROM node:20-alpine
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --omit=dev
+RUN npm ci --omit=dev
 
 COPY src ./src
 COPY public ./public

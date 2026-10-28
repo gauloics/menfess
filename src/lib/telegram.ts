@@ -62,14 +62,27 @@ export async function installBaseBot(baseSlug: string, token: string) {
   return { me, secret };
 }
 
-export async function sendOpenForm(token: string, chatId: number, slug: string) {
+function formKeyboard(slug: string) {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
+  return {
+    inline_keyboard: [[{ text: "Buka form", web_app: { url: `${publicUrl}/?base=${encodeURIComponent(slug)}` } }]],
+  };
+}
+
+export async function sendBotGuidance(
+  token: string,
+  chatId: number,
+  slug: string,
+  input: { hasX: boolean; notice?: string },
+) {
+  const text = input.notice
+    ? input.notice
+    : input.hasX
+      ? "Kirim menfess lewat form, bukan lewat chat ini."
+      : "Belum taut akun X. Buka form, ketuk Buka login X (browser sistem). Cadangan: di web masuk X, buat kode, lalu kirim /tautan 123456 di sini. Menfess dari chat tidak diterima.";
   await botCall(token, "sendMessage", {
     chat_id: chatId,
-    text: "Kirim menfess lewat form, bukan lewat chat ini.",
-    reply_markup: {
-      keyboard: [[{ text: "Buka form", web_app: { url: `${publicUrl}/?base=${encodeURIComponent(slug)}` } }]],
-      resize_keyboard: true,
-    },
+    text,
+    reply_markup: formKeyboard(slug),
   });
 }
