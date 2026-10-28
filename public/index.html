@@ -39,20 +39,11 @@
           <p class="meta" id="stat-identities"></p>
           <div id="pay-box" hidden>
             <p class="meta" id="pay-help" style="margin-top: 0.8rem"></p>
-            <p class="meta" id="pay-warn">Pesan dukungan di Trakteer wajib berisi kode. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.</p>
             <div class="row" style="margin-top: 0.6rem">
               <button type="button" class="btn" id="pay-code-btn">Buat kode bayar</button>
-              <a class="ghost btn" id="pay-page" href="#" target="_blank" rel="noopener">Buka Trakteer</a>
-            </div>
-            <div class="row" style="margin-top: 0.7rem">
-              <p class="stat" id="pay-code" style="margin: 0; font-size: 1.35rem"></p>
-              <button type="button" class="ghost" id="pay-copy" hidden>Salin kode</button>
+              <button type="button" class="ghost" id="pay-help-btn">Bantuan</button>
             </div>
             <p id="pay-msg" class="msg"></p>
-            <label for="pay-email" style="margin-top: 0.9rem">Email yang kamu isi di Trakteer</label>
-            <input id="pay-email" type="email" autocomplete="email" placeholder="nama@email.com" />
-            <button type="button" class="ghost" id="pay-claim" style="margin-top: 0.6rem">Klaim donasi tanpa kode</button>
-            <p id="pay-claim-msg" class="msg"></p>
           </div>
         </section>
 
@@ -99,7 +90,30 @@
         </div>
       </div>
     </div>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <div id="pay-pop" class="gate" hidden>
+      <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="pay-pop-title">
+        <h2 id="pay-pop-title" style="margin-top: 0">Kode bayar</h2>
+        <p class="stat" id="pay-code" style="margin: 0.4rem 0"></p>
+        <p class="meta">Tempel kode ini di pesan dukungan Trakteer sebelum bayar. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami. Klaim kredit tanpa kode hanya bisa jika pembayaran login Trakteer dan mencentang email.</p>
+        <div class="row" style="margin-top: 1rem">
+          <button type="button" class="ghost" id="pay-copy">Salin kode</button>
+          <a class="btn" id="pay-page" href="#" target="_blank" rel="noopener">Buka Trakteer</a>
+        </div>
+        <p id="pay-pop-msg" class="msg"></p>
+        <button type="button" class="ghost" id="pay-pop-close" style="margin-top: 0.8rem">Tutup</button>
+      </div>
+    </div>
+    <div id="help-pop" class="gate" hidden>
+      <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="help-pop-title">
+        <h2 id="help-pop-title" style="margin-top: 0">Bantuan kredit</h2>
+        <p class="meta">Hanya transaksi Trakteer yang login dan mencentang email yang dapat diklaim. Isi email yang sama. Klaim tanpa bukti kuat akan diabaikan. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.</p>
+        <label for="pay-email" style="margin-top: 0.8rem">Email di Trakteer</label>
+        <input id="pay-email" type="email" autocomplete="email" placeholder="nama@email.com" />
+        <button type="button" id="pay-claim" style="margin-top: 0.6rem">Klaim donasi tanpa kode</button>
+        <p id="pay-claim-msg" class="msg"></p>
+        <button type="button" class="ghost" id="help-pop-close" style="margin-top: 0.8rem">Tutup</button>
+      </div>
+    </div>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

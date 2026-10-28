@@ -195,15 +195,28 @@ $("gate-claim-btn")?.addEventListener("click", async () => {
 
 $("pay-code-btn")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/pay-code", { method: "POST" });
-  $("pay-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  $("pay-msg").className = `msg ${res.ok ? "" : "err"}`;
   if (!res.ok) {
     $("pay-msg").textContent = data.message || "Gagal membuat kode.";
     return;
   }
+  $("pay-msg").textContent = "";
   $("pay-code").textContent = data.code;
-  $("pay-copy").hidden = false;
-  $("pay-msg").textContent =
-    "Tempel kode itu di pesan dukungan Trakteer. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.";
+  if (data.page_url) $("pay-page").href = data.page_url;
+  $("pay-pop-msg").textContent = "";
+  $("pay-pop").hidden = false;
+});
+
+$("pay-pop-close")?.addEventListener("click", () => {
+  $("pay-pop").hidden = true;
+});
+
+$("pay-help-btn")?.addEventListener("click", () => {
+  $("help-pop").hidden = false;
+});
+
+$("help-pop-close")?.addEventListener("click", () => {
+  $("help-pop").hidden = true;
 });
 
 $("pay-copy")?.addEventListener("click", async () => {
@@ -211,11 +224,11 @@ $("pay-copy")?.addEventListener("click", async () => {
   if (!code) return;
   try {
     await navigator.clipboard.writeText(code);
-    $("pay-msg").className = "msg ok";
-    $("pay-msg").textContent = "Kode tersalin. Tempel di pesan dukungan sebelum bayar.";
+    $("pay-pop-msg").className = "msg ok";
+    $("pay-pop-msg").textContent = "Kode tersalin. Tempel di pesan dukungan sebelum bayar.";
   } catch {
-    $("pay-msg").className = "msg err";
-    $("pay-msg").textContent = "Salin manual: " + code;
+    $("pay-pop-msg").className = "msg err";
+    $("pay-pop-msg").textContent = "Salin manual: " + code;
   }
 });
 
@@ -284,7 +297,7 @@ if (!pathBase) {
     const pay = me.data.pay || {};
     if (pay.enabled && pay.page_url) {
       $("pay-box").hidden = false;
-      $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit. Salin kode, tempel di pesan dukungan, baru bayar.`;
+      $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit.`;
       $("pay-page").href = pay.page_url;
     }
   }

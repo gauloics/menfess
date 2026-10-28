@@ -259,7 +259,7 @@ auth.post("/me/pay-claim", requireSender, async (c) => {
     message:
       result.matched > 0
         ? `Kredit +${result.credited}.`
-        : `Tidak ada donasi sukses tanpa kode untuk email itu (7 hari terakhir). ${FORGOT_MSG}`,
+        : `Tidak ada donasi sukses tanpa kode untuk email itu (7 hari terakhir). Hanya transaksi login Trakteer yang mencentang email yang diproses. Klaim tanpa bukti kuat diabaikan. ${FORGOT_MSG}`,
   });
 });
 
