@@ -53,7 +53,7 @@ export const errorCatalog = {
   LINK_X_REQUIRED: {
     http: 403,
     retryable: false,
-    message: "Pengguna Telegram wajib menautkan akun X. Masuk di web dengan X, buat kode taut, lalu masukkan di sini.",
+    message: "Pengguna Telegram wajib menautkan akun X. Buka login X di browser, atau masukkan kode taut.",
   },
   LINK_NOT_X: {
     http: 400,

@@ -49,6 +49,32 @@ export async function issueLinkCode(accountId: string) {
   throw new ApiError("UNAVAILABLE");
 }
 
+export async function mergeAccountInto(sourceAccountId: string, targetAccountId: string) {
+  if (sourceAccountId === targetAccountId) return;
+  const [source] = await db.select().from(accounts).where(eq(accounts.id, sourceAccountId)).limit(1);
+  const [target] = await db.select().from(accounts).where(eq(accounts.id, targetAccountId)).limit(1);
+  if (!source || !target) throw new ApiError("UNAVAILABLE");
+  await db
+    .update(accounts)
+    .set({ credits: target.credits + source.credits })
+    .where(eq(accounts.id, targetAccountId));
+  await db.update(senders).set({ accountId: targetAccountId }).where(eq(senders.accountId, sourceAccountId));
+  await db.delete(linkCodes).where(eq(linkCodes.accountId, sourceAccountId));
+  await db.delete(accounts).where(eq(accounts.id, sourceAccountId));
+}
+
+export async function linkXSenderToTelegram(telegramSenderId: string, xSenderId: string) {
+  const [telegram] = await db.select().from(senders).where(eq(senders.id, telegramSenderId)).limit(1);
+  const [xSender] = await db.select().from(senders).where(eq(senders.id, xSenderId)).limit(1);
+  if (!telegram || telegram.channel !== "telegram" || !xSender || xSender.channel !== "x") {
+    throw new ApiError("AUTH_X_DENIED");
+  }
+  const tgAcc = await ensureAccount(telegram);
+  const xAcc = await ensureAccount(xSender);
+  await mergeAccountInto(xAcc.account.id, tgAcc.account.id);
+  return ensureAccount(tgAcc.sender);
+}
+
 export async function claimLinkCode(currentSenderId: string, code: string) {
   const [row] = await db.select().from(linkCodes).where(eq(linkCodes.code, code.trim())).limit(1);
   if (!row || row.expiresAt <= new Date()) throw new ApiError("LINK_INVALID");
@@ -57,20 +83,11 @@ export async function claimLinkCode(currentSenderId: string, code: string) {
   const { sender, account } = await ensureAccount(me);
   if (sender.accountId === row.accountId) throw new ApiError("LINK_SAME");
 
-  const sourceId = row.accountId;
-  const targetId = account.id;
   if (sender.channel === "telegram") {
-    const sourceIdentities = await db.select({ channel: senders.channel }).from(senders).where(eq(senders.accountId, sourceId));
+    const sourceIdentities = await db.select({ channel: senders.channel }).from(senders).where(eq(senders.accountId, row.accountId));
     if (!sourceIdentities.some((s) => s.channel === "x")) throw new ApiError("LINK_NOT_X");
   }
-  const [source] = await db.select().from(accounts).where(eq(accounts.id, sourceId)).limit(1);
-  await db
-    .update(accounts)
-    .set({ credits: account.credits + (source?.credits ?? 0) })
-    .where(eq(accounts.id, targetId));
-  await db.update(senders).set({ accountId: targetId }).where(eq(senders.accountId, sourceId));
-  await db.delete(linkCodes).where(eq(linkCodes.accountId, sourceId));
-  await db.delete(accounts).where(eq(accounts.id, sourceId));
+  await mergeAccountInto(row.accountId, account.id);
   await db.delete(linkCodes).where(eq(linkCodes.code, row.code));
   return ensureAccount(sender);
 }

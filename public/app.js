@@ -69,6 +69,7 @@ function paintAuth() {
 paintAuth();
 paintLinkCard();
 if (pathBase && authed && !me.data.needs_x_link) $("link-card").hidden = true;
+if (authed && me.data.needs_x_link) watchXLink();
 
 function paintLinkCard() {
   const card = $("link-card");
@@ -80,11 +81,14 @@ function paintLinkCard() {
   const ids = me.data.identities || [];
   const channels = ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ");
   const needsX = Boolean(me.data.needs_x_link);
+  const openX = $("open-x-link");
   $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Akun tertaut";
+  if (openX) openX.hidden = !(needsX && tg?.initData);
   if (needsX) {
-    $("link-status").textContent =
-      "Kirim dari Telegram hanya setelah akun X tertaut. Buka situs di browser, masuk dengan X, buat kode taut, lalu masukkan di sini.";
-    $("claim-label").textContent = "Kode dari web (setelah masuk X)";
+    $("link-status").textContent = tg?.initData
+      ? "Ketuk Buka login X. Telegram membuka browser; masuk dengan X, lalu kembali ke Mini App."
+      : "Kirim dari Telegram hanya setelah akun X tertaut. Buka login X di browser, atau masukkan kode taut.";
+    $("claim-label").textContent = "Atau kode dari web (setelah masuk X)";
     $("make-code").hidden = true;
   } else if (me.data.channel === "x") {
     $("link-status").textContent = channels.includes("Telegram")
@@ -115,9 +119,41 @@ $("make-code")?.addEventListener("click", async () => {
   $("link-msg").textContent = "Kode siap.";
 });
 
+async function startTelegramXLink() {
+  const { res, data } = await api("/v1/me/x-link/start", { method: "POST" });
+  if (res.ok && data.already) {
+    location.reload();
+    return;
+  }
+  if (!res.ok || !data.authorize_url) {
+    const msg = data.message || "Gagal membuka login X.";
+    if ($("gate-claim-msg")) {
+      $("gate-claim-msg").className = "msg err";
+      $("gate-claim-msg").textContent = msg;
+    }
+    setMsg(msg, false);
+    return;
+  }
+  if (tg?.openLink) tg.openLink(data.authorize_url, { try_instant_view: false });
+  else window.open(data.authorize_url, "_blank", "noopener");
+}
+
+function watchXLink() {
+  if (!tg?.initData || !me.data.needs_x_link) return;
+  const tick = async () => {
+    const next = await api("/v1/me");
+    if (next.res.ok && !next.data.needs_x_link) location.reload();
+  };
+  setInterval(tick, 2500);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") tick();
+  });
+}
+
 function openGate() {
   const gate = $("gate");
   const login = $("gate-login");
+  const openX = $("gate-open-x");
   const claimWrap = $("gate-claim-wrap");
   login.href = loginHref();
   if (!authed) {
@@ -126,22 +162,21 @@ function openGate() {
       "Untuk mengirim menfess ke base ini kamu harus masuk dengan akun X. Identitas tidak dipublikasikan.";
     claimWrap.hidden = true;
     login.hidden = false;
+    openX.hidden = true;
   } else {
     $("gate-title").textContent = "Tautkan akun X";
-    $("gate-body").textContent =
-      "Pengguna Telegram wajib menautkan X. Buka situs ini di browser, masuk dengan X, buat kode taut, lalu masukkan kodenya di sini.";
+    $("gate-body").textContent = tg?.initData
+      ? "Ketuk Buka login X. Telegram membuka browser sistem; masuk dengan X, lalu kembali ke sini."
+      : "Pengguna Telegram wajib menautkan X. Buka login X di browser, atau masukkan kode taut 6 digit.";
     claimWrap.hidden = false;
     login.hidden = Boolean(tg?.initData);
+    openX.hidden = !tg?.initData;
   }
   gate.hidden = false;
-  if (tg?.showPopup) {
-    tg.showPopup({
-      title: $("gate-title").textContent,
-      message: $("gate-body").textContent,
-      buttons: [{ type: "ok", text: "Mengerti" }],
-    });
-  }
 }
+
+$("gate-open-x")?.addEventListener("click", startTelegramXLink);
+$("open-x-link")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
   $("gate").hidden = true;

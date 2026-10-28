@@ -22,7 +22,7 @@ import { isAllowlistedAdmin, saveAdminXTokens, upsertAllowlistedAdmin } from "..
 import { saveBaseXAccount } from "../lib/base-x.js";
 import { sha256 } from "../lib/crypto.js";
 import { safeReturnTo } from "../lib/urls.js";
-import { accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode } from "../lib/accounts.js";
+import { accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
 import { ApiError } from "../lib/errors.js";
 import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -80,6 +80,16 @@ auth.get("/auth/x/callback", async (c) => {
   await db.delete(oauthStates).where(eq(oauthStates.id, row.id));
   const tokens = await exchangeCode(code, row.codeVerifier);
   const user = await fetchXUser(tokens.accessToken);
+
+  if (row.purpose === "telegram_link" && row.senderId) {
+    const xSender = await upsertSender("x", user.id, {
+      displayName: user.name,
+      handle: user.username,
+      avatarUrl: user.avatarUrl,
+    });
+    await linkXSenderToTelegram(row.senderId, xSender.id);
+    return c.redirect("/linked", 302);
+  }
 
   if (row.purpose === "sender_login") {
     const sender = await upsertSender("x", user.id, {
@@ -212,6 +222,27 @@ auth.get("/me", requireSender, async (c) => {
       id: sender.platformSubject,
     },
   });
+});
+
+auth.post("/me/x-link/start", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  if (actor.channel !== "telegram") throw new ApiError("LINK_SAME");
+  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
+  const { account } = await ensureAccount(sender!);
+  if (await accountHasX(account.id)) return c.json({ ok: true, already: true });
+  const { verifier, challenge } = pkcePair();
+  const state = newOAuthState();
+  await db.insert(oauthStates).values({
+    id: crypto.randomUUID(),
+    purpose: "telegram_link",
+    state,
+    codeVerifier: verifier,
+    returnTo: "/linked",
+    senderId: sender!.id,
+    expiresAt: new Date(Date.now() + 10 * 60_000),
+  });
+  return c.json({ ok: true, authorize_url: authorizeUrl({ state, challenge }) });
 });
 
 auth.post("/me/link-code", requireSender, async (c) => {

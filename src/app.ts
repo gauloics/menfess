@@ -53,6 +53,7 @@ app.onError((err, c) => {
 
 app.get("/", async (c) => c.html(await page("index.html")));
 app.get("/b/:slug", async (c) => c.html(await page("index.html")));
+app.get("/linked", async (c) => c.html(await page("linked.html")));
 app.get("/admin", async (c) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   return c.html(await page("admin.html"));

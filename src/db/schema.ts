@@ -212,6 +212,7 @@ export const oauthStates = pgTable("oauth_states", {
   codeVerifier: text("code_verifier").notNull(),
   returnTo: text("return_to"),
   baseId: uuid("base_id").references(() => bases.id, { onDelete: "cascade" }),
+  senderId: uuid("sender_id").references(() => senders.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

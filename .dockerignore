@@ -1,6 +1,12 @@
-node_modules
 .git
+.gitignore
 .env
+.env.*
+node_modules
 dist
 *.log
 .DS_Store
+docker-compose.yml
+railway.toml
+*.md
+src/**/*.test.ts

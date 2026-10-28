@@ -3,10 +3,8 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-startCommand = "npm start"
-preDeployCommand = ["npm run db:migrate"]
 healthcheckPath = "/v1/health"
-healthcheckTimeout = 120
+healthcheckTimeout = 60
 sleepApplication = false
 numReplicas = 1
 restartPolicyType = "ON_FAILURE"
