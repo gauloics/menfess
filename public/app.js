@@ -115,6 +115,49 @@ $("make-code")?.addEventListener("click", async () => {
   $("link-msg").textContent = "Kode siap.";
 });
 
+function openGate() {
+  const gate = $("gate");
+  const login = $("gate-login");
+  const claimWrap = $("gate-claim-wrap");
+  login.href = loginHref();
+  if (!authed) {
+    $("gate-title").textContent = "Masuk dengan X";
+    $("gate-body").textContent =
+      "Untuk mengirim menfess ke base ini kamu harus masuk dengan akun X. Identitas tidak dipublikasikan.";
+    claimWrap.hidden = true;
+    login.hidden = false;
+  } else {
+    $("gate-title").textContent = "Tautkan akun X";
+    $("gate-body").textContent =
+      "Pengguna Telegram wajib menautkan X. Buka situs ini di browser, masuk dengan X, buat kode taut, lalu masukkan kodenya di sini.";
+    claimWrap.hidden = false;
+    login.hidden = Boolean(tg?.initData);
+  }
+  gate.hidden = false;
+  if (tg?.showPopup) {
+    tg.showPopup({
+      title: $("gate-title").textContent,
+      message: $("gate-body").textContent,
+      buttons: [{ type: "ok", text: "Mengerti" }],
+    });
+  }
+}
+
+$("gate-dismiss")?.addEventListener("click", () => {
+  $("gate").hidden = true;
+  setMsg($("gate-title").textContent + ". Kirim dikunci sampai selesai.", false);
+});
+
+$("gate-claim-btn")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/link-claim", {
+    method: "POST",
+    body: JSON.stringify({ code: $("gate-claim").value.trim() }),
+  });
+  $("gate-claim-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  $("gate-claim-msg").textContent = res.ok ? "Tertaut. Memuat ulang…" : data.message || "Kode tidak valid.";
+  if (res.ok) location.reload();
+});
+
 $("claim-btn")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/link-claim", {
     method: "POST",
@@ -201,9 +244,9 @@ if (!pathBase) {
     document.title = `${b.name} · Menfess`;
     $("rules").textContent = b.rules_text || "";
     $("body").maxLength = b.max_chars || 250;
-    if (authed && me.data.needs_x_link) {
+    if (!authed || me.data.needs_x_link) {
       $("send").disabled = true;
-      setMsg("Tautkan akun X di dasbor dulu sebelum mengirim dari Telegram.", false);
+      openGate();
     }
   }
 

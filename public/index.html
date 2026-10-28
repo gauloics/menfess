@@ -64,6 +64,22 @@
         </section>
       </section>
     </main>
+    <div id="gate" class="gate" hidden>
+      <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+        <h2 id="gate-title">Perlu akun X</h2>
+        <p class="sub" id="gate-body"></p>
+        <div id="gate-claim-wrap" hidden>
+          <label for="gate-claim">Kode taut dari web (6 digit)</label>
+          <input id="gate-claim" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
+          <button type="button" id="gate-claim-btn" style="margin-top: 0.7rem">Tautkan X</button>
+          <p id="gate-claim-msg" class="msg"></p>
+        </div>
+        <div class="row" style="margin-top: 1rem">
+          <a class="btn" id="gate-login" href="#">Masuk dengan X</a>
+          <button type="button" class="ghost" id="gate-dismiss">Nanti</button>
+        </div>
+      </div>
+    </div>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script type="module" src="/app.js"></script>
   </body>

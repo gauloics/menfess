@@ -176,3 +176,22 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .hist:first-child { border-top: 0; padding-top: 0; }
 
 nav a { color: var(--accent); }
+
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(10, 8, 6, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.gate-card {
+  width: min(24rem, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 1.2rem 1.2rem 1.15rem;
+}
