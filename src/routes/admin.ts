@@ -256,7 +256,12 @@ admin.post("/bases/:id/status", async (c) => {
     body.status === "active" && !base.slugLockedAt ? new Date() : base.slugLockedAt;
   const [updated] = await db
     .update(bases)
-    .set({ status: body.status, slugLockedAt, updatedAt: new Date() })
+    .set({
+      status: body.status,
+      slugLockedAt,
+      ...(body.status === "active" ? { isListed: true } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(bases.id, id))
     .returning();
   await audit(actor.adminId, id, "base.status", { from: base.status, to: body.status });

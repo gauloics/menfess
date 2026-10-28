@@ -85,7 +85,7 @@ async function paint() {
       .join(", ");
     el.innerHTML = `
       <strong>${esc(b.name)}</strong>
-      <span class="meta">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · X ${esc(b.x_token_status)} · TG ${esc(b.telegram_status)} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
+      <span class="meta">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · listed ${b.is_listed ? "yes" : "no"} · X ${esc(b.x_token_status)} · TG ${esc(b.telegram_status)} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
       ${b.tagline ? `<p class="rules">${esc(b.tagline)}</p>` : ""}
       <div style="margin-top:0.5rem;display:flex;gap:0.4rem;flex-wrap:wrap">
         <a class="btn" href="/v1/admin/bases/${b.id}/x/connect/start">Hubungkan / sinkron X</a>
