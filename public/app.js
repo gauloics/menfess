@@ -193,6 +193,17 @@ $("gate-claim-btn")?.addEventListener("click", async () => {
   if (res.ok) location.reload();
 });
 
+$("pay-code-btn")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/pay-code", { method: "POST" });
+  $("pay-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  if (!res.ok) {
+    $("pay-msg").textContent = data.message || "Gagal membuat kode.";
+    return;
+  }
+  $("pay-code").textContent = data.code;
+  $("pay-msg").textContent = "Tempel kode itu di pesan dukungan Trakteer. Kredit masuk setelah donasi sukses.";
+});
+
 $("claim-btn")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/link-claim", {
     method: "POST",
@@ -245,6 +256,12 @@ if (!pathBase) {
     $("stat-identities").textContent = ids.length
       ? `Saluran: ${ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ")}`
       : "";
+    const pay = me.data.pay || {};
+    if (pay.enabled && pay.page_url) {
+      $("pay-box").hidden = false;
+      $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit. Tempel kode MF-… di pesan dukungan.`;
+      $("pay-page").href = pay.page_url;
+    }
   }
   const listed = await api("/v1/bases");
   const bases = listed.data.bases || [];

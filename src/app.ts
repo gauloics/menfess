@@ -10,6 +10,7 @@ import { admin } from "./routes/admin.js";
 import { auth } from "./routes/auth.js";
 import { publicRoutes } from "./routes/public.js";
 import { telegramRoutes } from "./routes/telegram.js";
+import { trakteerRoutes } from "./routes/trakteer.js";
 import { workerAlive } from "./worker.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -70,4 +71,5 @@ app.get("/v1/health", async (c) => {
 app.route("/v1", auth);
 app.route("/v1", publicRoutes);
 app.route("/v1", telegramRoutes);
+app.route("/v1", trakteerRoutes);
 app.route("/v1/admin", admin);

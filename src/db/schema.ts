@@ -149,6 +149,26 @@ export const linkCodes = pgTable("link_codes", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const payCodes = pgTable("pay_codes", {
+  code: text("code").primaryKey(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const trakteerOrders = pgTable("trakteer_orders", {
+  orderId: text("order_id").primaryKey(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id),
+  quantity: integer("quantity").notNull(),
+  credits: integer("credits").notNull(),
+  supportMessage: text("support_message"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const senderBaseBans = pgTable(
   "sender_base_bans",
   {

@@ -72,6 +72,11 @@ export const errorCatalog = {
     message: "Login X belum dikonfigurasi.",
   },
   UNAVAILABLE: { http: 503, retryable: true, message: "Layanan sedang sibuk. Coba lagi." },
+  PAY_UNAVAILABLE: {
+    http: 503,
+    retryable: true,
+    message: "Isi kredit belum dikonfigurasi.",
+  },
 } as const;
 
 export type ErrorCode = keyof typeof errorCatalog;
