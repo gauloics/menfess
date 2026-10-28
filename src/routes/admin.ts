@@ -24,6 +24,7 @@ import { env } from "../env.js";
 import { encryptSecret } from "../lib/crypto.js";
 import { contentFilter } from "../lib/filter.js";
 import { installBaseBot } from "../lib/telegram.js";
+import { listTrakteerHistory } from "../lib/trakteer.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -528,6 +529,11 @@ admin.post("/bans/platform", async (c) => {
     .set({ bannedAt: new Date(), banReason: body.reason })
     .where(inArray(senders.id, ids));
   return c.json({ ok: true });
+});
+
+admin.get("/trakteer/history", async (c) => {
+  const rows = await listTrakteerHistory(30);
+  return c.json({ ok: true, tips: rows });
 });
 
 admin.post("/accounts/credit", async (c) => {

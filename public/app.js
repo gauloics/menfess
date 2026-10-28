@@ -201,7 +201,32 @@ $("pay-code-btn")?.addEventListener("click", async () => {
     return;
   }
   $("pay-code").textContent = data.code;
-  $("pay-msg").textContent = "Tempel kode itu di pesan dukungan Trakteer. Kredit masuk setelah donasi sukses.";
+  $("pay-copy").hidden = false;
+  $("pay-msg").textContent =
+    "Tempel kode itu di pesan dukungan Trakteer. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.";
+});
+
+$("pay-copy")?.addEventListener("click", async () => {
+  const code = $("pay-code").textContent.trim();
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    $("pay-msg").className = "msg ok";
+    $("pay-msg").textContent = "Kode tersalin. Tempel di pesan dukungan sebelum bayar.";
+  } catch {
+    $("pay-msg").className = "msg err";
+    $("pay-msg").textContent = "Salin manual: " + code;
+  }
+});
+
+$("pay-claim")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/pay-claim", {
+    method: "POST",
+    body: JSON.stringify({ email: $("pay-email").value.trim() }),
+  });
+  $("pay-claim-msg").className = `msg ${res.ok && data.matched ? "ok" : "err"}`;
+  $("pay-claim-msg").textContent = data.message || "Gagal klaim.";
+  if (res.ok && data.matched) location.reload();
 });
 
 $("claim-btn")?.addEventListener("click", async () => {
@@ -259,7 +284,7 @@ if (!pathBase) {
     const pay = me.data.pay || {};
     if (pay.enabled && pay.page_url) {
       $("pay-box").hidden = false;
-      $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit. Tempel kode MF-… di pesan dukungan.`;
+      $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit. Salin kode, tempel di pesan dukungan, baru bayar.`;
       $("pay-page").href = pay.page_url;
     }
   }

@@ -39,12 +39,20 @@
           <p class="meta" id="stat-identities"></p>
           <div id="pay-box" hidden>
             <p class="meta" id="pay-help" style="margin-top: 0.8rem"></p>
+            <p class="meta" id="pay-warn">Pesan dukungan di Trakteer wajib berisi kode. Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.</p>
             <div class="row" style="margin-top: 0.6rem">
               <button type="button" class="btn" id="pay-code-btn">Buat kode bayar</button>
               <a class="ghost btn" id="pay-page" href="#" target="_blank" rel="noopener">Buka Trakteer</a>
             </div>
-            <p class="stat" id="pay-code" style="margin-top: 0.7rem; font-size: 1.1rem"></p>
+            <div class="row" style="margin-top: 0.7rem">
+              <p class="stat" id="pay-code" style="margin: 0; font-size: 1.35rem"></p>
+              <button type="button" class="ghost" id="pay-copy" hidden>Salin kode</button>
+            </div>
             <p id="pay-msg" class="msg"></p>
+            <label for="pay-email" style="margin-top: 0.9rem">Email yang kamu isi di Trakteer</label>
+            <input id="pay-email" type="email" autocomplete="email" placeholder="nama@email.com" />
+            <button type="button" class="ghost" id="pay-claim" style="margin-top: 0.6rem">Klaim donasi tanpa kode</button>
+            <p id="pay-claim-msg" class="msg"></p>
           </div>
         </section>
 

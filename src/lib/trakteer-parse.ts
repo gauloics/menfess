@@ -7,6 +7,10 @@ export type TipEvent = {
   quantity: number;
   message: string;
   status: string;
+  email: string;
+  supporterName: string;
+  amount: string;
+  updatedAt: string;
 };
 
 export function extractPayCode(message: string) {
@@ -24,6 +28,10 @@ export function parseTipPayload(body: unknown): TipEvent | null {
   const quantity = Number(data.quantity ?? data.qty ?? 0);
   const message = String(data.supporter_message ?? data.support_message ?? data.message ?? "");
   const status = String(data.status ?? data.type ?? "success").toLowerCase();
+  const email = String(data.supporter_email ?? data.email ?? "").trim().toLowerCase();
+  const supporterName = String(data.supporter_name ?? data.supporterName ?? "");
+  const amount = String(data.amount ?? data.price ?? data.net_amount ?? "");
+  const updatedAt = String(data.updated_at ?? data.updatedAt ?? data.created_at ?? "");
   const namedId = data.order_id ?? data.orderId ?? root.order_id;
   const orderId =
     typeof namedId === "string" && namedId.trim()
@@ -33,5 +41,14 @@ export function parseTipPayload(body: unknown): TipEvent | null {
           .digest("hex")
           .slice(0, 24)}`;
   if (quantity < 1 && !message) return null;
-  return { orderId, quantity: Number.isFinite(quantity) ? quantity : 0, message, status };
+  return {
+    orderId,
+    quantity: Number.isFinite(quantity) ? quantity : 0,
+    message,
+    status,
+    email,
+    supporterName,
+    amount,
+    updatedAt,
+  };
 }

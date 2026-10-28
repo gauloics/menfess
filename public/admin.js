@@ -47,6 +47,7 @@ async function paint() {
     $("desk").hidden = true;
     $("list-card").hidden = true;
     $("credit-card").hidden = true;
+    $("trakteer-card").hidden = true;
     $("login-card").hidden = false;
     if (preview.get("xid")) {
       showProfile(preview.get("name"), preview.get("handle"), preview.get("xid"));
@@ -59,6 +60,7 @@ async function paint() {
   $("desk").hidden = false;
   $("list-card").hidden = false;
   $("credit-card").hidden = false;
+  $("trakteer-card").hidden = false;
   showProfile(me.data.display_name, me.data.x_username, me.data.x_user_id);
   const list = await api("/v1/admin/bases");
   const packed = [];
@@ -114,6 +116,30 @@ async function paint() {
     return wrap.outerHTML;
   }).join("");
 }
+
+$("trakteer-load")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/admin/trakteer/history");
+  $("trakteer-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  if (!res.ok) {
+    $("trakteer-msg").textContent = data.message || "Gagal memuat history.";
+    return;
+  }
+  const tips = data.tips || [];
+  $("trakteer-msg").textContent = tips.length ? `${tips.length} transaksi.` : "History kosong.";
+  $("trakteer-list").innerHTML = tips.length
+    ? tips
+        .map(
+          (t) =>
+            `<div class="hist">
+              <div class="meta">${esc(t.updated_at || t.status)} · ${esc(t.amount || "")} · qty ${esc(t.quantity)} · ${t.credited ? "sudah kredit" : "belum kredit"}</div>
+              <div>${esc(t.supporter_name || "—")} · ${esc(t.email || "tanpa email")}</div>
+              <div class="meta">${esc(t.message || "(pesan kosong)")}${t.pay_code ? ` · ${esc(t.pay_code)}` : ""}</div>
+              <div class="meta">${esc(t.order_id)}</div>
+            </div>`,
+        )
+        .join("")
+    : "";
+});
 
 $("credit-grant")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/admin/accounts/credit", {

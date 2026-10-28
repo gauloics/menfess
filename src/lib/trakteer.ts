@@ -1,4 +1,4 @@
-import { and, eq, gt, sql as dsql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql as dsql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accounts, payCodes, trakteerOrders } from "../db/schema.js";
 import { env } from "../env.js";
@@ -27,7 +27,10 @@ export async function fetchSupportHistory(limit = 20) {
   const url = new URL("https://api.trakteer.id/v1/public/supports");
   url.searchParams.set("limit", String(limit));
   url.searchParams.set("page", "1");
-  url.searchParams.set("include", "order_id,support_message,status,quantity");
+  url.searchParams.set(
+    "include",
+    "order_id,support_message,supporter_message,status,quantity,supporter_email,supporter_name,updated_at,amount",
+  );
   const res = await fetch(url, {
     headers: {
       key: env.trakteerApiKey,
@@ -70,33 +73,89 @@ export async function issuePayCode(accountId: string) {
   throw new ApiError("UNAVAILABLE");
 }
 
-export async function creditTip(event: TipEvent) {
+function tipOpen(event: TipEvent) {
   const failed = event.status.includes("fail") || event.status.includes("refund") || event.status.includes("pending");
-  if (failed || event.status === "new-tip-failed") return { ok: false, reason: "status" as const };
-  if (event.quantity < 1) return { ok: false, reason: "quantity" as const };
-  const code = extractPayCode(event.message);
-  if (!code) return { ok: false, reason: "code" as const };
-  const [row] = await db.select().from(payCodes).where(eq(payCodes.code, code)).limit(1);
-  if (!row || row.expiresAt <= new Date()) return { ok: false, reason: "expired" as const };
+  return !failed && event.status !== "new-tip-failed" && event.quantity >= 1;
+}
+
+function withinClaimWindow(event: TipEvent) {
+  if (!event.updatedAt) return true;
+  const t = Date.parse(event.updatedAt);
+  if (!Number.isFinite(t)) return true;
+  return Date.now() - t <= 7 * 86400_000;
+}
+
+async function recordCredit(accountId: string, event: TipEvent) {
   const [seen] = await db.select().from(trakteerOrders).where(eq(trakteerOrders.orderId, event.orderId)).limit(1);
-  if (seen) return { ok: true, reason: "duplicate" as const, credits: 0 };
+  if (seen) return { ok: true as const, reason: "duplicate" as const, credits: 0 };
   const credits = event.quantity * env.trakteerCreditsPerUnit;
   try {
     await db.insert(trakteerOrders).values({
       orderId: event.orderId,
-      accountId: row.accountId,
+      accountId,
       quantity: event.quantity,
       credits,
       supportMessage: event.message.slice(0, 500),
     });
   } catch {
-    return { ok: true, reason: "duplicate" as const, credits: 0 };
+    return { ok: true as const, reason: "duplicate" as const, credits: 0 };
   }
   await db
     .update(accounts)
     .set({ credits: dsql`${accounts.credits} + ${credits}` })
-    .where(eq(accounts.id, row.accountId));
-  return { ok: true, reason: "credited" as const, credits };
+    .where(eq(accounts.id, accountId));
+  return { ok: true as const, reason: "credited" as const, credits };
+}
+
+export async function creditTip(event: TipEvent) {
+  if (!tipOpen(event)) return { ok: false as const, reason: "status" as const, credits: 0 };
+  const code = extractPayCode(event.message);
+  if (!code) return { ok: false as const, reason: "code" as const, credits: 0 };
+  const [row] = await db.select().from(payCodes).where(eq(payCodes.code, code)).limit(1);
+  if (!row || row.expiresAt <= new Date()) return { ok: false as const, reason: "expired" as const, credits: 0 };
+  return recordCredit(row.accountId, event);
+}
+
+export async function claimForgottenTips(accountId: string, email: string) {
+  const want = email.trim().toLowerCase();
+  if (!want.includes("@") || want.length > 120) throw new ApiError("BODY_REQUIRED", { field: "email" });
+  if (!env.trakteerApiKey) throw new ApiError("PAY_UNAVAILABLE");
+  const events = await fetchSupportHistory(50);
+  let credited = 0;
+  let n = 0;
+  for (const event of events) {
+    if (event.email !== want) continue;
+    if (!tipOpen(event) || !withinClaimWindow(event)) continue;
+    if (extractPayCode(event.message)) continue;
+    const result = await recordCredit(accountId, event);
+    if (result.reason === "credited") {
+      credited += result.credits;
+      n += 1;
+    }
+  }
+  return { credited, matched: n };
+}
+
+export async function listTrakteerHistory(limit = 30) {
+  if (!env.trakteerApiKey) throw new ApiError("PAY_UNAVAILABLE");
+  const events = await fetchSupportHistory(limit);
+  const ids = events.map((e) => e.orderId);
+  const seen = ids.length
+    ? await db.select({ orderId: trakteerOrders.orderId }).from(trakteerOrders).where(inArray(trakteerOrders.orderId, ids))
+    : [];
+  const credited = new Set(seen.map((r) => r.orderId));
+  return events.map((e) => ({
+    order_id: e.orderId,
+    quantity: e.quantity,
+    status: e.status,
+    message: e.message,
+    email: e.email,
+    supporter_name: e.supporterName,
+    amount: e.amount,
+    updated_at: e.updatedAt,
+    pay_code: extractPayCode(e.message),
+    credited: credited.has(e.orderId),
+  }));
 }
 
 export async function ingestTrakteerHistory() {

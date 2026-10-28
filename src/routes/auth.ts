@@ -23,7 +23,7 @@ import { saveBaseXAccount } from "../lib/base-x.js";
 import { sha256 } from "../lib/crypto.js";
 import { safeReturnTo } from "../lib/urls.js";
 import { accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
-import { issuePayCode, payPublicConfig } from "../lib/trakteer.js";
+import { issuePayCode, payPublicConfig, claimForgottenTips } from "../lib/trakteer.js";
 import { ApiError } from "../lib/errors.js";
 import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -239,6 +239,27 @@ auth.post("/me/pay-code", requireSender, async (c) => {
     expires_in_sec: 86400,
     page_url: pay.page_url,
     credits_per_unit: pay.credits_per_unit,
+  });
+});
+
+const FORGOT_MSG =
+  "Kredit yang tidak masuk karena lupa mengisi pesan dengan kode bukan tanggung jawab kami.";
+
+auth.post("/me/pay-claim", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  const body = z.object({ email: z.string().email().max(120) }).parse(await c.req.json());
+  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
+  const { account } = await ensureAccount(sender!);
+  const result = await claimForgottenTips(account.id, body.email);
+  return c.json({
+    ok: true,
+    credited: result.credited,
+    matched: result.matched,
+    message:
+      result.matched > 0
+        ? `Kredit +${result.credited}.`
+        : `Tidak ada donasi sukses tanpa kode untuk email itu (7 hari terakhir). ${FORGOT_MSG}`,
   });
 });
 
