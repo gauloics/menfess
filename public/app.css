@@ -205,3 +205,27 @@ nav a { color: var(--accent); }
   max-height: min(36rem, 86vh);
   overflow: auto;
 }
+
+.settings-item {
+  border-top: 1px solid var(--line);
+  padding: 0.15rem 0 0.15rem;
+  margin-top: 0.35rem;
+}
+
+.settings-item summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.55rem 0;
+  list-style: none;
+}
+
+.settings-item summary::-webkit-details-marker { display: none; }
+
+.settings-item summary::after {
+  content: "＋";
+  float: right;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.settings-item[open] summary::after { content: "–"; }

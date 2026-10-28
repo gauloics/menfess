@@ -44,7 +44,30 @@ const profile = me.data.profile || {};
 const handle = profile.handle ? `@${profile.handle}` : "";
 const name = profile.name || (tg?.initData ? "Telegram" : "");
 const cost = Number(me.data.credit_cost || 0);
-const credits = Number(me.data.credits ?? 0);
+let credits = Number(me.data.credits ?? 0);
+
+function creditLabel() {
+  return cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`;
+}
+
+function paintCredits() {
+  const line = $("credit-line");
+  if (line) line.textContent = creditLabel();
+  if ($("stat-credits")) $("stat-credits").textContent = `Sisa kredit: ${credits}`;
+  const pay = me.data.pay || {};
+  if ($("settings-pay-help") && pay.enabled && pay.page_url) {
+    $("settings-pay-help").textContent = `Sisa ${credits} kredit. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
+  }
+}
+
+async function refreshCredits() {
+  const next = await api("/v1/me");
+  if (!next.res.ok) return;
+  const n = Number(next.data.credits ?? 0);
+  if (n === credits) return;
+  credits = n;
+  paintCredits();
+}
 
 function paintAuth() {
   if (authed) {
@@ -57,21 +80,36 @@ function paintAuth() {
         <div class="who-copy">
           <div class="name">${esc(name || "Pengirim")}</div>
           <div class="handle">${esc(handle)} · ${me.data.channel === "x" ? "X" : "Telegram"}${profile.id ? ` · ${esc(profile.id)}` : ""}</div>
-          <div class="handle">${cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`}</div>
+          <div class="handle" id="credit-line">${creditLabel()}</div>
         </div>
         <button type="button" class="ghost settings-btn" id="settings-btn">Pengaturan</button>
       </div>`;
     $("settings-btn")?.addEventListener("click", () => {
       $("settings-pop").hidden = false;
     });
-    if ($("logout")) $("logout").hidden = Boolean(tg?.initData);
+    if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
     $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a>`;
   }
 }
 
+function paintPaySettings() {
+  const pay = me.data.pay || {};
+  const on = Boolean(authed && pay.enabled && pay.page_url);
+  if ($("settings-pay")) $("settings-pay").hidden = !on;
+  if ($("settings-pay-help")) {
+    $("settings-pay-help").textContent = on
+      ? `Sisa ${credits} kredit. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`
+      : "";
+  }
+  if (on && $("pay-page")) $("pay-page").href = pay.page_url;
+}
+
 paintAuth();
 paintLinkCard();
+paintPaySettings();
+paintCredits();
+if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
 
 function paintLinkCard() {
@@ -81,6 +119,7 @@ function paintLinkCard() {
   const needsX = Boolean(me.data.needs_x_link);
   const openX = $("open-x-link");
   $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Tautan Telegram";
+  if ($("link-card")) $("link-card").open = needsX;
   if (openX) openX.hidden = !(needsX && tg?.initData);
   if (needsX) {
     $("link-status").textContent = tg?.initData
@@ -195,18 +234,25 @@ $("gate-claim-btn")?.addEventListener("click", async () => {
   if (res.ok) location.reload();
 });
 
-$("pay-code-btn")?.addEventListener("click", async () => {
+async function startPayCode() {
   const { res, data } = await api("/v1/me/pay-code", { method: "POST" });
-  $("pay-msg").className = `msg ${res.ok ? "" : "err"}`;
-  if (!res.ok) {
-    $("pay-msg").textContent = data.message || "Gagal membuat kode.";
-    return;
+  if ($("pay-msg")) {
+    $("pay-msg").className = `msg ${res.ok ? "" : "err"}`;
+    $("pay-msg").textContent = res.ok ? "" : data.message || "Gagal membuat kode.";
   }
-  $("pay-msg").textContent = "";
+  if (!res.ok) return;
   $("pay-code").textContent = data.code;
   if (data.page_url) $("pay-page").href = data.page_url;
   $("pay-pop-msg").textContent = "";
+  $("settings-pop").hidden = true;
   $("pay-pop").hidden = false;
+}
+
+$("pay-code-btn")?.addEventListener("click", startPayCode);
+$("settings-pay-btn")?.addEventListener("click", startPayCode);
+$("settings-help-btn")?.addEventListener("click", () => {
+  $("settings-pop").hidden = true;
+  $("help-pop").hidden = false;
 });
 
 $("pay-pop-close")?.addEventListener("click", () => {
@@ -241,7 +287,7 @@ $("pay-claim")?.addEventListener("click", async () => {
   });
   $("pay-claim-msg").className = `msg ${res.ok && data.matched ? "ok" : "err"}`;
   $("pay-claim-msg").textContent = data.message || "Gagal klaim.";
-  if (res.ok && data.matched) location.reload();
+  if (res.ok && data.matched) refreshCredits();
 });
 
 $("claim-btn")?.addEventListener("click", async () => {
@@ -369,6 +415,7 @@ if (!pathBase) {
     setMsg(postData.message || "Diterima.", true);
     $("body").value = "";
     $("count").textContent = "0";
+    refreshCredits();
     loadMine(pathBase);
   });
 

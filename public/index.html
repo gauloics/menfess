@@ -102,11 +102,22 @@
     </div>
     <div id="settings-pop" class="gate" hidden>
       <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <h2 id="settings-title" style="margin-top: 0">Pengaturan</h2>
-        <section id="link-card">
-          <h3 id="link-title" style="margin: 0 0 0.35rem; font-size: 1rem">Akun tertaut</h3>
+        <div class="row" style="margin-bottom: 0.4rem">
+          <h2 id="settings-title" style="margin: 0">Pengaturan</h2>
+          <button type="button" class="ghost" id="settings-close">Tutup</button>
+        </div>
+        <details class="settings-item" id="settings-pay" hidden>
+          <summary>Kredit</summary>
+          <p class="meta" id="settings-pay-help"></p>
+          <div class="row" style="margin-top: 0.55rem">
+            <button type="button" class="btn" id="settings-pay-btn">Tambah kredit</button>
+            <button type="button" class="ghost" id="settings-help-btn">Bantuan klaim</button>
+          </div>
+        </details>
+        <details class="settings-item" id="link-card">
+          <summary id="link-title">Tautan Telegram</summary>
           <p class="meta" id="link-status"></p>
-          <div class="row" style="margin-top: 0.6rem">
+          <div class="row" style="margin-top: 0.55rem">
             <button type="button" class="btn" id="open-x-link" hidden>Buka login X</button>
             <button type="button" class="ghost" id="make-code">Buat kode taut</button>
           </div>
@@ -115,11 +126,12 @@
           <input id="claim-code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
           <button type="button" id="claim-btn" style="margin-top: 0.6rem">Tautkan</button>
           <p id="link-msg" class="msg"></p>
-        </section>
-        <div class="row" style="margin-top: 1rem">
-          <button type="button" class="ghost" id="logout" hidden>Keluar</button>
-          <button type="button" class="ghost" id="settings-close">Tutup</button>
-        </div>
+        </details>
+        <details class="settings-item" id="settings-session" hidden>
+          <summary>Sesi</summary>
+          <p class="meta">Keluar dari akun di perangkat ini. Bukan menutup jendela pengaturan.</p>
+          <button type="button" id="logout">Keluar dari akun</button>
+        </details>
       </div>
     </div>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
