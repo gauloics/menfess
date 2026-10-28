@@ -45,6 +45,10 @@ h1 {
   margin: 0 0 1.25rem;
 }
 
+.who-copy { flex: 1; min-width: 0; }
+
+.who .settings-btn { margin-left: auto; }
+
 .who img {
   width: 40px;
   height: 40px;
@@ -194,4 +198,10 @@ nav a { color: var(--accent); }
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 1.2rem 1.2rem 1.15rem;
+}
+
+.settings-card {
+  width: min(28rem, 100%);
+  max-height: min(36rem, 86vh);
+  overflow: auto;
 }

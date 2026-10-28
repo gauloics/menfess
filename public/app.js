@@ -54,13 +54,17 @@ function paintAuth() {
     $("auth-slot").innerHTML = `
       <div class="who">
         ${photo}
-        <div>
+        <div class="who-copy">
           <div class="name">${esc(name || "Pengirim")}</div>
           <div class="handle">${esc(handle)} · ${me.data.channel === "x" ? "X" : "Telegram"}${profile.id ? ` · ${esc(profile.id)}` : ""}</div>
           <div class="handle">${cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`}</div>
         </div>
-        ${tg?.initData ? "" : `<button class="ghost" id="logout" type="button">Keluar</button>`}
+        <button type="button" class="ghost settings-btn" id="settings-btn">Pengaturan</button>
       </div>`;
+    $("settings-btn")?.addEventListener("click", () => {
+      $("settings-pop").hidden = false;
+    });
+    if ($("logout")) $("logout").hidden = Boolean(tg?.initData);
   } else {
     $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a>`;
   }
@@ -68,21 +72,15 @@ function paintAuth() {
 
 paintAuth();
 paintLinkCard();
-if (pathBase && authed && !me.data.needs_x_link) $("link-card").hidden = true;
 if (authed && me.data.needs_x_link) watchXLink();
 
 function paintLinkCard() {
-  const card = $("link-card");
-  if (!authed) {
-    card.hidden = true;
-    return;
-  }
-  card.hidden = false;
+  if (!authed) return;
   const ids = me.data.identities || [];
   const channels = ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ");
   const needsX = Boolean(me.data.needs_x_link);
   const openX = $("open-x-link");
-  $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Akun tertaut";
+  $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Tautan Telegram";
   if (openX) openX.hidden = !(needsX && tg?.initData);
   if (needsX) {
     $("link-status").textContent = tg?.initData
@@ -93,7 +91,7 @@ function paintLinkCard() {
   } else if (me.data.channel === "x") {
     $("link-status").textContent = channels.includes("Telegram")
       ? `Tertaut: ${channels}`
-      : "Telegram opsional. Buat kode di sini lalu masukkan di Mini App.";
+      : "Opsional. Buat kode di sini, lalu masukkan di Mini App Telegram.";
     $("claim-label").textContent = "Kode dari Telegram (opsional)";
     $("make-code").hidden = false;
   } else {
@@ -102,6 +100,10 @@ function paintLinkCard() {
     $("make-code").hidden = false;
   }
 }
+
+$("settings-close")?.addEventListener("click", () => {
+  $("settings-pop").hidden = true;
+});
 
 $("logout")?.addEventListener("click", async () => {
   await api("/v1/auth/logout", { method: "POST" });
