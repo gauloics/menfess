@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Menfess</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="row">
+        <div>
+          <p id="back-slot" hidden><a class="ghost btn" href="/">← Dasbor</a></p>
+          <h1 id="page-title">Menfess</h1>
+          <p class="sub" id="page-sub">Kirim anonim ke base pilihan. Identitas login tidak dipublikasikan.</p>
+        </div>
+      </div>
+      <p id="auth-slot" style="margin: 0 0 1.25rem"></p>
+
+      <section class="card" id="link-card" hidden>
+        <h2 style="margin-top: 0; font-size: 1.1rem" id="link-title">Akun tertaut</h2>
+        <p class="meta" id="link-status"></p>
+        <div class="row" style="margin-top: 0.6rem">
+          <button type="button" class="ghost" id="make-code">Buat kode taut</button>
+        </div>
+        <p class="meta" id="link-code" style="margin-top: 0.5rem"></p>
+        <label for="claim-code" style="margin-top: 0.8rem" id="claim-label">Masukkan kode taut</label>
+        <input id="claim-code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
+        <button type="button" id="claim-btn" style="margin-top: 0.6rem">Tautkan</button>
+        <p id="link-msg" class="msg"></p>
+      </section>
+
+      <section id="home-view">
+        <section class="card" id="stats-card" hidden>
+          <h2 style="margin-top: 0; font-size: 1.1rem">Dasbor</h2>
+          <p class="stat" id="stat-credits"></p>
+          <p class="meta" id="stat-cost"></p>
+          <p class="meta" id="stat-identities"></p>
+        </section>
+
+        <h2 class="section-title">Pilih base</h2>
+        <div id="empty" class="meta" hidden>Belum ada base yang menerima menfess.</div>
+        <div id="base-grid" class="base-grid"></div>
+      </section>
+
+      <section id="base-view" hidden>
+        <section class="card">
+          <p id="rules" class="rules"></p>
+          <form id="form">
+            <label for="body" style="margin-top: 1rem">Menfess</label>
+            <textarea id="body" required placeholder="Tulis menfess…"></textarea>
+            <p class="meta"><span id="count">0</span> karakter</p>
+            <div class="row" style="margin-top: 1rem">
+              <button type="submit" id="send">Kirim</button>
+              <p id="status" class="msg"></p>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" id="mine-card">
+          <h2 style="margin-top: 0; font-size: 1.1rem">Antrian & riwayat</h2>
+          <p class="meta">Anonim di X. Status hanya terlihat oleh Anda.</p>
+          <div id="mine"></div>
+        </section>
+      </section>
+    </main>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

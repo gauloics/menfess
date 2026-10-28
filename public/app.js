@@ -1,0 +1,242 @@
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const tg = window.Telegram?.WebApp;
+if (tg?.initData) {
+  tg.ready();
+  tg.expand();
+}
+
+const pathBase = location.pathname.startsWith("/b/")
+  ? decodeURIComponent(location.pathname.slice(3).split("/")[0])
+  : new URLSearchParams(location.search).get("base");
+
+async function api(path, opts = {}) {
+  const headers = { "content-type": "application/json", ...(opts.headers || {}) };
+  if (tg?.initData) {
+    headers["X-Telegram-Init-Data"] = tg.initData;
+    if (pathBase) headers["X-Menfess-Base"] = pathBase;
+  }
+  const res = await fetch(path, {
+    credentials: "include",
+    ...opts,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+
+function setMsg(text, ok) {
+  const el = $("status");
+  if (!el) return;
+  el.className = `msg ${ok ? "ok" : "err"}`;
+  el.textContent = text;
+}
+
+function loginHref() {
+  return `/v1/auth/x/start?return_to=${encodeURIComponent(location.pathname + location.search)}`;
+}
+
+const me = await api("/v1/me");
+const authed = me.res.ok;
+const profile = me.data.profile || {};
+const handle = profile.handle ? `@${profile.handle}` : "";
+const name = profile.name || (tg?.initData ? "Telegram" : "");
+const cost = Number(me.data.credit_cost || 0);
+const credits = Number(me.data.credits ?? 0);
+
+function paintAuth() {
+  if (authed) {
+    const photo = profile.avatar_url
+      ? `<img src="${esc(profile.avatar_url)}" alt="" width="40" height="40" />`
+      : "";
+    $("auth-slot").innerHTML = `
+      <div class="who">
+        ${photo}
+        <div>
+          <div class="name">${esc(name || "Pengirim")}</div>
+          <div class="handle">${esc(handle)} · ${me.data.channel === "x" ? "X" : "Telegram"}${profile.id ? ` · ${esc(profile.id)}` : ""}</div>
+          <div class="handle">${cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`}</div>
+        </div>
+        ${tg?.initData ? "" : `<button class="ghost" id="logout" type="button">Keluar</button>`}
+      </div>`;
+  } else {
+    $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a>`;
+  }
+}
+
+paintAuth();
+paintLinkCard();
+if (pathBase && authed && !me.data.needs_x_link) $("link-card").hidden = true;
+
+function paintLinkCard() {
+  const card = $("link-card");
+  if (!authed) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  const ids = me.data.identities || [];
+  const channels = ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ");
+  const needsX = Boolean(me.data.needs_x_link);
+  $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Akun tertaut";
+  if (needsX) {
+    $("link-status").textContent =
+      "Kirim dari Telegram hanya setelah akun X tertaut. Buka situs di browser, masuk dengan X, buat kode taut, lalu masukkan di sini.";
+    $("claim-label").textContent = "Kode dari web (setelah masuk X)";
+    $("make-code").hidden = true;
+  } else if (me.data.channel === "x") {
+    $("link-status").textContent = channels.includes("Telegram")
+      ? `Tertaut: ${channels}`
+      : "Telegram opsional. Buat kode di sini lalu masukkan di Mini App.";
+    $("claim-label").textContent = "Kode dari Telegram (opsional)";
+    $("make-code").hidden = false;
+  } else {
+    $("link-status").textContent = `Tertaut: ${channels}`;
+    $("claim-label").textContent = "Kode taut";
+    $("make-code").hidden = false;
+  }
+}
+
+$("logout")?.addEventListener("click", async () => {
+  await api("/v1/auth/logout", { method: "POST" });
+  location.reload();
+});
+
+$("make-code")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/link-code", { method: "POST" });
+  $("link-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  if (!res.ok) {
+    $("link-msg").textContent = data.message || "Gagal membuat kode.";
+    return;
+  }
+  $("link-code").textContent = `Kode: ${data.code} (10 menit). Buka saluran lain lalu masukkan kode ini.`;
+  $("link-msg").textContent = "Kode siap.";
+});
+
+$("claim-btn")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/link-claim", {
+    method: "POST",
+    body: JSON.stringify({ code: $("claim-code").value.trim() }),
+  });
+  $("link-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  $("link-msg").textContent = res.ok ? "Akun tertaut. Kuota dan kredit sekarang bersama." : data.message || "Gagal.";
+  if (res.ok) location.reload();
+});
+
+function statusLabel(s) {
+  if (s.status === "queued") return "Antrian (~45 detik)";
+  if (s.status === "publishing") return "Sedang diposting";
+  if (s.status === "published") return "Sudah di X";
+  if (s.status === "failed") return "Gagal diposting";
+  if (s.status === "cancelled") return "Dibatalkan";
+  if (s.status === "deleted") return "Dihapus";
+  return s.status;
+}
+
+async function loadMine(slug) {
+  if (!authed) {
+    $("mine").innerHTML = `<p class="meta">Masuk untuk melihat antrian Anda.</p>`;
+    return;
+  }
+  const { res, data } = await api(`/v1/me/submissions?base=${encodeURIComponent(slug)}`);
+  if (!res.ok) return;
+  const rows = data.submissions || [];
+  $("mine").innerHTML = rows.length
+    ? rows
+        .map(
+          (s) =>
+            `<div class="hist">
+              <div class="meta">${esc(statusLabel(s))}</div>
+              <div>${esc(s.body)}</div>
+            </div>`,
+        )
+        .join("")
+    : `<p class="meta">Belum ada kiriman di base ini.</p>`;
+}
+
+if (!pathBase) {
+  $("home-view").hidden = false;
+  $("base-view").hidden = true;
+  if (authed) {
+    $("stats-card").hidden = false;
+    $("stat-credits").textContent = `Sisa kredit: ${credits}`;
+    $("stat-cost").textContent = cost > 0 ? `Biaya ${cost} kredit per kiriman.` : "Kiriman tidak memotong kredit.";
+    const ids = me.data.identities || [];
+    $("stat-identities").textContent = ids.length
+      ? `Saluran: ${ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ")}`
+      : "";
+  }
+  const listed = await api("/v1/bases");
+  const bases = listed.data.bases || [];
+  if (!bases.length) {
+    $("empty").hidden = false;
+  } else {
+    $("base-grid").innerHTML = bases
+      .map(
+        (b) =>
+          `<a class="base-pick" href="/b/${encodeURIComponent(b.slug)}">
+            <strong>${esc(b.name)}</strong>
+            <span class="meta">@${esc(b.handle_x)}</span>
+            ${b.tagline ? `<span class="meta">${esc(b.tagline)}</span>` : ""}
+          </a>`,
+      )
+      .join("");
+  }
+} else {
+  $("home-view").hidden = true;
+  $("base-view").hidden = false;
+  $("back-slot").hidden = false;
+  document.title = "Menfess";
+  const { res, data } = await api(`/v1/bases/${encodeURIComponent(pathBase)}`);
+  if (!res.ok) {
+    $("page-title").textContent = "Base tidak ditemukan";
+    $("page-sub").textContent = data.message || "Pilih base lain dari dasbor.";
+    $("form").hidden = true;
+  } else {
+    const b = data.base;
+    $("page-title").textContent = b.name;
+    $("page-sub").textContent = `@${b.handle_x}${b.tagline ? ` · ${b.tagline}` : ""}`;
+    document.title = `${b.name} · Menfess`;
+    $("rules").textContent = b.rules_text || "";
+    $("body").maxLength = b.max_chars || 250;
+    if (authed && me.data.needs_x_link) {
+      $("send").disabled = true;
+      setMsg("Tautkan akun X di dasbor dulu sebelum mengirim dari Telegram.", false);
+    }
+  }
+
+  $("body")?.addEventListener("input", () => {
+    $("count").textContent = String($("body").value.length);
+  });
+
+  $("form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!authed) {
+      location.href = loginHref();
+      return;
+    }
+    if (me.data.needs_x_link) {
+      setMsg("Tautkan akun X dulu sebelum mengirim dari Telegram.", false);
+      return;
+    }
+    $("send").disabled = true;
+    const { res: postRes, data: postData } = await api(`/v1/bases/${encodeURIComponent(pathBase)}/submissions`, {
+      method: "POST",
+      body: JSON.stringify({ body: $("body").value }),
+    });
+    $("send").disabled = false;
+    if (!postRes.ok) {
+      setMsg(postData.message || "Gagal mengirim.", false);
+      return;
+    }
+    setMsg(postData.message || "Diterima.", true);
+    $("body").value = "";
+    $("count").textContent = "0";
+    loadMine(pathBase);
+  });
+
+  loadMine(pathBase);
+  if (authed) setInterval(() => loadMine(pathBase), 4000);
+}

@@ -1,0 +1,39 @@
+import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+dotenv.config({
+  path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env"),
+});
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing env ${name}`);
+  return value;
+}
+
+const onRailway = Boolean(process.env.RAILWAY_ENVIRONMENT);
+const publicBaseUrl =
+  process.env.PUBLIC_BASE_URL ??
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000");
+
+export const env = {
+  databaseUrl: required("DATABASE_URL"),
+  appSecret: required("APP_SECRET"),
+  senderPepper: required("SENDER_PEPPER"),
+  adminBootstrapToken: required("ADMIN_BOOTSTRAP_TOKEN"),
+  allowDevAuth: process.env.ALLOW_DEV_AUTH === "true",
+  port: Number(process.env.PORT ?? 3000),
+  xClientId: process.env.X_CLIENT_ID ?? "",
+  xClientSecret: process.env.X_CLIENT_SECRET ?? "",
+  xRedirectUri: process.env.X_REDIRECT_URI ?? `${publicBaseUrl}/v1/auth/x/callback`,
+  cookieSecure: process.env.COOKIE_SECURE === "true" || (onRailway && process.env.COOKIE_SECURE !== "false"),
+  sessionCookie: process.env.SESSION_COOKIE ?? "menfess_session",
+  adminSessionCookie: process.env.ADMIN_SESSION_COOKIE ?? "menfess_admin_session",
+  adminXUserIds: (process.env.ADMIN_X_USER_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  publicBaseUrl,
+  confessCreditCost: Number(process.env.CONFESS_CREDIT_COST ?? 0),
+};

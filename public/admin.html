@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin · Menfess</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="row">
+        <h1>Admin</h1>
+        <a class="ghost btn" href="/">← Form publik</a>
+      </div>
+      <p class="sub">Masuk dengan akun X operator (allowlist). Base baru cukup username; posting tetap butuh Hubungkan X sebagai akun base.</p>
+
+      <div id="admin-profile" class="who" hidden>
+        <div>
+          <div class="name" id="admin-profile-name"></div>
+          <div class="handle" id="admin-profile-meta"></div>
+        </div>
+      </div>
+
+      <section class="card" id="login-card">
+        <a class="btn" href="/v1/auth/admin/x/start">Masuk dengan X</a>
+        <p id="login-msg" class="msg"></p>
+        <details style="margin-top: 1rem">
+          <summary class="meta">Darurat: bootstrap token</summary>
+          <label for="token" style="margin-top: 0.6rem">Bootstrap token</label>
+          <input id="token" type="password" autocomplete="off" />
+          <button type="button" id="login" style="margin-top: 0.8rem">Masuk bootstrap</button>
+        </details>
+      </section>
+
+      <section class="card" id="desk" hidden>
+        <div class="row" style="margin-bottom: 0.6rem">
+          <h2 style="margin: 0; font-size: 1.1rem">Base baru</h2>
+          <button type="button" class="ghost" id="admin-logout">Keluar</button>
+        </div>
+        <p class="meta">Isi username akun X yang akan jadi base. Profil diisi dari API. Token tulis baru setelah Hubungkan X sebagai akun itu.</p>
+        <label for="new-handle">Username X</label>
+        <input id="new-handle" placeholder="aeconfess" autocomplete="off" />
+        <button type="button" id="create-base" style="margin-top: 0.8rem">Buat base</button>
+        <p id="create-msg" class="msg"></p>
+      </section>
+
+      <section class="card" id="credit-card" hidden>
+        <h2 style="margin-top: 0; font-size: 1.1rem">Kredit menfess</h2>
+        <p class="meta">Isi sender_id dari antrian (tombol Ban menampilkan identitas yang sama). Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
+        <label for="credit-sender">Sender ID</label>
+        <input id="credit-sender" placeholder="uuid" autocomplete="off" />
+        <label for="credit-delta" style="margin-top: 0.6rem">Delta</label>
+        <input id="credit-delta" type="number" value="10" />
+        <button type="button" id="credit-grant" style="margin-top: 0.6rem">Simpan kredit</button>
+        <p id="credit-msg" class="msg"></p>
+      </section>
+
+      <section class="card" id="list-card" hidden>
+        <h2 style="margin-top: 0; font-size: 1.1rem">Daftar</h2>
+        <div id="list"></div>
+        <p class="meta" style="margin-top:1rem">Antrian tampil di bawah tiap base. Worker memposting otomatis sesuai jeda (default 45 detik).</p>
+      </section>
+    </main>
+    <script type="module" src="/admin.js"></script>
+  </body>
+</html>
