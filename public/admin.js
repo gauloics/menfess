@@ -78,6 +78,7 @@ async function paint() {
             <strong>${esc(s.status)}</strong> · ${esc(s.body)}
             ${s.status === "queued" ? `<button type="button" class="ghost" data-cancel="${s.id}">Batal</button>` : ""}
             ${s.status === "published" ? `<button type="button" class="ghost" data-delpost="${s.id}">Hapus di X</button>` : ""}
+            <button type="button" class="ghost" data-fillsender="${esc(s.sender_id)}">+ Kredit</button>
             <button type="button" class="ghost" data-ban="${esc(b.id)}" data-sender="${esc(s.sender_id)}">Ban</button>
           </div>`,
       )
@@ -142,11 +143,18 @@ $("trakteer-load")?.addEventListener("click", async () => {
 });
 
 $("credit-grant")?.addEventListener("click", async () => {
+  const senderVal = $("credit-sender").value.trim();
+  const deltaVal = Number($("credit-delta").value);
+  if (!senderVal) {
+    $("credit-msg").className = "msg err";
+    $("credit-msg").textContent = "Isi identitas pengguna terlebih dahulu.";
+    return;
+  }
   const { res, data } = await api("/v1/admin/accounts/credit", {
     method: "POST",
     body: JSON.stringify({
-      sender_id: $("credit-sender").value.trim(),
-      delta: Number($("credit-delta").value),
+      sender_id: senderVal,
+      delta: Number.isFinite(deltaVal) ? deltaVal : 0,
     }),
   });
   $("credit-msg").className = `msg ${res.ok ? "ok" : "err"}`;
@@ -187,6 +195,16 @@ $("login").addEventListener("click", async () => {
 $("list").addEventListener("click", async (e) => {
   const t = e.target;
   if (!(t instanceof HTMLElement)) return;
+  const fillsender = t.getAttribute("data-fillsender");
+  if (fillsender) {
+    const input = $("credit-sender");
+    if (input) {
+      input.value = fillsender;
+      input.focus();
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    return;
+  }
   const active = t.getAttribute("data-active");
   const pause = t.getAttribute("data-pause");
   const cancel = t.getAttribute("data-cancel");

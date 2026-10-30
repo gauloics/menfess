@@ -47,9 +47,9 @@
 
       <section class="card" id="credit-card" hidden>
         <h2 style="margin-top: 0; font-size: 1.1rem">Kredit menfess</h2>
-        <p class="meta">Isi sender_id dari antrian (tombol Ban menampilkan identitas yang sama). Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
-        <label for="credit-sender">Sender ID</label>
-        <input id="credit-sender" placeholder="uuid" autocomplete="off" />
+        <p class="meta">Bisa diisi User ID dari profil user (contoh: 18472918471), @handle X/Telegram, kode bayar MF-..., atau UUID. Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
+        <label for="credit-sender">Identitas pengguna</label>
+        <input id="credit-sender" placeholder="User ID profil / @handle / kode MF / UUID" autocomplete="off" />
         <label for="credit-delta" style="margin-top: 0.6rem">Delta</label>
         <input id="credit-delta" type="number" value="10" />
         <button type="button" id="credit-grant" style="margin-top: 0.6rem">Simpan kredit</button>

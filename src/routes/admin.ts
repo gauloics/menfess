@@ -10,6 +10,7 @@ import {
   bases,
   filterRules,
   oauthStates,
+  payCodes,
   senderBaseBans,
   senders,
   submissions,
@@ -536,27 +537,111 @@ admin.get("/trakteer/history", async (c) => {
   return c.json({ ok: true, tips: rows });
 });
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolveTargetAccountId(input: {
+  senderId?: string;
+  accountId?: string;
+}): Promise<string | null> {
+  const accountQuery = input.accountId?.trim();
+  if (accountQuery && UUID_REGEX.test(accountQuery)) {
+    const [acc] = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountQuery)).limit(1);
+    if (acc) return acc.id;
+  }
+
+  const query = input.senderId?.trim();
+  if (!query) return null;
+
+  // 1. UUID: cek senders.id, accounts.id, atau submissions.id
+  if (UUID_REGEX.test(query)) {
+    const [s] = await db.select().from(senders).where(eq(senders.id, query)).limit(1);
+    if (s) return (await ensureAccount(s)).account.id;
+
+    const [acc] = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, query)).limit(1);
+    if (acc) return acc.id;
+
+    const [sub] = await db.select({ senderId: submissions.senderId }).from(submissions).where(eq(submissions.id, query)).limit(1);
+    if (sub) {
+      const [subSender] = await db.select().from(senders).where(eq(senders.id, sub.senderId)).limit(1);
+      if (subSender) return (await ensureAccount(subSender)).account.id;
+    }
+  }
+
+  // 2. Kode bayar Trakteer (contoh: MF-XXXXXX)
+  if (/^MF-[A-Z0-9]+$/i.test(query)) {
+    const [pc] = await db
+      .select({ accountId: payCodes.accountId })
+      .from(payCodes)
+      .where(eq(payCodes.code, query.toUpperCase()))
+      .limit(1);
+    if (pc) return pc.accountId;
+  }
+
+  // 3. Platform User ID (angka Twitter/Telegram di profil user: platformSubject)
+  const [bySubject] = await db
+    .select()
+    .from(senders)
+    .where(eq(senders.platformSubject, query))
+    .limit(1);
+  if (bySubject) return (await ensureAccount(bySubject)).account.id;
+
+  // 4. Handle X / Telegram (@username atau username)
+  const cleanHandle = query.replace(/^@/, "").toLowerCase();
+  if (cleanHandle) {
+    const [byHandle] = await db
+      .select()
+      .from(senders)
+      .where(sql`lower(${senders.handle}) = ${cleanHandle}`)
+      .limit(1);
+    if (byHandle) return (await ensureAccount(byHandle)).account.id;
+  }
+
+  return null;
+}
+
 admin.post("/accounts/credit", async (c) => {
   const body = z
     .object({
-      sender_id: z.string().uuid().optional(),
-      account_id: z.string().uuid().optional(),
-      delta: z.number().int(),
+      sender_id: z.string().trim().optional(),
+      account_id: z.string().trim().optional(),
+      delta: z.coerce.number().int({ message: "Delta harus berupa bilangan bulat." }),
     })
-    .parse(await c.req.json());
-  let accountId = body.account_id;
-  if (!accountId && body.sender_id) {
-    const [s] = await db.select().from(senders).where(eq(senders.id, body.sender_id)).limit(1);
-    if (!s) throw new ApiError("AUTH_INVALID");
-    accountId = (await ensureAccount(s)).account.id;
+    .parse(await c.req.json().catch(() => ({})));
+
+  const rawSender = body.sender_id?.trim();
+  const rawAccount = body.account_id?.trim();
+  if (!rawSender && !rawAccount) {
+    throw new ApiError("BODY_REQUIRED", {
+      field: "sender_id",
+      message: "Isi identitas pengguna (User ID profil, handle @, atau UUID).",
+    });
   }
-  if (!accountId) throw new ApiError("AUTH_REQUIRED");
+
+  const accountId = await resolveTargetAccountId({
+    senderId: rawSender,
+    accountId: rawAccount,
+  });
+
+  if (!accountId) {
+    throw new ApiError("AUTH_INVALID", {
+      field: "sender_id",
+      message: "Pengguna tidak ditemukan. Periksa User ID profil, handle @, atau UUID.",
+    });
+  }
+
   const [updated] = await db
     .update(accounts)
     .set({ credits: sql`GREATEST(0, ${accounts.credits} + ${body.delta})` })
     .where(eq(accounts.id, accountId))
     .returning();
-  if (!updated) throw new ApiError("AUTH_INVALID");
+
+  if (!updated) {
+    throw new ApiError("AUTH_INVALID", {
+      field: "sender_id",
+      message: "Gagal memperbarui saldo kredit.",
+    });
+  }
+
   return c.json({ ok: true, account_id: updated.id, credits: updated.credits });
 });
 
