@@ -533,7 +533,7 @@ admin.post("/bans/platform", async (c) => {
 });
 
 admin.get("/trakteer/history", async (c) => {
-  const rows = await listTrakteerHistory(30);
+  const rows = await listTrakteerHistory(25);
   return c.json({ ok: true, tips: rows });
 });
 

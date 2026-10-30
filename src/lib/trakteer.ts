@@ -22,29 +22,43 @@ function historyRows(json: unknown): Record<string, unknown>[] {
   return [];
 }
 
-export async function fetchSupportHistory(limit = 20) {
+export async function fetchSupportHistory(limit = 25) {
   if (!env.trakteerApiKey) return [];
-  const url = new URL("https://api.trakteer.id/v1/public/supports");
-  url.searchParams.set("limit", String(limit));
-  url.searchParams.set("page", "1");
-  url.searchParams.set(
-    "include",
-    "order_id,support_message,supporter_message,status,quantity,supporter_email,supporter_name,updated_at,amount",
-  );
-  const res = await fetch(url, {
-    headers: {
-      key: env.trakteerApiKey,
-      Accept: "application/json",
-    },
-  });
-  if (!res.ok) {
-    console.error("trakteer history", res.status, await res.text().catch(() => ""));
-    return [];
+  const target = Math.max(1, limit);
+  const results: TipEvent[] = [];
+  let page = 1;
+
+  while (results.length < target) {
+    const pageLimit = Math.min(25, target - results.length);
+    const url = new URL("https://api.trakteer.id/v1/public/supports");
+    url.searchParams.set("limit", String(pageLimit));
+    url.searchParams.set("page", String(page));
+    url.searchParams.set(
+      "include",
+      "order_id,support_message,supporter_message,status,quantity,supporter_email,supporter_name,updated_at,amount",
+    );
+    const res = await fetch(url, {
+      headers: {
+        key: env.trakteerApiKey,
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) {
+      console.error("trakteer history", res.status, await res.text().catch(() => ""));
+      break;
+    }
+    const rows = historyRows(await res.json());
+    const events = rows
+      .map((row) => parseTipPayload(row))
+      .filter((x): x is TipEvent => Boolean(x));
+    if (events.length === 0) break;
+    results.push(...events);
+    if (rows.length < pageLimit) break;
+    page += 1;
+    if (page > 4) break;
   }
-  const rows = historyRows(await res.json());
-  return rows
-    .map((row) => parseTipPayload(row))
-    .filter((x): x is TipEvent => Boolean(x));
+
+  return results.slice(0, target);
 }
 
 export async function issuePayCode(accountId: string) {
@@ -136,7 +150,7 @@ export async function claimForgottenTips(accountId: string, email: string) {
   return { credited, matched: n };
 }
 
-export async function listTrakteerHistory(limit = 30) {
+export async function listTrakteerHistory(limit = 25) {
   if (!env.trakteerApiKey) throw new ApiError("PAY_UNAVAILABLE");
   const events = await fetchSupportHistory(limit);
   const ids = events.map((e) => e.orderId);

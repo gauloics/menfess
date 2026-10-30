@@ -10,10 +10,16 @@
   <body>
     <main class="wrap">
       <div class="row">
-        <h1>Admin</h1>
-        <a class="ghost btn" href="/">← Form publik</a>
+        <div>
+          <h1>Admin</h1>
+          <p class="sub" style="margin-bottom: 0">Masuk dengan akun X operator (allowlist).</p>
+        </div>
+        <div class="row" style="gap: 0.5rem">
+          <a class="ghost btn" href="/">← Form publik</a>
+          <button type="button" class="ghost" id="admin-settings-btn" hidden title="Pengaturan & Operasional">⚙️ Pengaturan</button>
+          <button type="button" class="ghost" id="admin-logout" hidden>Keluar</button>
+        </div>
       </div>
-      <p class="sub">Masuk dengan akun X operator (allowlist). Base baru cukup username; posting tetap butuh Hubungkan X sebagai akun base.</p>
 
       <div id="admin-profile" class="who" hidden>
         <div>
@@ -33,43 +39,58 @@
         </details>
       </section>
 
-      <section class="card" id="desk" hidden>
-        <div class="row" style="margin-bottom: 0.6rem">
-          <h2 style="margin: 0; font-size: 1.1rem">Base baru</h2>
-          <button type="button" class="ghost" id="admin-logout">Keluar</button>
-        </div>
-        <p class="meta">Isi username akun X yang akan jadi base. Profil diisi dari API. Token tulis baru setelah Hubungkan X sebagai akun itu.</p>
-        <label for="new-handle">Username X</label>
-        <input id="new-handle" placeholder="aeconfess" autocomplete="off" />
-        <button type="button" id="create-base" style="margin-top: 0.8rem">Buat base</button>
-        <p id="create-msg" class="msg"></p>
-      </section>
-
-      <section class="card" id="credit-card" hidden>
-        <h2 style="margin-top: 0; font-size: 1.1rem">Kredit menfess</h2>
-        <p class="meta">Bisa diisi User ID dari profil user (contoh: 18472918471), @handle X/Telegram, kode bayar MF-..., atau UUID. Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
-        <label for="credit-sender">Identitas pengguna</label>
-        <input id="credit-sender" placeholder="User ID profil / @handle / kode MF / UUID" autocomplete="off" />
-        <label for="credit-delta" style="margin-top: 0.6rem">Delta</label>
-        <input id="credit-delta" type="number" value="10" />
-        <button type="button" id="credit-grant" style="margin-top: 0.6rem">Simpan kredit</button>
-        <p id="credit-msg" class="msg"></p>
-      </section>
-
-      <section class="card" id="trakteer-card" hidden>
-        <h2 style="margin-top: 0; font-size: 1.1rem">Trakteer</h2>
-        <p class="meta">30 donasi terbaru dari history API. Baris tanpa kode pesan tidak otomatis jadi kredit.</p>
-        <button type="button" id="trakteer-load">Tampilkan history transaksi</button>
-        <div id="trakteer-list" style="margin-top: 0.8rem"></div>
-        <p id="trakteer-msg" class="msg"></p>
-      </section>
-
       <section class="card" id="list-card" hidden>
-        <h2 style="margin-top: 0; font-size: 1.1rem">Daftar</h2>
+        <div class="row" style="margin-bottom: 0.8rem">
+          <h2 style="margin: 0; font-size: 1.2rem">Daftar Base</h2>
+          <button type="button" class="btn" id="toggle-new-base">+ Base baru</button>
+        </div>
+
+        <div id="desk" hidden style="border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 1rem 0; margin-bottom: 1rem">
+          <div class="row" style="margin-bottom: 0.4rem">
+            <h3 style="margin: 0; font-size: 1rem">Tambah Base Baru</h3>
+            <button type="button" class="ghost" id="close-new-base" style="padding: 0.25rem 0.7rem; font-size: 0.85rem">Batal</button>
+          </div>
+          <p class="meta">Isi username akun X yang akan jadi base. Profil diisi dari API. Token tulis baru setelah Hubungkan X sebagai akun itu.</p>
+          <label for="new-handle" style="margin-top: 0.6rem">Username X</label>
+          <div class="row" style="gap: 0.5rem">
+            <input id="new-handle" placeholder="aeconfess" autocomplete="off" style="flex: 1" />
+            <button type="button" id="create-base">Buat base</button>
+          </div>
+          <p id="create-msg" class="msg"></p>
+        </div>
+
         <div id="list"></div>
-        <p class="meta" style="margin-top:1rem">Antrian tampil di bawah tiap base. Worker memposting otomatis sesuai jeda (default 45 detik).</p>
+        <p class="meta" style="margin-top: 1rem">Antrian tampil di bawah tiap base. Worker memposting otomatis sesuai jeda (default 45 detik).</p>
       </section>
     </main>
+
+    <div id="admin-settings-pop" class="gate" hidden>
+      <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="admin-settings-title">
+        <div class="row" style="margin-bottom: 0.4rem">
+          <h2 id="admin-settings-title" style="margin: 0">Pengaturan</h2>
+          <button type="button" class="ghost" id="admin-settings-close">Tutup</button>
+        </div>
+
+        <details class="settings-item" id="credit-card" open>
+          <summary>Kredit Menfess</summary>
+          <p class="meta" style="margin-top: 0.4rem">Bisa diisi User ID dari profil user (contoh: 18472918471), @handle X/Telegram, kode bayar MF-..., atau UUID. Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
+          <label for="credit-sender" style="margin-top: 0.6rem">Identitas pengguna</label>
+          <input id="credit-sender" placeholder="User ID profil / @handle / kode MF / UUID" autocomplete="off" />
+          <label for="credit-delta" style="margin-top: 0.6rem">Delta</label>
+          <input id="credit-delta" type="number" value="10" />
+          <button type="button" id="credit-grant" style="margin-top: 0.8rem">Simpan kredit</button>
+          <p id="credit-msg" class="msg"></p>
+        </details>
+
+        <details class="settings-item" id="trakteer-card">
+          <summary>History Trakteer</summary>
+          <p class="meta" style="margin-top: 0.4rem">Donasi terbaru dari history API (maks. 25 per penarikan). Baris tanpa kode pesan tidak otomatis jadi kredit.</p>
+          <button type="button" id="trakteer-load" style="margin-top: 0.6rem">Tampilkan history transaksi</button>
+          <div id="trakteer-list" style="margin-top: 0.8rem"></div>
+          <p id="trakteer-msg" class="msg"></p>
+        </details>
+      </div>
+    </div>
     <script type="module" src="/admin.js"></script>
   </body>
 </html>

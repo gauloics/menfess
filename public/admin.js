@@ -44,10 +44,11 @@ const preview = new URLSearchParams(location.search);
 async function paint() {
   const me = await api("/v1/admin/me");
   if (!me.res.ok) {
-    $("desk").hidden = true;
-    $("list-card").hidden = true;
-    $("credit-card").hidden = true;
-    $("trakteer-card").hidden = true;
+    if ($("desk")) $("desk").hidden = true;
+    if ($("list-card")) $("list-card").hidden = true;
+    if ($("admin-settings-pop")) $("admin-settings-pop").hidden = true;
+    if ($("admin-settings-btn")) $("admin-settings-btn").hidden = true;
+    if ($("admin-logout")) $("admin-logout").hidden = true;
     $("login-card").hidden = false;
     if (preview.get("xid")) {
       showProfile(preview.get("name"), preview.get("handle"), preview.get("xid"));
@@ -57,10 +58,9 @@ async function paint() {
     return;
   }
   $("login-card").hidden = true;
-  $("desk").hidden = false;
-  $("list-card").hidden = false;
-  $("credit-card").hidden = false;
-  $("trakteer-card").hidden = false;
+  if ($("list-card")) $("list-card").hidden = false;
+  if ($("admin-settings-btn")) $("admin-settings-btn").hidden = false;
+  if ($("admin-logout")) $("admin-logout").hidden = false;
   showProfile(me.data.display_name, me.data.x_username, me.data.x_user_id);
   const list = await api("/v1/admin/bases");
   const packed = [];
@@ -172,9 +172,36 @@ $("create-base")?.addEventListener("click", async () => {
     : data.message || "Gagal membuat base.";
   if (res.ok) {
     $("new-handle").value = "";
+    if ($("desk")) $("desk").hidden = true;
     lastPaint = "";
     refresh();
   }
+});
+
+$("toggle-new-base")?.addEventListener("click", () => {
+  const desk = $("desk");
+  if (!desk) return;
+  desk.hidden = !desk.hidden;
+  if (!desk.hidden) {
+    $("new-handle")?.focus();
+    desk.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+});
+
+$("close-new-base")?.addEventListener("click", () => {
+  if ($("desk")) $("desk").hidden = true;
+});
+
+$("admin-settings-btn")?.addEventListener("click", () => {
+  if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
+});
+
+$("admin-settings-close")?.addEventListener("click", () => {
+  if ($("admin-settings-pop")) $("admin-settings-pop").hidden = true;
+});
+
+$("admin-settings-pop")?.addEventListener("click", (e) => {
+  if (e.target === $("admin-settings-pop")) $("admin-settings-pop").hidden = true;
 });
 
 $("admin-logout")?.addEventListener("click", async () => {
@@ -197,11 +224,12 @@ $("list").addEventListener("click", async (e) => {
   if (!(t instanceof HTMLElement)) return;
   const fillsender = t.getAttribute("data-fillsender");
   if (fillsender) {
+    if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
+    if ($("credit-card")) $("credit-card").open = true;
     const input = $("credit-sender");
     if (input) {
       input.value = fillsender;
       input.focus();
-      input.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     return;
   }

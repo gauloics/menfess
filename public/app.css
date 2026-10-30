@@ -201,7 +201,7 @@ nav a { color: var(--accent); }
 }
 
 .settings-card {
-  width: min(28rem, 100%);
+  width: min(32rem, 100%);
   max-height: min(36rem, 86vh);
   overflow: auto;
 }
