@@ -67,20 +67,133 @@ auth.get("/auth/x/start", async (c) => {
   return c.redirect(authorizeUrl({ state, challenge }), 302);
 });
 
+function authDeniedHtml(opts: {
+  title?: string;
+  message?: string;
+  returnUrl?: string;
+  retryUrl?: string | null;
+}) {
+  const title = opts.title || "Login X Dibatalkan";
+  const message = opts.message || "Otorisasi akun X dibatalkan atau ditolak. Akun Anda belum terhubung.";
+  const returnUrl = opts.returnUrl || "/";
+  const retryUrl = opts.retryUrl || null;
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+
+  return `<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${esc(title)} · Menfess</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="card" style="margin-top: 2rem; padding: 2.2rem 1.5rem; text-align: center;">
+        <div style="font-size: 2.4rem; margin-bottom: 0.6rem;">🔒</div>
+        <h1 style="font-size: 1.5rem; margin-bottom: 0.5rem;">${esc(title)}</h1>
+        <p class="sub" style="margin-bottom: 1.5rem; line-height: 1.5;">
+          ${esc(message)}
+        </p>
+        <div class="row" style="justify-content: center; gap: 0.75rem;">
+          ${retryUrl ? `<a class="btn" href="${esc(retryUrl)}">Coba Masuk Lagi</a>` : ""}
+          <a class="ghost btn" href="${esc(returnUrl)}">Kembali</a>
+        </div>
+        <p class="meta" style="margin-top: 1.5rem; font-size: 0.8rem;">
+          Jika Anda membuka otorisasi ini dari aplikasi Telegram, Anda dapat menutup halaman ini dan kembali ke Telegram.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>`;
+}
+
 auth.get("/auth/x/callback", async (c) => {
-  if (c.req.query("error")) throw new ApiError("AUTH_X_DENIED");
+  const errorParam = c.req.query("error");
   const code = c.req.query("code");
   const state = c.req.query("state");
-  if (!code || !state) throw new ApiError("AUTH_X_DENIED");
-  const [row] = await db
-    .select()
-    .from(oauthStates)
-    .where(eq(oauthStates.state, state))
-    .limit(1);
-  if (!row || row.expiresAt <= new Date()) throw new ApiError("AUTH_X_DENIED");
-  await db.delete(oauthStates).where(eq(oauthStates.id, row.id));
-  const tokens = await exchangeCode(code, row.codeVerifier);
-  const user = await fetchXUser(tokens.accessToken);
+
+  let row: typeof oauthStates.$inferSelect | undefined;
+  if (state) {
+    const [found] = await db
+      .select()
+      .from(oauthStates)
+      .where(eq(oauthStates.state, state))
+      .limit(1);
+    if (found) {
+      row = found;
+      await db.delete(oauthStates).where(eq(oauthStates.id, found.id));
+    }
+  }
+
+  const returnUrl = row?.returnTo || (row?.purpose === "admin_login" || row?.purpose === "base_connect" ? "/admin" : "/");
+  let retryUrl: string | null = null;
+  if (row?.purpose === "sender_login") {
+    retryUrl = `/v1/auth/x/start?return_to=${encodeURIComponent(returnUrl)}`;
+  } else if (row?.purpose === "admin_login") {
+    retryUrl = `/v1/auth/admin/x/start?return_to=${encodeURIComponent(returnUrl)}`;
+  } else if (row?.purpose === "base_connect" && row.baseId) {
+    retryUrl = `/v1/admin/bases/${row.baseId}/x/connect/start`;
+  } else if (row?.purpose === "telegram_link") {
+    retryUrl = null;
+  } else {
+    retryUrl = `/v1/auth/x/start?return_to=${encodeURIComponent(returnUrl)}`;
+  }
+
+  if (errorParam) {
+    return c.html(
+      authDeniedHtml({
+        title: "Login X Dibatalkan",
+        message: "Otorisasi akun X dibatalkan atau ditolak. Akun Anda belum terhubung.",
+        returnUrl,
+        retryUrl,
+      }),
+      403,
+    );
+  }
+
+  if (!code || !state) {
+    return c.html(
+      authDeniedHtml({
+        title: "Otorisasi Tidak Lengkap",
+        message: "Parameter otorisasi dari X tidak lengkap. Silakan coba masuk kembali.",
+        returnUrl,
+        retryUrl,
+      }),
+      400,
+    );
+  }
+
+  if (!row || row.expiresAt <= new Date()) {
+    return c.html(
+      authDeniedHtml({
+        title: "Sesi Kedaluwarsa",
+        message: "Sesi login telah kedaluwarsa atau sudah digunakan. Silakan coba masuk kembali.",
+        returnUrl: "/",
+        retryUrl: "/v1/auth/x/start",
+      }),
+      400,
+    );
+  }
+
+  let tokens;
+  let user;
+  try {
+    tokens = await exchangeCode(code, row.codeVerifier);
+    user = await fetchXUser(tokens.accessToken);
+  } catch (err) {
+    console.error("X OAuth exchange error:", err);
+    return c.html(
+      authDeniedHtml({
+        title: "Gagal Menghubungkan X",
+        message: "Terjadi kesalahan saat memvalidasi token dari X. Silakan coba beberapa saat lagi.",
+        returnUrl,
+        retryUrl,
+      }),
+      403,
+    );
+  }
 
   if (row.purpose === "telegram_link" && row.senderId) {
     const xSender = await upsertSender("x", user.id, {
@@ -145,7 +258,15 @@ auth.get("/auth/x/callback", async (c) => {
     return c.redirect(row.returnTo || "/admin", 302);
   }
 
-  throw new ApiError("AUTH_X_DENIED");
+  return c.html(
+    authDeniedHtml({
+      title: "Login Gagal",
+      message: "Tujuan autentikasi tidak valid.",
+      returnUrl: "/",
+      retryUrl: "/v1/auth/x/start",
+    }),
+    400,
+  );
 });
 
 auth.get("/me/submissions", requireSender, async (c) => {
