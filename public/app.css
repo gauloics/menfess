@@ -229,3 +229,170 @@ nav a { color: var(--accent); }
 }
 
 .settings-item[open] summary::after { content: "–"; }
+
+/* ── Modal animations ── */
+@keyframes gate-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gate-slide { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.gate.is-open { animation: gate-fade 0.15s ease; }
+.gate.is-open > .gate-card { animation: gate-slide 0.15s ease; }
+
+/* ── Submit spinner ── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+/* ── Status badges ── */
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.08rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  vertical-align: middle;
+}
+.badge-queued     { background: rgba(224,161,74,0.18);  color: var(--accent); }
+.badge-publishing { background: rgba(143,191,122,0.12); color: var(--ok); }
+.badge-published  { background: rgba(143,191,122,0.18); color: var(--ok); }
+.badge-failed     { background: rgba(224,112,96,0.18);  color: var(--danger); }
+.badge-cancelled  { background: rgba(255,255,255,0.07); color: var(--muted); }
+.badge-deleted    { background: rgba(255,255,255,0.07); color: var(--muted); }
+
+/* ── Admin search bars ── */
+#trakteer-search {
+  background: #12100d;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  width: 100%;
+}
+
+/* ── Submission body line-clamp ── */
+.sub-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+.sub-body[data-expanded="1"] {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  cursor: default;
+}
+
+
+/* ── Toast notifications ── */
+.toast-container {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+@keyframes toast-in  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-6px); } }
+
+.toast {
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  animation: toast-in 0.2s ease;
+  pointer-events: auto;
+}
+.toast-ok  { background: rgba(143,191,122,0.22); color: var(--ok);     border: 1px solid rgba(143,191,122,0.3); }
+.toast-err { background: rgba(224,112,96,0.22);  color: var(--danger); border: 1px solid rgba(224,112,96,0.3); }
+.toast-out { animation: toast-out 0.25s ease forwards; }
+
+/* ── Credit low indicator ── */
+.credit-low {
+  color: var(--danger) !important;
+  font-weight: 650;
+}
+
+/* ── Admin base section (collapse/expand) ── */
+.base-section {
+  margin-top: 0.2rem;
+}
+
+.base-summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+}
+
+.base-summary::-webkit-details-marker { display: none; }
+
+.base-summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.9rem;
+  transition: transform 0.15s ease;
+}
+
+.base-section[open] > .base-summary::after {
+  transform: rotate(90deg);
+}
+
+/* ── Compact button for item actions ── */
+.btn-sm {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+/* ── Confess items in admin ── */
+.confess-item {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.confess-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.confess-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.15rem;
+}
+
+.sub-search-input {
+  background: #12100d;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

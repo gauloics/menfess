@@ -52,8 +52,15 @@ function creditLabel() {
 
 function paintCredits() {
   const line = $("credit-line");
-  if (line) line.textContent = creditLabel();
-  if ($("stat-credits")) $("stat-credits").textContent = `Sisa kredit: ${credits}`;
+  const lowCredit = cost > 0 && credits < 3;
+  if (line) {
+    line.textContent = creditLabel();
+    line.classList.toggle("credit-low", lowCredit);
+  }
+  if ($("stat-credits")) {
+    $("stat-credits").textContent = `Sisa kredit: ${credits}`;
+    $("stat-credits").classList.toggle("credit-low", lowCredit);
+  }
   const pay = me.data.pay || {};
   if ($("settings-pay-help") && pay.enabled && pay.page_url) {
     $("settings-pay-help").textContent = `Sisa ${credits} kredit. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
@@ -85,7 +92,7 @@ function paintAuth() {
         <button type="button" class="ghost settings-btn" id="settings-btn">Pengaturan</button>
       </div>`;
     $("settings-btn")?.addEventListener("click", () => {
-      $("settings-pop").hidden = false;
+      showModal("settings-pop");
     });
     if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
@@ -141,7 +148,7 @@ function paintLinkCard() {
 }
 
 $("settings-close")?.addEventListener("click", () => {
-  $("settings-pop").hidden = true;
+  hideModal("settings-pop");
 });
 
 $("logout")?.addEventListener("click", async () => {
@@ -191,6 +198,20 @@ function watchXLink() {
   });
 }
 
+function showModal(id) {
+  const el = $(id);
+  if (!el) return;
+  el.hidden = false;
+  el.classList.add("is-open");
+}
+
+function hideModal(id) {
+  const el = $(id);
+  if (!el) return;
+  el.hidden = true;
+  el.classList.remove("is-open");
+}
+
 function openGate() {
   const gate = $("gate");
   const login = $("gate-login");
@@ -213,14 +234,14 @@ function openGate() {
     login.hidden = Boolean(tg?.initData);
     openX.hidden = !tg?.initData;
   }
-  gate.hidden = false;
+  showModal("gate");
 }
 
 $("gate-open-x")?.addEventListener("click", startTelegramXLink);
 $("open-x-link")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
-  $("gate").hidden = true;
+  hideModal("gate");
   setMsg($("gate-title").textContent + ". Kirim dikunci sampai selesai.", false);
 });
 
@@ -244,27 +265,27 @@ async function startPayCode() {
   $("pay-code").textContent = data.code;
   if (data.page_url) $("pay-page").href = data.page_url;
   $("pay-pop-msg").textContent = "";
-  $("settings-pop").hidden = true;
-  $("pay-pop").hidden = false;
+  hideModal("settings-pop");
+  showModal("pay-pop");
 }
 
 $("pay-code-btn")?.addEventListener("click", startPayCode);
 $("settings-pay-btn")?.addEventListener("click", startPayCode);
 $("settings-help-btn")?.addEventListener("click", () => {
-  $("settings-pop").hidden = true;
-  $("help-pop").hidden = false;
+  hideModal("settings-pop");
+  showModal("help-pop");
 });
 
 $("pay-pop-close")?.addEventListener("click", () => {
-  $("pay-pop").hidden = true;
+  hideModal("pay-pop");
 });
 
 $("pay-help-btn")?.addEventListener("click", () => {
-  $("help-pop").hidden = false;
+  showModal("help-pop");
 });
 
 $("help-pop-close")?.addEventListener("click", () => {
-  $("help-pop").hidden = true;
+  hideModal("help-pop");
 });
 
 $("pay-copy")?.addEventListener("click", async () => {
@@ -300,6 +321,27 @@ $("claim-btn")?.addEventListener("click", async () => {
   if (res.ok) location.reload();
 });
 
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return "baru saja";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} menit yang lalu`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} jam yang lalu`;
+  const isSameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    ...(isSameYear ? {} : { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function statusLabel(s) {
   if (s.status === "queued") return "Antrian (~45 detik)";
   if (s.status === "publishing") return "Sedang diposting";
@@ -312,7 +354,7 @@ function statusLabel(s) {
 
 async function loadMine(slug) {
   if (!authed) {
-    $("mine").innerHTML = `<p class="meta">Masuk untuk melihat antrian Anda.</p>`;
+    $("mine").innerHTML = `<p class="meta" style="padding:1rem 0;text-align:center">Masuk untuk melihat antrian Anda.</p>`;
     return;
   }
   const { res, data } = await api(`/v1/me/submissions?base=${encodeURIComponent(slug)}`);
@@ -320,16 +362,37 @@ async function loadMine(slug) {
   const rows = data.submissions || [];
   $("mine").innerHTML = rows.length
     ? rows
-        .map(
-          (s) =>
-            `<div class="hist">
-              <div class="meta">${esc(statusLabel(s))}</div>
-              <div>${esc(s.body)}</div>
-            </div>`,
-        )
+        .map((s) => {
+          const time = formatTime(s.created_at);
+          const linkX =
+            s.status === "published" && s.x_post_id
+              ? `<div class="confess-actions"><a class="ghost btn btn-sm" href="https://x.com/i/status/${esc(s.x_post_id)}" target="_blank" rel="noopener">Buka di X ↗</a></div>`
+              : "";
+          const errDetail =
+            s.status === "failed" && s.code
+              ? `<div class="meta" style="color:var(--danger);font-size:0.8rem">Gagal: ${esc(s.code)}</div>`
+              : "";
+          return `<div class="confess-item">
+            <div class="confess-header">
+              <span class="badge badge-${esc(s.status)}">${esc(statusLabel(s))}</span>
+              ${time ? `<span class="meta" style="font-size:0.8rem">${esc(time)}</span>` : ""}
+            </div>
+            <div class="sub-body" data-expanded="0" title="Klik untuk memperluas teks">${esc(s.body)}</div>
+            ${linkX}
+            ${errDetail}
+          </div>`;
+        })
         .join("")
-    : `<p class="meta">Belum ada kiriman di base ini.</p>`;
+    : `<p class="meta" style="margin-top:0.5rem;padding:1.5rem 0;text-align:center;opacity:0.6">✉️ Belum ada kiriman di base ini.</p>`;
 }
+
+$("mine")?.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t instanceof HTMLElement && t.classList.contains("sub-body")) {
+    t.dataset.expanded = t.dataset.expanded === "1" ? "0" : "1";
+  }
+});
+
 
 if (!pathBase) {
   $("home-view").hidden = false;
@@ -402,12 +465,15 @@ if (!pathBase) {
       setMsg("Tautkan akun X dulu sebelum mengirim dari Telegram.", false);
       return;
     }
-    $("send").disabled = true;
+    const sendBtn = $("send");
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span class="btn-spinner"></span>Mengirim…';
     const { res: postRes, data: postData } = await api(`/v1/bases/${encodeURIComponent(pathBase)}/submissions`, {
       method: "POST",
       body: JSON.stringify({ body: $("body").value }),
     });
-    $("send").disabled = false;
+    sendBtn.disabled = false;
+  sendBtn.textContent = 'Kirim';
     if (!postRes.ok) {
       setMsg(postData.message || "Gagal mengirim.", false);
       return;

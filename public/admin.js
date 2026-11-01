@@ -12,6 +12,57 @@ async function api(path, opts = {}) {
   return { res, data };
 }
 
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return "baru saja";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} menit yang lalu`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} jam yang lalu`;
+  const isSameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    ...(isSameYear ? {} : { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function adminStatusLabel(status) {
+  const map = {
+    queued: "Antrian",
+    publishing: "Memposting",
+    published: "Terposting",
+    failed: "Gagal",
+    cancelled: "Dibatalkan",
+    deleted: "Dihapus",
+  };
+  return map[status] || status;
+}
+
+function showToast(msg, ok = true) {
+  let container = $("admin-toast");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "admin-toast";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement("div");
+  toast.className = `toast ${ok ? "toast-ok" : "toast-err"}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add("toast-out");
+    toast.addEventListener("animationend", () => toast.remove());
+  }, 2500);
+}
+
 let lastPaint = "";
 let refreshing = false;
 
@@ -74,12 +125,18 @@ async function paint() {
     const rows = items
       .map(
         (s) =>
-          `<div class="meta" style="margin-top:0.35rem">
-            <strong>${esc(s.status)}</strong> · ${esc(s.body)}
-            ${s.status === "queued" ? `<button type="button" class="ghost" data-cancel="${s.id}">Batal</button>` : ""}
-            ${s.status === "published" ? `<button type="button" class="ghost" data-delpost="${s.id}">Hapus di X</button>` : ""}
-            <button type="button" class="ghost" data-fillsender="${esc(s.sender_id)}">+ Kredit</button>
-            <button type="button" class="ghost" data-ban="${esc(b.id)}" data-sender="${esc(s.sender_id)}">Ban</button>
+          `<div class="confess-item">
+            <div class="confess-header">
+              <span class="badge badge-${esc(s.status)}">${esc(adminStatusLabel(s.status))}</span>
+              <span class="meta" style="font-size:0.8rem">${formatTime(s.created_at) ? `${esc(formatTime(s.created_at))} · ` : ""}ID: ${esc(s.id.slice(0, 8))} · ${esc(s.sender_id)}</span>
+            </div>
+            <div class="sub-body" data-expanded="0" title="Klik untuk memperluas teks">${esc(s.body)}</div>
+            <div class="confess-actions">
+              ${s.status === "queued" ? `<button type="button" class="ghost btn-sm" data-cancel="${s.id}">Batal</button>` : ""}
+              ${s.status === "published" ? `<button type="button" class="ghost btn-sm" data-delpost="${s.id}">Hapus di X</button>` : ""}
+              <button type="button" class="ghost btn-sm" data-fillsender="${esc(s.sender_id)}">+ Kredit</button>
+              <button type="button" class="ghost btn-sm" data-ban="${esc(b.id)}" data-sender="${esc(s.sender_id)}">Ban</button>
+            </div>
           </div>`,
       )
       .join("");
@@ -87,8 +144,11 @@ async function paint() {
       .map((r) => `${r.scope}:${r.kind}:${r.value}`)
       .join(", ");
     el.innerHTML = `
-      <strong>${esc(b.name)}</strong>
-      <span class="meta">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · listed ${b.is_listed ? "yes" : "no"} · X ${esc(b.x_token_status)} · TG ${esc(b.telegram_status)} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
+      <details class="base-section" open>
+        <summary class="base-summary">
+          <strong>${esc(b.name)}</strong>
+          <span class="meta" style="margin-left:0.5rem">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · listed ${b.is_listed ? "yes" : "no"} · X ${esc(b.x_token_status)} · TG ${esc(b.telegram_status)} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
+        </summary>
       ${b.tagline ? `<p class="rules">${esc(b.tagline)}</p>` : ""}
       <div style="margin-top:0.5rem;display:flex;gap:0.4rem;flex-wrap:wrap">
         <a class="btn" href="/v1/admin/bases/${b.id}/x/connect/start">Hubungkan / sinkron X</a>
@@ -96,13 +156,31 @@ async function paint() {
         <button type="button" class="ghost" data-pause="${b.id}">Pause</button>
         <button type="button" class="ghost" data-kill="${b.id}" data-on="${b.kill_switch ? "1" : "0"}">${b.kill_switch ? "Kill off" : "Kill on"}</button>
       </div>
-      <div class="meta" style="margin-top:0.6rem">Bot token Telegram (BotFather)</div>
-      <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" />
-      <button type="button" data-savebot="${b.id}" style="margin-top:0.4rem">Simpan bot</button>
-      <div class="meta" style="margin-top:0.6rem">Filter kata: ${esc(ruleLines) || "(kosong)"}</div>
-      <input data-word="${b.id}" placeholder="kata terlarang" />
-      <button type="button" data-addword="${b.id}">Tambah filter</button>
-      ${rows || `<p class="meta">Belum ada kiriman.</p>`}`;
+      <details class="settings-item" style="margin-top:0.8rem">
+        <summary>Integrasi &amp; Filter Kata</summary>
+        <div style="padding:0.4rem 0">
+          <div class="meta">Bot token Telegram (BotFather)</div>
+          <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
+            <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" style="flex:1" />
+            <button type="button" class="btn-sm" data-savebot="${b.id}">Simpan bot</button>
+          </div>
+          <div class="meta" style="margin-top:0.7rem">Filter kata: ${esc(ruleLines) || "(kosong)"}</div>
+          <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
+            <input data-word="${b.id}" placeholder="kata terlarang" style="flex:1" />
+            <button type="button" class="btn-sm" data-addword="${b.id}">Tambah filter</button>
+          </div>
+        </div>
+      </details>
+      <div style="margin-top:1rem;border-top:1px dashed var(--line);padding-top:0.8rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem">
+          <span style="font-weight:650;font-size:0.95rem">Kiriman Confess (${items.length})</span>
+          ${items.length > 0 ? `<input data-searchbase="${b.id}" class="sub-search-input" placeholder="Cari kiriman…" autocomplete="off" style="width:auto;max-width:200px;padding:0.35rem 0.65rem;font-size:0.85rem" />` : ""}
+        </div>
+        <div data-sublist="${b.id}">
+          ${rows || `<p class="meta" style="margin-top:0.5rem;padding:1.5rem 0;text-align:center;opacity:0.6">✉️ Belum ada kiriman masuk untuk base ini.</p>`}
+        </div>
+      </div>
+      </details>`;
     packed.push(el.innerHTML);
   }
   const next = packed.join("\n");
@@ -116,6 +194,18 @@ async function paint() {
     wrap.innerHTML = html;
     return wrap.outerHTML;
   }).join("");
+  box.querySelectorAll(".sub-search-input").forEach((inp) => {
+    inp.oninput = () => {
+      const q = inp.value.trim().toLowerCase();
+      const baseId = inp.dataset.searchbase;
+      const sublist = box.querySelector(`[data-sublist="${baseId}"]`);
+      if (sublist) {
+        sublist.querySelectorAll(".confess-item").forEach((item) => {
+          item.style.display = q && !item.textContent.toLowerCase().includes(q) ? "none" : "";
+        });
+      }
+    };
+  });
 }
 
 $("trakteer-load")?.addEventListener("click", async () => {
@@ -126,20 +216,35 @@ $("trakteer-load")?.addEventListener("click", async () => {
     return;
   }
   const tips = data.tips || [];
-  $("trakteer-msg").textContent = tips.length ? `${tips.length} transaksi.` : "History kosong.";
-  $("trakteer-list").innerHTML = tips.length
-    ? tips
-        .map(
-          (t) =>
-            `<div class="hist">
-              <div class="meta">${esc(t.updated_at || t.status)} · ${esc(t.amount || "")} · qty ${esc(t.quantity)} · ${t.credited ? "sudah kredit" : "belum kredit"}</div>
-              <div>${esc(t.supporter_name || "—")} · ${esc(t.email || "tanpa email")}</div>
-              <div class="meta">${esc(t.message || "(pesan kosong)")}${t.pay_code ? ` · ${esc(t.pay_code)}` : ""}</div>
-              <div class="meta">${esc(t.order_id)}</div>
-            </div>`,
-        )
-        .join("")
-    : "";
+  const trakteerMsg = tips.length ? `${tips.length} transaksi.` : "History kosong.";
+  $("trakteer-msg").textContent = trakteerMsg;
+  const trakteerSearch = $("trakteer-search");
+  if (trakteerSearch) trakteerSearch.style.display = tips.length ? "" : "none";
+  function renderTrakteerList(q) {
+    const filtered = q
+      ? tips.filter((t) => [
+          t.supporter_name, t.email, t.message, t.pay_code, t.order_id, t.status
+        ].some((v) => String(v || "").toLowerCase().includes(q)))
+      : tips;
+    $("trakteer-list").innerHTML = filtered.length
+      ? filtered
+          .map(
+            (t) =>
+              `<div class="hist">
+                <div class="meta">${esc(t.updated_at || t.status)} · ${esc(t.amount || "")} · qty ${esc(t.quantity)} · ${t.credited ? "sudah kredit" : "belum kredit"}</div>
+                <div>${esc(t.supporter_name || "—")} · ${esc(t.email || "tanpa email")}</div>
+                <div class="meta">${esc(t.message || "(pesan kosong)")}${t.pay_code ? ` · ${esc(t.pay_code)}` : ""}</div>
+                <div class="meta">${esc(t.order_id)}</div>
+              </div>`,
+          )
+          .join("")
+      : `<p class="meta">Tidak ada hasil untuk pencarian ini.</p>`;
+  }
+  renderTrakteerList("");
+  if (trakteerSearch) {
+    trakteerSearch.value = "";
+    trakteerSearch.oninput = () => renderTrakteerList(trakteerSearch.value.trim().toLowerCase());
+  }
 });
 
 $("credit-grant")?.addEventListener("click", async () => {
@@ -223,6 +328,10 @@ $("list").addEventListener("click", async (e) => {
   const t = e.target;
   if (!(t instanceof HTMLElement)) return;
   const fillsender = t.getAttribute("data-fillsender");
+  if (t.classList.contains("sub-body")) {
+    t.dataset.expanded = t.dataset.expanded === "1" ? "0" : "1";
+    return;
+  }
   if (fillsender) {
     if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
     if ($("credit-card")) $("credit-card").open = true;
@@ -243,25 +352,29 @@ $("list").addEventListener("click", async (e) => {
   const savebot = t.getAttribute("data-savebot");
   const addword = t.getAttribute("data-addword");
   if (cancel) {
-    await api(`/v1/admin/submissions/${cancel}/cancel`, { method: "POST" });
+    const cancelRes = await api(`/v1/admin/submissions/${cancel}/cancel`, { method: "POST" });
+    showToast(cancelRes.res.ok ? "Kiriman dibatalkan." : "Gagal membatalkan.", cancelRes.res.ok);
     refresh();
     return;
   }
   if (delpost) {
-    await api(`/v1/admin/submissions/${delpost}/delete-post`, { method: "POST" });
+    const delRes = await api(`/v1/admin/submissions/${delpost}/delete-post`, { method: "POST" });
+    showToast(delRes.res.ok ? "Postingan dihapus di X." : "Gagal menghapus.", delRes.res.ok);
     refresh();
     return;
   }
   if (ban && sender) {
-    await api(`/v1/admin/bases/${ban}/bans`, { method: "POST", body: JSON.stringify({ sender_id: sender }) });
+    const banRes = await api(`/v1/admin/bases/${ban}/bans`, { method: "POST", body: JSON.stringify({ sender_id: sender }) });
+    showToast(banRes.res.ok ? "Pengguna di-ban." : "Gagal ban.", banRes.res.ok);
     refresh();
     return;
   }
   if (kill) {
-    await api(`/v1/admin/bases/${kill}/kill-switch`, {
+    const killRes = await api(`/v1/admin/bases/${kill}/kill-switch`, {
       method: "POST",
       body: JSON.stringify({ enabled: t.getAttribute("data-on") !== "1" }),
     });
+    showToast(killRes.res.ok ? "Kill switch diubah." : "Gagal mengubah kill switch.", killRes.res.ok);
     refresh();
     return;
   }
@@ -271,7 +384,7 @@ $("list").addEventListener("click", async (e) => {
       method: "PUT",
       body: JSON.stringify({ bot_token: token }),
     });
-    if (!res.ok) alert(data.message || "Token bot gagal");
+    showToast(res.ok ? "Bot token tersimpan." : (data.message || "Token bot gagal"), res.ok);
     refresh();
     return;
   }
@@ -283,6 +396,7 @@ $("list").addEventListener("click", async (e) => {
         body: JSON.stringify({ scope: "base", base_id: addword, kind: "word", value }),
       });
     }
+    showToast("Filter kata ditambahkan.");
     refresh();
     return;
   }
@@ -291,13 +405,14 @@ $("list").addEventListener("click", async (e) => {
       method: "POST",
       body: JSON.stringify({ status: "active" }),
     });
-    if (!res.ok) alert(data.message || "Tidak bisa aktif. Connect/tandai X dulu.");
+    showToast(res.ok ? "Base diaktifkan." : (data.message || "Tidak bisa aktif. Connect/tandai X dulu."), res.ok);
   }
   if (pause) {
-    await api(`/v1/admin/bases/${pause}/status`, {
+    const pauseRes = await api(`/v1/admin/bases/${pause}/status`, {
       method: "POST",
       body: JSON.stringify({ status: "paused" }),
     });
+    showToast(pauseRes.res.ok ? "Base di-pause." : "Gagal pause.", pauseRes.res.ok);
   }
   if (active || pause) refresh();
 });
