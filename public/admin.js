@@ -114,6 +114,8 @@ async function paint() {
   if ($("admin-logout")) $("admin-logout").hidden = false;
   showProfile(me.data.display_name, me.data.x_username, me.data.x_user_id);
   const list = await api("/v1/admin/bases");
+  const allBases = list.data.bases || [];
+  updateBaseFilterSelect(allBases);
   const packed = [];
   for (const b of list.data.bases || []) {
     const queue = await api(`/v1/admin/bases/${b.id}/submissions`);
@@ -155,19 +157,15 @@ async function paint() {
         <button type="button" class="ghost" data-active="${b.id}">Aktifkan</button>
         <button type="button" class="ghost" data-pause="${b.id}">Pause</button>
         <button type="button" class="ghost" data-kill="${b.id}" data-on="${b.kill_switch ? "1" : "0"}">${b.kill_switch ? "Kill off" : "Kill on"}</button>
+        <button type="button" class="ghost" data-managefilter="${b.id}">🛡️ Batasan &amp; Filter</button>
       </div>
       <details class="settings-item" style="margin-top:0.8rem">
-        <summary>Integrasi &amp; Filter Kata</summary>
+        <summary>Integrasi Telegram</summary>
         <div style="padding:0.4rem 0">
           <div class="meta">Bot token Telegram (BotFather)</div>
           <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
             <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" style="flex:1" />
             <button type="button" class="btn-sm" data-savebot="${b.id}">Simpan bot</button>
-          </div>
-          <div class="meta" style="margin-top:0.7rem">Filter kata: ${esc(ruleLines) || "(kosong)"}</div>
-          <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
-            <input data-word="${b.id}" placeholder="kata terlarang" style="flex:1" />
-            <button type="button" class="btn-sm" data-addword="${b.id}">Tambah filter</button>
           </div>
         </div>
       </details>
@@ -388,16 +386,15 @@ $("list").addEventListener("click", async (e) => {
     refresh();
     return;
   }
-  if (addword) {
-    const value = document.querySelector(`[data-word="${addword}"]`)?.value;
-    if (value) {
-      await api("/v1/admin/filter-rules", {
-        method: "POST",
-        body: JSON.stringify({ scope: "base", base_id: addword, kind: "word", value }),
-      });
+  const managefilter = t.getAttribute("data-managefilter");
+  if (managefilter) {
+    if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
+    if ($("rules-filter-card")) $("rules-filter-card").open = true;
+    const sel = $("filter-base-select");
+    if (sel) {
+      sel.value = managefilter;
+      loadBaseLimitsAndRules(managefilter);
     }
-    showToast("Filter kata ditambahkan.");
-    refresh();
     return;
   }
   if (active) {
@@ -423,4 +420,123 @@ setInterval(() => {
 }, 8000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
+});
+
+
+let cachedBases = [];
+
+async function loadBaseLimitsAndRules(baseId) {
+  if (!baseId) return;
+  const baseRes = await api(`/v1/admin/bases/${baseId}`);
+  if (baseRes.res.ok && baseRes.data.base) {
+    const b = baseRes.data.base;
+    if ($("limit-max-hashtags")) $("limit-max-hashtags").value = b.max_hashtags ?? 3;
+    if ($("limit-max-mentions")) $("limit-max-mentions").value = b.max_mentions ?? 2;
+    if ($("limit-min-chars")) $("limit-min-chars").value = b.min_chars ?? 10;
+    if ($("limit-max-chars")) $("limit-max-chars").value = b.max_chars ?? 250;
+    if ($("limit-quota-hour")) $("limit-quota-hour").value = b.quota_per_sender_hour ?? 3;
+    if ($("limit-quota-day")) $("limit-quota-day").value = b.quota_per_sender_day ?? 8;
+    if ($("limit-reject-urls")) $("limit-reject-urls").checked = b.reject_urls ?? true;
+  }
+
+  await renderFilterWordChips(baseId);
+}
+
+async function renderFilterWordChips(baseId) {
+  const chipsBox = $("filter-words-chips");
+  if (!chipsBox) return;
+  chipsBox.innerHTML = '<span class="meta">Memuat kata terlarang...</span>';
+  const rulesRes = await api(`/v1/admin/filter-rules?base_id=${baseId}`);
+  const rules = rulesRes.data.rules || [];
+  if (!rules.length) {
+    chipsBox.innerHTML = '<span class="meta">Belum ada kata terlarang untuk base ini.</span>';
+    return;
+  }
+  chipsBox.innerHTML = rules
+    .map(
+      (r) =>
+        `<span class="word-chip">
+          <span>${esc(r.value)}</span>
+          <button type="button" class="chip-del" data-delrule="${r.id}" title="Hapus kata ini">✕</button>
+        </span>`
+    )
+    .join("");
+}
+
+function updateBaseFilterSelect(bases, selectedId) {
+  cachedBases = bases || [];
+  const sel = $("filter-base-select");
+  if (!sel) return;
+  const cur = selectedId || sel.value || (bases[0]?.id ?? "");
+  sel.innerHTML = bases
+    .map((b) => `<option value="${esc(b.id)}" ${b.id === cur ? "selected" : ""}>${esc(b.name)} (@${esc(b.handle_x)})</option>`)
+    .join("");
+  if (cur) loadBaseLimitsAndRules(cur);
+}
+
+$("filter-base-select")?.addEventListener("change", (e) => {
+  loadBaseLimitsAndRules(e.target.value);
+});
+
+$("save-base-limits")?.addEventListener("click", async () => {
+  const baseId = $("filter-base-select")?.value;
+  if (!baseId) return;
+  const payload = {
+    max_hashtags: Number($("limit-max-hashtags").value),
+    max_mentions: Number($("limit-max-mentions").value),
+    min_chars: Number($("limit-min-chars").value),
+    max_chars: Number($("limit-max-chars").value),
+    quota_per_sender_hour: Number($("limit-quota-hour").value),
+    quota_per_sender_day: Number($("limit-quota-day").value),
+    reject_urls: $("limit-reject-urls").checked,
+  };
+  const { res, data } = await api(`/v1/admin/bases/${baseId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  $("limits-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  $("limits-msg").textContent = res.ok ? "Batasan base berhasil disimpan." : data.message || "Gagal menyimpan.";
+  showToast(res.ok ? "Batasan base berhasil disimpan." : "Gagal menyimpan batasan.", res.ok);
+  if (res.ok) refresh();
+});
+
+$("add-filter-word")?.addEventListener("click", async () => {
+  const baseId = $("filter-base-select")?.value;
+  const wordInp = $("new-filter-word");
+  const word = wordInp?.value.trim();
+  if (!baseId || !word) {
+    $("filter-word-msg").className = "msg err";
+    $("filter-word-msg").textContent = "Tulis kata terlarang terlebih dahulu.";
+    return;
+  }
+  const { res, data } = await api("/v1/admin/filter-rules", {
+    method: "POST",
+    body: JSON.stringify({
+      scope: "base",
+      base_id: baseId,
+      kind: "word",
+      value: word,
+    }),
+  });
+  $("filter-word-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+  $("filter-word-msg").textContent = res.ok ? `Kata "${word}" ditambahkan.` : data.message || "Gagal menambah kata.";
+  showToast(res.ok ? `Kata "${word}" ditambahkan.` : "Gagal menambah kata.", res.ok);
+  if (res.ok) {
+    wordInp.value = "";
+    renderFilterWordChips(baseId);
+    refresh();
+  }
+});
+
+$("filter-words-chips")?.addEventListener("click", async (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLElement)) return;
+  const delRule = t.getAttribute("data-delrule");
+  if (delRule) {
+    const { res } = await api(`/v1/admin/filter-rules/${delRule}`, { method: "DELETE" });
+    showToast(res.ok ? "Kata terlarang dihapus." : "Gagal menghapus kata.", res.ok);
+    const baseId = $("filter-base-select")?.value;
+    if (baseId) renderFilterWordChips(baseId);
+    refresh();
+  }
 });

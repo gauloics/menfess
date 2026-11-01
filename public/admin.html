@@ -90,6 +90,73 @@
           <div id="trakteer-list" style="margin-top: 0.8rem"></div>
           <p id="trakteer-msg" class="msg"></p>
         </details>
+        <details class="settings-item" id="rules-filter-card">
+          <summary>Batasan &amp; Filter Konten</summary>
+          <div style="margin-top: 0.6rem">
+            <label for="filter-base-select">Pilih Base</label>
+            <select id="filter-base-select"></select>
+
+            <div id="base-limits-form" style="margin-top: 0.8rem; border-top: 1px solid var(--line); padding-top: 0.8rem">
+              <div style="font-weight: 650; margin-bottom: 0.6rem; font-size: 0.95rem">Batasan Kiriman (Limits)</div>
+              
+              <div class="row" style="gap: 0.6rem; margin-bottom: 0.6rem">
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-max-hashtags">Maks. Hashtag</label>
+                  <input id="limit-max-hashtags" type="number" min="0" max="20" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-max-mentions">Maks. Mention</label>
+                  <input id="limit-max-mentions" type="number" min="0" max="10" />
+                </div>
+              </div>
+
+              <div class="row" style="gap: 0.6rem; margin-bottom: 0.6rem">
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-min-chars">Min. Karakter</label>
+                  <input id="limit-min-chars" type="number" min="1" max="280" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-max-chars">Maks. Karakter</label>
+                  <input id="limit-max-chars" type="number" min="10" max="280" />
+                </div>
+              </div>
+
+              <div class="row" style="gap: 0.6rem; margin-bottom: 0.6rem">
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-quota-hour">Kuota / Jam per Pengirim</label>
+                  <input id="limit-quota-hour" type="number" min="1" max="100" />
+                </div>
+                <div style="flex: 1; min-width: 140px">
+                  <label for="limit-quota-day">Kuota / Hari per Pengirim</label>
+                  <input id="limit-quota-day" type="number" min="1" max="500" />
+                </div>
+              </div>
+
+              <div style="margin-bottom: 0.8rem">
+                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--ink)">
+                  <input id="limit-reject-urls" type="checkbox" />
+                  <span>Tolak tautan / link (termasuk shortener tanpa http)</span>
+                </label>
+              </div>
+
+              <button type="button" class="btn-sm btn" id="save-base-limits">Simpan Batasan</button>
+              <p id="limits-msg" class="msg"></p>
+            </div>
+
+            <div style="margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.8rem">
+              <div style="font-weight: 650; margin-bottom: 0.4rem; font-size: 0.95rem">Daftar Kata Terlarang (Blacklist)</div>
+              <p class="meta" style="margin-bottom: 0.6rem">Pesan yang mengandung kata di bawah akan otomatis ditolak.</p>
+              
+              <div id="filter-words-chips" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem"></div>
+
+              <div class="row" style="gap: 0.4rem">
+                <input id="new-filter-word" placeholder="tambah kata terlarang baru…" autocomplete="off" style="flex: 1" />
+                <button type="button" id="add-filter-word" class="btn-sm btn">+ Tambah</button>
+              </div>
+              <p id="filter-word-msg" class="msg"></p>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
     <script type="module" src="/admin.js"></script>

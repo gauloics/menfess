@@ -16,6 +16,46 @@ test("rejects urls, extra mentions, blocked words", () => {
   );
   assert.equal(
     contentFilter({
+      body: "gabung ke t.me/channelku yuk",
+      rejectUrls: true,
+      maxMentions: 2,
+      maxHashtags: 3,
+      rules: [],
+    }),
+    "FILTER_URL",
+  );
+  assert.equal(
+    contentFilter({
+      body: "buka link bit.ly/3xyz sekarang",
+      rejectUrls: true,
+      maxMentions: 2,
+      maxHashtags: 3,
+      rules: [],
+    }),
+    "FILTER_URL",
+  );
+  assert.equal(
+    contentFilter({
+      body: "cek toko shopee.co.id/produk/123",
+      rejectUrls: true,
+      maxMentions: 2,
+      maxHashtags: 3,
+      rules: [],
+    }),
+    "FILTER_URL",
+  );
+  assert.equal(
+    contentFilter({
+      body: "Halo semuanya. Hari ini saya beli apel seharga Rp 50.000.",
+      rejectUrls: true,
+      maxMentions: 2,
+      maxHashtags: 3,
+      rules: [],
+    }),
+    null,
+  );
+  assert.equal(
+    contentFilter({
       body: "halo @a @b @c",
       rejectUrls: true,
       maxMentions: 2,
