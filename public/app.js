@@ -167,8 +167,29 @@ $("make-code")?.addEventListener("click", async () => {
   $("link-msg").textContent = "Kode siap.";
 });
 
+let xLinkWatcherTimer = null;
+function watchXLink() {
+  if (!tg?.initData || !me.data.needs_x_link) return;
+  if (xLinkWatcherTimer) return;
+  const tick = async () => {
+    const next = await api("/v1/me");
+    if (next.res.ok && !next.data.needs_x_link) location.reload();
+  };
+  xLinkWatcherTimer = setInterval(tick, 2000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") tick();
+  });
+  window.addEventListener("focus", () => tick());
+}
+
 async function startTelegramXLink() {
-  const { res, data } = await api("/v1/me/x-link/start", { method: "POST" });
+  watchXLink();
+  const body = {};
+  if (pathBase) body.base = pathBase;
+  const { res, data } = await api("/v1/me/x-link/start", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
   if (res.ok && data.already) {
     location.reload();
     return;
@@ -182,20 +203,17 @@ async function startTelegramXLink() {
     setMsg(msg, false);
     return;
   }
+  if (data.sent_to_chat) {
+    const msg = "Pesan sudah dikirim di chat bot. Ketuk Masuk dengan X di sana (browser), lalu kembali ke form.";
+    if ($("gate-claim-msg")) {
+      $("gate-claim-msg").className = "msg ok";
+      $("gate-claim-msg").textContent = msg;
+    }
+    setMsg(msg, true);
+    return;
+  }
   if (tg?.openLink) tg.openLink(data.authorize_url, { try_instant_view: false });
   else window.open(data.authorize_url, "_blank", "noopener");
-}
-
-function watchXLink() {
-  if (!tg?.initData || !me.data.needs_x_link) return;
-  const tick = async () => {
-    const next = await api("/v1/me");
-    if (next.res.ok && !next.data.needs_x_link) location.reload();
-  };
-  setInterval(tick, 2500);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") tick();
-  });
 }
 
 function showModal(id) {

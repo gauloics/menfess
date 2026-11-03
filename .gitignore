@@ -5,3 +5,10 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Local secrets. Never commit API keys or OAuth client secrets.
+.cursor/mcp.json
+*.pem
+*.key
+credentials.json
+secrets.json

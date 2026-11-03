@@ -86,3 +86,13 @@ export async function sendBotGuidance(
     reply_markup: formKeyboard(slug),
   });
 }
+
+export async function sendXLoginButton(token: string, chatId: number, authorizeUrl: string) {
+  await botCall(token, "sendMessage", {
+    chat_id: chatId,
+    text: "Ketuk tombol ini untuk masuk X di browser. Setelah selesai, buka form lagi.",
+    reply_markup: {
+      inline_keyboard: [[{ text: "Masuk dengan X", url: authorizeUrl }]],
+    },
+  });
+}

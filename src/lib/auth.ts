@@ -17,6 +17,7 @@ type SenderActor = {
   senderId: string;
   channel: "x" | "telegram";
   telegramBaseSlug?: string;
+  telegramBotUsername?: string;
 };
 export type Actor = AdminActor | SenderActor;
 
@@ -120,6 +121,7 @@ export async function requireSender(c: Context, next: Next) {
       senderId: sender.id,
       channel: "telegram",
       telegramBaseSlug: resolved.base.slug,
+      telegramBotUsername: resolved.base.telegramBotUsername ?? undefined,
     } satisfies SenderActor);
     await next();
     return;

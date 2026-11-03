@@ -3,14 +3,55 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Akun X tertaut</title>
+    <title>Akun X Tertaut · Menfess</title>
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
     <main class="wrap">
-      <h1>Akun X tertaut</h1>
-      <p class="sub">Kembali ke Telegram, buka Mini App lagi. Kirim menfess sudah bisa dipakai.</p>
-      <p><a class="btn" href="/">Buka dasbor web</a></p>
+      <div class="card" style="margin-top: 2rem; padding: 2.2rem 1.5rem; text-align: center;">
+        <div style="font-size: 2.6rem; margin-bottom: 0.6rem;">🎉</div>
+        <h1 style="font-size: 1.5rem; margin-bottom: 0.5rem;">Akun X Berhasil Ditautkan!</h1>
+        <p class="sub" style="margin-bottom: 1.5rem; line-height: 1.5;">
+          Akun X Anda sekarang sudah terhubung ke akun Telegram. Pengiriman menfess sudah bisa dilakukan.
+        </p>
+        <div id="btn-group" class="row" style="justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+          <a id="tg-btn" class="btn" href="tg://resolve" style="background: #2481cc; border-color: #2481cc;">Buka Telegram</a>
+          <a class="ghost btn" href="/">Buka Dasbor Web</a>
+        </div>
+        <p id="countdown-msg" class="meta" style="margin-top: 1.5rem; font-size: 0.85rem; color: var(--muted, #888);">
+          Membuka Telegram otomatis dalam <span id="sec">2</span> detik...
+        </p>
+      </div>
     </main>
+    <script>
+      (function() {
+        const params = new URLSearchParams(location.search);
+        const bot = params.get("bot");
+        const tgBtn = document.getElementById("tg-btn");
+        const countMsg = document.getElementById("countdown-msg");
+        const secSpan = document.getElementById("sec");
+
+        let targetUrl = "https://t.me";
+        if (bot) {
+          targetUrl = "https://t.me/" + encodeURIComponent(bot) + "?startapp=linked";
+          tgBtn.href = targetUrl;
+          tgBtn.textContent = "Buka form (@" + bot + ")";
+        } else {
+          tgBtn.href = targetUrl;
+          tgBtn.textContent = "Buka Telegram";
+        }
+
+        let secondsLeft = 2;
+        const timer = setInterval(function() {
+          secondsLeft--;
+          if (secSpan) secSpan.textContent = secondsLeft;
+          if (secondsLeft <= 0) {
+            clearInterval(timer);
+            if (countMsg) countMsg.textContent = "Jika Telegram tidak terbuka otomatis, ketuk tombol di atas.";
+            location.href = targetUrl;
+          }
+        }, 1000);
+      })();
+    </script>
   </body>
 </html>
