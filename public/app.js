@@ -168,6 +168,8 @@ $("make-code")?.addEventListener("click", async () => {
 });
 
 let xLinkWatcherTimer = null;
+let xAuthUrl = "";
+let xLinkInChat = false;
 function watchXLink() {
   if (!tg?.initData || !me.data.needs_x_link) return;
   if (xLinkWatcherTimer) return;
@@ -183,6 +185,11 @@ function watchXLink() {
 }
 
 async function startTelegramXLink() {
+  if (xLinkInChat && xAuthUrl) {
+    if (tg?.openLink) tg.openLink(xAuthUrl, { try_instant_view: false });
+    else window.open(xAuthUrl, "_blank", "noopener");
+    return;
+  }
   watchXLink();
   const body = {};
   if (pathBase) body.base = pathBase;
@@ -204,12 +211,22 @@ async function startTelegramXLink() {
     return;
   }
   if (data.sent_to_chat) {
-    const msg = "Pesan sudah dikirim di chat bot. Ketuk Masuk dengan X di sana (browser), lalu kembali ke form.";
+    xAuthUrl = data.authorize_url;
+    xLinkInChat = true;
+    const msg = "Tombol login sudah dikirim ke chat bot. Buka chat bot atau ketuk buka di browser.";
     if ($("gate-claim-msg")) {
       $("gate-claim-msg").className = "msg ok";
       $("gate-claim-msg").textContent = msg;
     }
+    if ($("link-msg")) {
+      $("link-msg").className = "msg ok";
+      $("link-msg").textContent = msg;
+    }
     setMsg(msg, true);
+    const openBtn = $("gate-open-x");
+    if (openBtn) openBtn.textContent = "Buka di browser ↗";
+    const dismissBtn = $("gate-dismiss");
+    if (dismissBtn && tg?.close) dismissBtn.textContent = "Buka chat bot";
     return;
   }
   if (tg?.openLink) tg.openLink(data.authorize_url, { try_instant_view: false });
@@ -259,6 +276,10 @@ $("gate-open-x")?.addEventListener("click", startTelegramXLink);
 $("open-x-link")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
+  if (xLinkInChat && tg?.close) {
+    tg.close();
+    return;
+  }
   hideModal("gate");
   setMsg($("gate-title").textContent + ". Kirim dikunci sampai selesai.", false);
 });

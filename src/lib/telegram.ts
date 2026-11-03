@@ -88,11 +88,14 @@ export async function sendBotGuidance(
 }
 
 export async function sendXLoginButton(token: string, chatId: number, authorizeUrl: string) {
-  await botCall(token, "sendMessage", {
+  const json = await botCall(token, "sendMessage", {
     chat_id: chatId,
-    text: "Ketuk tombol ini untuk masuk X di browser. Setelah selesai, buka form lagi.",
+    text: "Ketuk tombol di bawah untuk masuk akun X di browser. Setelah selesai, buka form lagi.",
     reply_markup: {
       inline_keyboard: [[{ text: "Masuk dengan X", url: authorizeUrl }]],
     },
   });
+  if (!json.ok) {
+    throw new Error(json.description || "Gagal mengirim tombol login X ke chat Telegram.");
+  }
 }

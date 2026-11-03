@@ -33,8 +33,9 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
     message?: { chat?: { id?: number; type?: string }; text?: string; from?: TgUser };
   };
   const message = update.message;
-  const chatId = message?.chat?.id;
-  const fromId = message?.from?.id;
+  if (!message) return c.json({ ok: true });
+  const chatId = message.chat?.id;
+  const fromId = message.from?.id;
   const isPrivate = message.chat?.type === "private" || (!message.chat?.type && chatId === fromId);
   if (!chatId || !fromId || !isPrivate) return c.json({ ok: true });
 
