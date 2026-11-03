@@ -168,8 +168,6 @@ $("make-code")?.addEventListener("click", async () => {
 });
 
 let xLinkWatcherTimer = null;
-let xAuthUrl = "";
-let xLinkInChat = false;
 function watchXLink() {
   if (!tg?.initData || !me.data.needs_x_link) return;
   if (xLinkWatcherTimer) return;
@@ -185,52 +183,68 @@ function watchXLink() {
 }
 
 async function startTelegramXLink() {
-  if (xLinkInChat && xAuthUrl) {
-    if (tg?.openLink) tg.openLink(xAuthUrl, { try_instant_view: false });
-    else window.open(xAuthUrl, "_blank", "noopener");
-    return;
-  }
-  watchXLink();
-  const body = {};
-  if (pathBase) body.base = pathBase;
-  const { res, data } = await api("/v1/me/x-link/start", {
-    method: "POST",
-    body: JSON.stringify(body),
+  const btns = [$("gate-open-x"), $("open-x-link"), $("home-x-link-btn")].filter(Boolean);
+  btns.forEach((b) => {
+    b.disabled = true;
+    b.dataset.origText = b.textContent;
+    b.textContent = "Membuka...";
   });
-  if (res.ok && data.already) {
-    location.reload();
-    return;
-  }
-  if (!res.ok || !data.authorize_url) {
-    const msg = data.message || "Gagal membuka login X.";
+
+  const showFeedback = (msg, isOk) => {
     if ($("gate-claim-msg")) {
-      $("gate-claim-msg").className = "msg err";
-      $("gate-claim-msg").textContent = msg;
-    }
-    setMsg(msg, false);
-    return;
-  }
-  if (data.sent_to_chat) {
-    xAuthUrl = data.authorize_url;
-    xLinkInChat = true;
-    const msg = "Tombol login sudah dikirim ke chat bot. Buka chat bot atau ketuk buka di browser.";
-    if ($("gate-claim-msg")) {
-      $("gate-claim-msg").className = "msg ok";
+      $("gate-claim-msg").className = `msg ${isOk ? "ok" : "err"}`;
       $("gate-claim-msg").textContent = msg;
     }
     if ($("link-msg")) {
-      $("link-msg").className = "msg ok";
+      $("link-msg").className = `msg ${isOk ? "ok" : "err"}`;
       $("link-msg").textContent = msg;
     }
-    setMsg(msg, true);
-    const openBtn = $("gate-open-x");
-    if (openBtn) openBtn.textContent = "Buka di browser ↗";
-    const dismissBtn = $("gate-dismiss");
-    if (dismissBtn && tg?.close) dismissBtn.textContent = "Buka chat bot";
-    return;
+    setMsg(msg, isOk);
+  };
+
+  try {
+    watchXLink();
+    const body = {};
+    if (pathBase) body.base = pathBase;
+    const { res, data } = await api("/v1/me/x-link/start", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    if (res.ok && data.already) {
+      location.reload();
+      return;
+    }
+    if (!res.ok || !data.authorize_url) {
+      const msg = data.message || "Gagal membuka login X.";
+      showFeedback(msg, false);
+      return;
+    }
+
+    const msg = data.sent_to_chat
+      ? "Membuka halaman login X di browser... (Tombol cadangan juga dikirim ke chat bot)"
+      : "Membuka halaman login X di browser...";
+    showFeedback(msg, true);
+
+    try {
+      if (tg?.openLink) {
+        tg.openLink(data.authorize_url, { try_instant_view: false });
+      } else {
+        location.href = data.authorize_url;
+      }
+    } catch (e) {
+      console.warn("tg.openLink error, fallback to location.href", e);
+      location.href = data.authorize_url;
+    }
+  } catch (err) {
+    showFeedback("Terjadi kesalahan koneksi.", false);
+  } finally {
+    setTimeout(() => {
+      btns.forEach((b) => {
+        b.disabled = false;
+        b.textContent = b.dataset.origText || "Buka login X";
+      });
+    }, 1500);
   }
-  if (tg?.openLink) tg.openLink(data.authorize_url, { try_instant_view: false });
-  else window.open(data.authorize_url, "_blank", "noopener");
 }
 
 function showModal(id) {
@@ -254,16 +268,17 @@ function openGate() {
   const claimWrap = $("gate-claim-wrap");
   login.href = loginHref();
   if (!authed) {
-    $("gate-title").textContent = "Masuk dengan X";
+    $("gate-title").textContent = "Perlu akun X";
     $("gate-body").textContent =
-      "Untuk mengirim menfess ke base ini kamu harus masuk dengan akun X. Identitas tidak dipublikasikan.";
+      "Untuk mengirim menfess kamu harus masuk dengan akun X. Identitas tidak dipublikasikan.";
     claimWrap.hidden = true;
     login.hidden = false;
     openX.hidden = true;
   } else {
-    $("gate-title").textContent = "Tautkan akun X";
+    $("gate-title").textContent = "Wajib Tautkan Akun X";
+    const contextText = pathBase ? "Untuk mengirim ke base ini," : "Untuk mengirim menfess dari Telegram,";
     $("gate-body").textContent = tg?.initData
-      ? "Ketuk Buka login X. Telegram membuka browser sistem; masuk dengan X, lalu kembali ke sini."
+      ? `${contextText} akun Telegram Anda harus ditautkan ke akun X. Ketuk Buka login X untuk melanjutkan.`
       : "Pengguna Telegram wajib menautkan X. Buka login X di browser, atau masukkan kode taut 6 digit.";
     claimWrap.hidden = false;
     login.hidden = Boolean(tg?.initData);
@@ -274,6 +289,7 @@ function openGate() {
 
 $("gate-open-x")?.addEventListener("click", startTelegramXLink);
 $("open-x-link")?.addEventListener("click", startTelegramXLink);
+$("home-x-link-btn")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
   if (xLinkInChat && tg?.close) {
@@ -445,10 +461,14 @@ if (!pathBase) {
       ? `Saluran: ${ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ")}`
       : "";
     const pay = me.data.pay || {};
-    if (pay.enabled && pay.page_url) {
+        if (pay.enabled && pay.page_url) {
       $("pay-box").hidden = false;
       $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit.`;
       $("pay-page").href = pay.page_url;
+    }
+    if (me.data.needs_x_link) {
+      if ($("home-x-warn")) $("home-x-warn").hidden = false;
+      openGate();
     }
   }
   const listed = await api("/v1/bases");

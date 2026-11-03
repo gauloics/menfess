@@ -17,7 +17,16 @@
       </div>
       <p id="auth-slot" style="margin: 0 0 1.25rem"></p>
 
-      <section id="home-view">
+            <section id="home-view">
+        <section class="card" id="home-x-warn" hidden style="border-left: 4px solid #f59e0b; margin-bottom: 1rem;">
+          <div class="row" style="align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap;">
+            <div>
+              <strong style="color: #d97706; display: block; margin-bottom: 0.2rem;">⚠️ Wajib Tautkan Akun X</strong>
+              <span class="meta" style="font-size: 0.85rem;">Akun Telegram belum ditautkan ke X. Tautkan agar dapat mengirim menfess.</span>
+            </div>
+            <button type="button" class="btn" id="home-x-link-btn" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">Tautkan Akun X</button>
+          </div>
+        </section>
         <section class="card" id="stats-card" hidden>
           <h2 style="margin-top: 0; font-size: 1.1rem">Dasbor</h2>
           <p class="stat" id="stat-credits"></p>
@@ -121,11 +130,11 @@
             <button type="button" class="btn" id="open-x-link" hidden>Buka login X</button>
             <button type="button" class="ghost" id="make-code">Buat kode taut</button>
           </div>
+          <p id="link-msg" class="msg" style="margin-top: 0.5rem"></p>
           <p class="meta" id="link-code" style="margin-top: 0.5rem"></p>
           <label for="claim-code" style="margin-top: 0.8rem" id="claim-label">Masukkan kode taut</label>
           <input id="claim-code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
           <button type="button" id="claim-btn" style="margin-top: 0.6rem">Tautkan</button>
-          <p id="link-msg" class="msg"></p>
         </details>
         <details class="settings-item" id="settings-session" hidden>
           <summary>Sesi</summary>
