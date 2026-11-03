@@ -116,6 +116,7 @@ paintAuth();
 paintLinkCard();
 paintPaySettings();
 paintCredits();
+if (authed && me.data.needs_x_link && $("home-x-warn")) $("home-x-warn").hidden = false;
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
 
@@ -168,6 +169,33 @@ $("make-code")?.addEventListener("click", async () => {
 });
 
 let xLinkWatcherTimer = null;
+let pendingXAuthUrl = "";
+let xLinkSentToChat = false;
+
+function openPendingXAuth() {
+  const url = pendingXAuthUrl;
+  if (!url) return;
+  if (tg?.openLink) tg.openLink(url, { try_instant_view: false });
+  else window.open(url, "_blank", "noopener");
+}
+
+function showXLinkReady() {
+  hideModal("settings-pop");
+  $("gate-title").textContent = xLinkSentToChat ? "Tombol login ada di chat bot" : "Buka login X";
+  $("gate-body").textContent = xLinkSentToChat
+    ? "Ketuk Buka chat bot, lalu ketuk Masuk dengan X di pesan bot. Tombol itu membuka browser sistem."
+    : "Ketuk Buka di browser. Telegram hanya membuka browser dari ketukan langsung, bukan otomatis setelah memuat.";
+  $("gate-claim-wrap").hidden = false;
+  $("gate-login").hidden = true;
+  const openX = $("gate-open-x");
+  openX.hidden = false;
+  openX.disabled = false;
+  openX.textContent = "Buka di browser ↗";
+  const dismiss = $("gate-dismiss");
+  dismiss.textContent = xLinkSentToChat && tg?.close ? "Buka chat bot" : "Nanti";
+  showModal("gate");
+}
+
 function watchXLink() {
   if (!tg?.initData || !me.data.needs_x_link) return;
   if (xLinkWatcherTimer) return;
@@ -183,11 +211,15 @@ function watchXLink() {
 }
 
 async function startTelegramXLink() {
+  if (pendingXAuthUrl) {
+    openPendingXAuth();
+    return;
+  }
   const btns = [$("gate-open-x"), $("open-x-link"), $("home-x-link-btn")].filter(Boolean);
   btns.forEach((b) => {
     b.disabled = true;
     b.dataset.origText = b.textContent;
-    b.textContent = "Membuka...";
+    b.textContent = "Menyiapkan…";
   });
 
   const showFeedback = (msg, isOk) => {
@@ -215,35 +247,25 @@ async function startTelegramXLink() {
       return;
     }
     if (!res.ok || !data.authorize_url) {
-      const msg = data.message || "Gagal membuka login X.";
-      showFeedback(msg, false);
+      showFeedback(data.message || "Gagal membuka login X.", false);
       return;
     }
-
-    const msg = data.sent_to_chat
-      ? "Membuka halaman login X di browser... (Tombol cadangan juga dikirim ke chat bot)"
-      : "Membuka halaman login X di browser...";
-    showFeedback(msg, true);
-
-    try {
-      if (tg?.openLink) {
-        tg.openLink(data.authorize_url, { try_instant_view: false });
-      } else {
-        location.href = data.authorize_url;
-      }
-    } catch (e) {
-      console.warn("tg.openLink error, fallback to location.href", e);
-      location.href = data.authorize_url;
-    }
-  } catch (err) {
+    pendingXAuthUrl = data.authorize_url;
+    xLinkSentToChat = Boolean(data.sent_to_chat);
+    showFeedback(
+      xLinkSentToChat
+        ? "Tombol Masuk dengan X sudah dikirim ke chat bot."
+        : "Ketuk Buka di browser pada jendela yang muncul.",
+      true,
+    );
+    showXLinkReady();
+  } catch {
     showFeedback("Terjadi kesalahan koneksi.", false);
   } finally {
-    setTimeout(() => {
-      btns.forEach((b) => {
-        b.disabled = false;
-        b.textContent = b.dataset.origText || "Buka login X";
-      });
-    }, 1500);
+    btns.forEach((b) => {
+      b.disabled = false;
+      if (!pendingXAuthUrl) b.textContent = b.dataset.origText || "Buka login X";
+    });
   }
 }
 
@@ -262,6 +284,10 @@ function hideModal(id) {
 }
 
 function openGate() {
+  if (pendingXAuthUrl) {
+    showXLinkReady();
+    return;
+  }
   const gate = $("gate");
   const login = $("gate-login");
   const openX = $("gate-open-x");
@@ -292,12 +318,12 @@ $("open-x-link")?.addEventListener("click", startTelegramXLink);
 $("home-x-link-btn")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
-  if (xLinkInChat && tg?.close) {
+  if (pendingXAuthUrl && xLinkSentToChat && tg?.close) {
     tg.close();
     return;
   }
   hideModal("gate");
-  setMsg($("gate-title").textContent + ". Kirim dikunci sampai selesai.", false);
+  setMsg("Kirim dikunci sampai akun X tertaut.", false);
 });
 
 $("gate-claim-btn")?.addEventListener("click", async () => {
@@ -449,6 +475,8 @@ $("mine")?.addEventListener("click", (e) => {
 });
 
 
+if (authed && me.data.needs_x_link && tg?.initData) openGate();
+
 if (!pathBase) {
   $("home-view").hidden = false;
   $("base-view").hidden = true;
@@ -465,10 +493,6 @@ if (!pathBase) {
       $("pay-box").hidden = false;
       $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit.`;
       $("pay-page").href = pay.page_url;
-    }
-    if (me.data.needs_x_link) {
-      if ($("home-x-warn")) $("home-x-warn").hidden = false;
-      openGate();
     }
   }
   const listed = await api("/v1/bases");
