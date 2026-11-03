@@ -82,6 +82,15 @@
           <p id="credit-msg" class="msg"></p>
         </details>
 
+        <details class="settings-item" id="unlink-card">
+          <summary>Jeda ganti tautan</summary>
+          <p class="meta" style="margin-top: 0.4rem">Jam sampai akun yang dilepas benar-benar terpisah. Dalam jeda itu, pihak yang dilepas masih bisa membatalkan. Kredit tidak ikut pindah.</p>
+          <label for="unlink-hours" style="margin-top: 0.6rem">Jam</label>
+          <input id="unlink-hours" type="number" min="1" max="720" value="72" />
+          <button type="button" id="unlink-save" style="margin-top: 0.8rem">Simpan jeda</button>
+          <p id="unlink-msg" class="msg"></p>
+        </details>
+
         <details class="settings-item" id="trakteer-card">
           <summary>History Trakteer</summary>
           <p class="meta" style="margin-top: 0.4rem">Donasi terbaru dari history API (maks. 25 per penarikan). Baris tanpa kode pesan tidak otomatis jadi kredit.</p>

@@ -2,6 +2,7 @@ import { and, asc, count, eq, gte, lt } from "drizzle-orm";
 import { db } from "./db/index.js";
 import { baseCredentials, bases, submissions } from "./db/schema.js";
 import { decryptSecret, encryptSecret } from "./lib/crypto.js";
+import { executeDueDetaches } from "./lib/detach.js";
 import { env } from "./env.js";
 import { ingestTrakteerHistory } from "./lib/trakteer.js";
 import { postTweet, refreshAccessToken } from "./lib/x-oauth.js";
@@ -163,6 +164,7 @@ export function startWorker() {
       await tick();
       n += 1;
       if (env.trakteerApiKey && n % 8 === 0) await ingestTrakteerHistory();
+      await executeDueDetaches();
     } catch (err) {
       console.error("worker tick", err);
     } finally {

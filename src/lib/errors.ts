@@ -60,6 +60,13 @@ export const errorCatalog = {
     retryable: false,
     message: "Kode itu harus dari akun X. Masuk di web dengan X, lalu buat kode taut.",
   },
+  DETACH_NONE: { http: 400, retryable: false, message: "Belum ada tautan yang bisa diganti." },
+  DETACH_PENDING: { http: 409, retryable: false, message: "Penggantian akun sudah dijadwalkan." },
+  DETACH_HOLD: {
+    http: 409,
+    retryable: false,
+    message: "Penggantian akun sedang berjalan. Tautan baru ditutup sampai jeda selesai atau dibatalkan.",
+  },
   SENDER_BANNED: { http: 403, retryable: false, message: "Kamu tidak bisa mengirim ke base ini." },
   SENDER_BANNED_PLATFORM: { http: 403, retryable: false, message: "Akun tidak dapat mengirim menfess." },
   SLUG_LOCKED: { http: 400, retryable: false, message: "Slug tidak bisa diubah setelah base aktif." },

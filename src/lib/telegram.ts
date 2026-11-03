@@ -105,6 +105,10 @@ export async function sendXLoginButton(token: string, chatId: number, authorizeU
   return messageId;
 }
 
+export async function sendBotNotice(token: string, chatId: number, text: string) {
+  await botCall(token, "sendMessage", { chat_id: chatId, text });
+}
+
 export async function finishXLoginMessage(token: string, chatId: number, messageId: number | null, text: string) {
   if (messageId && messageId > 0) {
     const edited = await botCall(token, "editMessageText", {

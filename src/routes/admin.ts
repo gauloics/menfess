@@ -25,6 +25,7 @@ import { env } from "../env.js";
 import { encryptSecret } from "../lib/crypto.js";
 import { contentFilter } from "../lib/filter.js";
 import { installBaseBot } from "../lib/telegram.js";
+import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
@@ -530,6 +531,16 @@ admin.post("/bans/platform", async (c) => {
     .set({ bannedAt: new Date(), banReason: body.reason })
     .where(inArray(senders.id, ids));
   return c.json({ ok: true });
+});
+
+admin.get("/settings", async (c) => {
+  return c.json({ ok: true, unlink_grace_hours: await unlinkGraceHours() });
+});
+
+admin.put("/settings", async (c) => {
+  const body = z.object({ unlink_grace_hours: z.number().int().min(1).max(720) }).parse(await c.req.json());
+  const hours = await setUnlinkGraceHours(body.unlink_grace_hours);
+  return c.json({ ok: true, unlink_grace_hours: hours });
 });
 
 admin.get("/trakteer/history", async (c) => {

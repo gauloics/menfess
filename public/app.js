@@ -157,6 +157,39 @@ function paintLinkCard() {
     $("link-status").textContent = channels ? `Tertaut: ${channels}` : "Akun sudah tertaut.";
     if ($("link-msg")) $("link-msg").textContent = "";
   }
+  paintDetach();
+}
+
+function paintDetach() {
+  const box = $("detach-box");
+  if (!box) return;
+  const ids = me.data.identities || [];
+  const linked = ids.some((i) => i.channel === "x") && ids.some((i) => i.channel === "telegram");
+  const pending = me.data.detach;
+  if (!linked && !pending) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const start = $("detach-start");
+  const cancel = $("detach-cancel");
+  if (pending) {
+    if (start) start.hidden = true;
+    if (cancel) cancel.hidden = false;
+    const who = pending.channel === "x" ? "X" : "Telegram";
+    const when = new Date(pending.execute_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+    $("detach-status").textContent = `Akun ${who} akan dilepas ${when}. Kredit dan riwayat tetap di akun yang bertahan. Pihak yang dilepas bisa membatalkan sebelum waktu itu.`;
+    return;
+  }
+  if (cancel) cancel.hidden = true;
+  if (start) {
+    start.hidden = false;
+    start.textContent = me.data.channel === "x" ? "Ganti akun Telegram" : "Ganti akun X";
+  }
+  $("detach-status").textContent =
+    me.data.channel === "x"
+      ? "Telegram yang tertaut akan dilepas setelah jeda. Akun X tetap menyimpan kredit dan riwayat."
+      : "Akun X yang tertaut akan dilepas setelah jeda. Telegram tetap menyimpan kredit dan riwayat.";
 }
 
 $("settings-close")?.addEventListener("click", () => {
@@ -398,6 +431,28 @@ $("pay-claim")?.addEventListener("click", async () => {
   $("pay-claim-msg").className = `msg ${res.ok && data.matched ? "ok" : "err"}`;
   $("pay-claim-msg").textContent = data.message || "Gagal klaim.";
   if (res.ok && data.matched) refreshCredits();
+});
+
+$("detach-start")?.addEventListener("click", async () => {
+  const drop = me.data.channel === "x" ? "Telegram" : "X";
+  const hours = Number(me.data.unlink_grace_hours || 0);
+  const wait = hours > 0 ? `${hours} jam` : "jeda yang diatur admin";
+  if (!confirm(`Lepas akun ${drop} setelah ${wait}? Kredit tidak ikut pindah. Pihak yang dilepas masih bisa membatalkan.`)) return;
+  const { res, data } = await api("/v1/me/detach", { method: "POST" });
+  if ($("detach-msg")) {
+    $("detach-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+    $("detach-msg").textContent = res.ok ? "Penggantian dijadwalkan." : data.message || "Gagal.";
+  }
+  if (res.ok) location.reload();
+});
+
+$("detach-cancel")?.addEventListener("click", async () => {
+  const { res, data } = await api("/v1/me/detach/cancel", { method: "POST" });
+  if ($("detach-msg")) {
+    $("detach-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+    $("detach-msg").textContent = res.ok ? "Penggantian dibatalkan." : data.message || "Gagal.";
+  }
+  if (res.ok) location.reload();
 });
 
 $("claim-btn")?.addEventListener("click", async () => {

@@ -25,6 +25,7 @@ import { safeReturnTo } from "../lib/urls.js";
 import { accountAlreadyLinked, accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
 import { issuePayCode, payPublicConfig, claimForgottenTips } from "../lib/trakteer.js";
 import { ApiError } from "../lib/errors.js";
+import { cancelDetach, pendingDetach, scheduleDetach, assertLinkOpen, unlinkGraceHours } from "../lib/detach.js";
 import { finishXLoginMessage, sendXLoginButton } from "../lib/telegram.js";
 import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -350,6 +351,9 @@ auth.get("/me", requireSender, async (c) => {
     .from(senderBaseBans)
     .innerJoin(bases, eq(bases.id, senderBaseBans.baseId))
     .where(inArray(senderBaseBans.senderId, ids));
+  const detach = await detachView(account.id);
+  const xSender = identities.find((s) => s.channel === "x");
+  const xIsTruth = Boolean(xSender) && detach?.channel !== "x";
   return c.json({
     ok: true,
     channel: sender.channel,
@@ -367,12 +371,24 @@ auth.get("/me", requireSender, async (c) => {
     profile: {
       name: sender.displayName,
       handle: sender.handle,
-      avatar_url: sender.avatarUrl,
+      avatar_url: xIsTruth && xSender?.avatarUrl ? xSender.avatarUrl : sender.avatarUrl,
       id: sender.platformSubject,
     },
     pay: payPublicConfig(),
+    unlink_grace_hours: await unlinkGraceHours(),
+    detach,
   });
 });
+
+async function detachView(accountId: string) {
+  const row = await pendingDetach(accountId);
+  if (!row) return null;
+  return {
+    channel: row.channel,
+    execute_at: row.executeAt,
+    grace_hours: await unlinkGraceHours(),
+  };
+}
 
 auth.post("/me/pay-code", requireSender, async (c) => {
   const actor = c.get("actor");
@@ -417,6 +433,7 @@ auth.post("/me/x-link/start", requireSender, async (c) => {
   if (actor.channel !== "telegram") throw new ApiError("LINK_SAME");
   const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
   const { account } = await ensureAccount(sender!);
+  await assertLinkOpen(account.id);
   if (await accountHasX(account.id)) return c.json({ ok: true, already: true });
 
   const body = (await c.req.json().catch(() => ({}))) as { base?: string };
@@ -474,9 +491,24 @@ auth.post("/me/link-code", requireSender, async (c) => {
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
   const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
   const { account } = await ensureAccount(sender!);
+  await assertLinkOpen(account.id);
   if (await accountAlreadyLinked(account.id)) throw new ApiError("LINK_SAME");
   const code = await issueLinkCode(account.id);
   return c.json({ ok: true, code, expires_in_sec: 600 });
+});
+
+auth.post("/me/detach", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  const result = await scheduleDetach(actor.senderId);
+  return c.json({ ok: true, ...result });
+});
+
+auth.post("/me/detach/cancel", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await cancelDetach(actor.senderId);
+  return c.json({ ok: true });
 });
 
 auth.post("/me/link-claim", requireSender, async (c) => {

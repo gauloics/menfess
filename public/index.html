@@ -136,6 +136,12 @@
           <label for="claim-code" style="margin-top: 0.8rem" id="claim-label">Masukkan kode taut</label>
           <input id="claim-code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
           <button type="button" id="claim-btn" style="margin-top: 0.6rem">Tautkan</button>
+          <div id="detach-box" hidden style="margin-top: 0.9rem">
+            <p class="meta" id="detach-status"></p>
+            <button type="button" class="ghost" id="detach-start" hidden>Ganti akun</button>
+            <button type="button" class="ghost" id="detach-cancel" hidden>Batalkan penggantian</button>
+            <p id="detach-msg" class="msg"></p>
+          </div>
         </details>
         <details class="settings-item" id="settings-session" hidden>
           <summary>Sesi</summary>

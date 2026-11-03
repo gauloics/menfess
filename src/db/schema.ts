@@ -120,9 +120,24 @@ export const filterRules = pgTable(
   (t) => [index("filter_rules_lookup_idx").on(t.baseId, t.enabled)],
 );
 
+export const platformSettings = pgTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey(),
   credits: integer("credits").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const accountDetaches = pgTable("account_detaches", {
+  id: uuid("id").primaryKey(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull(),
+  executeAt: timestamp("execute_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

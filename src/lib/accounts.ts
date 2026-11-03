@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accounts, linkCodes, senders } from "../db/schema.js";
+import { assertLinkOpen } from "./detach.js";
 import { ApiError } from "./errors.js";
 
 export async function ensureAccount(sender: typeof senders.$inferSelect) {
@@ -76,6 +77,8 @@ export async function linkXSenderToTelegram(telegramSenderId: string, xSenderId:
   }
   const tgAcc = await ensureAccount(telegram);
   const xAcc = await ensureAccount(xSender);
+  await assertLinkOpen(tgAcc.account.id);
+  await assertLinkOpen(xAcc.account.id);
   await mergeAccountInto(xAcc.account.id, tgAcc.account.id);
   return ensureAccount(tgAcc.sender);
 }
@@ -87,6 +90,8 @@ export async function claimLinkCode(currentSenderId: string, code: string) {
   if (!me) throw new ApiError("AUTH_INVALID");
   const { sender, account } = await ensureAccount(me);
   if (sender.accountId === row.accountId) throw new ApiError("LINK_SAME");
+  await assertLinkOpen(account.id);
+  await assertLinkOpen(row.accountId);
   if (await accountAlreadyLinked(account.id)) throw new ApiError("LINK_SAME");
 
   if (sender.channel === "telegram") {

@@ -295,8 +295,22 @@ $("close-new-base")?.addEventListener("click", () => {
   if ($("desk")) $("desk").hidden = true;
 });
 
-$("admin-settings-btn")?.addEventListener("click", () => {
+$("admin-settings-btn")?.addEventListener("click", async () => {
   if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
+  const { res, data } = await api("/v1/admin/settings");
+  if (res.ok && $("unlink-hours")) $("unlink-hours").value = String(data.unlink_grace_hours ?? 72);
+});
+
+$("unlink-save")?.addEventListener("click", async () => {
+  const hours = Number($("unlink-hours").value);
+  const { res, data } = await api("/v1/admin/settings", {
+    method: "PUT",
+    body: JSON.stringify({ unlink_grace_hours: hours }),
+  });
+  if ($("unlink-msg")) {
+    $("unlink-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+    $("unlink-msg").textContent = res.ok ? `Jeda disimpan: ${data.unlink_grace_hours} jam.` : data.message || "Gagal menyimpan.";
+  }
 });
 
 $("admin-settings-close")?.addEventListener("click", () => {
