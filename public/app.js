@@ -6,7 +6,7 @@ function dbg(hypothesisId, location, message, data) {
     headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "f4d107" },
     body: JSON.stringify({
       sessionId: "f4d107",
-      runId: "pre",
+      runId: "post-fix",
       hypothesisId,
       location,
       message,
@@ -160,6 +160,9 @@ try {
 }
 paintPaySettings();
 paintCredits();
+let xLinkWatcherTimer = null;
+let pendingXAuthUrl = "";
+let xLinkSentToChat = false;
 if (authed && me.data.needs_x_link && $("home-x-warn")) $("home-x-warn").hidden = false;
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
@@ -214,10 +217,6 @@ $("make-code")?.addEventListener("click", async () => {
   $("link-code").textContent = `Kode: ${data.code} (10 menit). Buka saluran lain lalu masukkan kode ini.`;
   $("link-msg").textContent = "Kode siap.";
 });
-
-let xLinkWatcherTimer = null;
-let pendingXAuthUrl = "";
-let xLinkSentToChat = false;
 
 function openPendingXAuth() {
   const url = pendingXAuthUrl;
