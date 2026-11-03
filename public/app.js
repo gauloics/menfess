@@ -1,4 +1,37 @@
 const $ = (id) => document.getElementById(id);
+function dbg(hypothesisId, location, message, data) {
+  // #region agent log
+  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "f4d107" },
+    body: JSON.stringify({
+      sessionId: "f4d107",
+      runId: "pre",
+      hypothesisId,
+      location,
+      message,
+      data,
+      timestamp: Date.now(),
+    }),
+  }).catch(() => {});
+  // #endregion
+}
+window.addEventListener("error", (e) => {
+  dbg("A", "app.js:error", "window error", { message: e.message, filename: e.filename, lineno: e.lineno });
+});
+window.addEventListener("unhandledrejection", (e) => {
+  dbg("A", "app.js:rejection", "unhandled rejection", { reason: String(e.reason && e.reason.message ? e.reason.message : e.reason) });
+});
+document.addEventListener(
+  "click",
+  (e) => {
+    const t = e.target;
+    const id = t && t.id ? t.id : t && t.closest ? t.closest("button,a")?.id || "" : "";
+    if (!id) return;
+    dbg("B", "app.js:click", "click", { id, hiddenSettings: $("settings-pop")?.hidden ?? null });
+  },
+  true,
+);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -113,7 +146,18 @@ function paintPaySettings() {
 }
 
 paintAuth();
-paintLinkCard();
+try {
+  paintLinkCard();
+  dbg("A", "app.js:paintLinkCard", "paintLinkCard ok", {
+    needsX: Boolean(me.data.needs_x_link),
+    channel: me.data.channel || "",
+    hasInit: Boolean(tg?.initData),
+    openXHidden: $("open-x-link")?.hidden ?? null,
+    missing: ["link-title", "link-status", "claim-label", "make-code", "settings-close", "open-x-link"].filter((id) => !$(id)),
+  });
+} catch (err) {
+  dbg("A", "app.js:paintLinkCard", "paintLinkCard threw", { message: String(err && err.message ? err.message : err) });
+}
 paintPaySettings();
 paintCredits();
 if (authed && me.data.needs_x_link && $("home-x-warn")) $("home-x-warn").hidden = false;
@@ -148,8 +192,11 @@ function paintLinkCard() {
   }
 }
 
+dbg("A", "app.js:bind", "binding settings-close", { found: Boolean($("settings-close")) });
 $("settings-close")?.addEventListener("click", () => {
+  dbg("C", "app.js:settings-close", "close handler", { hiddenBefore: $("settings-pop")?.hidden ?? null });
   hideModal("settings-pop");
+  dbg("C", "app.js:settings-close", "close after hide", { hiddenAfter: $("settings-pop")?.hidden ?? null });
 });
 
 $("logout")?.addEventListener("click", async () => {
@@ -211,6 +258,7 @@ function watchXLink() {
 }
 
 async function startTelegramXLink() {
+  dbg("D", "app.js:startTelegramXLink", "start", { hasPending: Boolean(pendingXAuthUrl), pathBase: pathBase || "" });
   if (pendingXAuthUrl) {
     openPendingXAuth();
     return;
@@ -241,6 +289,14 @@ async function startTelegramXLink() {
     const { res, data } = await api("/v1/me/x-link/start", {
       method: "POST",
       body: JSON.stringify(body),
+    });
+    dbg("D", "app.js:startTelegramXLink", "x-link response", {
+      ok: res.ok,
+      status: res.status,
+      already: Boolean(data.already),
+      hasUrl: Boolean(data.authorize_url),
+      sentToChat: Boolean(data.sent_to_chat),
+      message: data.message || "",
     });
     if (res.ok && data.already) {
       location.reload();
@@ -475,6 +531,12 @@ $("mine")?.addEventListener("click", (e) => {
 });
 
 
+dbg("E", "app.js:boot", "boot reached openGate check", {
+  authed,
+  needsX: Boolean(me.data.needs_x_link),
+  hasInit: Boolean(tg?.initData),
+  pathBase: pathBase || "",
+});
 if (authed && me.data.needs_x_link && tg?.initData) openGate();
 
 if (!pathBase) {
