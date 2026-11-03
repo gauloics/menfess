@@ -26,6 +26,11 @@ export async function accountHasX(accountId: string) {
   return rows.some((r) => r.channel === "x");
 }
 
+export async function accountAlreadyLinked(accountId: string) {
+  const rows = await db.select({ channel: senders.channel }).from(senders).where(eq(senders.accountId, accountId));
+  return rows.some((s) => s.channel === "x") && rows.some((s) => s.channel === "telegram");
+}
+
 export async function assertTelegramHasX(channel: "x" | "telegram", accountId: string) {
   if (channel !== "telegram") return;
   if (!(await accountHasX(accountId))) throw new ApiError("LINK_X_REQUIRED");
@@ -82,6 +87,7 @@ export async function claimLinkCode(currentSenderId: string, code: string) {
   if (!me) throw new ApiError("AUTH_INVALID");
   const { sender, account } = await ensureAccount(me);
   if (sender.accountId === row.accountId) throw new ApiError("LINK_SAME");
+  if (await accountAlreadyLinked(account.id)) throw new ApiError("LINK_SAME");
 
   if (sender.channel === "telegram") {
     const sourceIdentities = await db.select({ channel: senders.channel }).from(senders).where(eq(senders.accountId, row.accountId));

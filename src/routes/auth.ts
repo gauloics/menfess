@@ -22,13 +22,33 @@ import { isAllowlistedAdmin, saveAdminXTokens, upsertAllowlistedAdmin } from "..
 import { saveBaseXAccount } from "../lib/base-x.js";
 import { sha256, decryptSecret } from "../lib/crypto.js";
 import { safeReturnTo } from "../lib/urls.js";
-import { accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
+import { accountAlreadyLinked, accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
 import { issuePayCode, payPublicConfig, claimForgottenTips } from "../lib/trakteer.js";
 import { ApiError } from "../lib/errors.js";
-import { sendXLoginButton } from "../lib/telegram.js";
+import { finishXLoginMessage, sendXLoginButton } from "../lib/telegram.js";
 import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
 const auth = new Hono();
+
+async function notifyTelegramLink(
+  baseId: string | null,
+  platformSubject: string | null | undefined,
+  messageId: number | null,
+  already: boolean,
+) {
+  const chatId = Number(platformSubject);
+  if (!baseId || !Number.isFinite(chatId) || chatId <= 0) return;
+  const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, baseId)).limit(1);
+  if (!cred?.telegramBotTokenEnc) return;
+  const text = already
+    ? "Akun X sudah tertaut. Tidak perlu menautkan lagi. Kirim menfess lewat form."
+    : "Akun X berhasil ditautkan. Kirim menfess lewat form.";
+  try {
+    await finishXLoginMessage(decryptSecret(cred.telegramBotTokenEnc), chatId, messageId, text);
+  } catch (err) {
+    console.error("x link notify", err);
+  }
+}
 
 auth.post("/admin/auth/login", async (c) => {
   rateLimitAdminLogin(c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local");
@@ -197,12 +217,18 @@ auth.get("/auth/x/callback", async (c) => {
   }
 
   if (row.purpose === "telegram_link" && row.senderId) {
-    const xSender = await upsertSender("x", user.id, {
-      displayName: user.name,
-      handle: user.username,
-      avatarUrl: user.avatarUrl,
-    });
-    await linkXSenderToTelegram(row.senderId, xSender.id);
+    const [telegramSender] = await db.select().from(senders).where(eq(senders.id, row.senderId)).limit(1);
+    const tgAccount = telegramSender ? await ensureAccount(telegramSender) : null;
+    const already = tgAccount ? await accountHasX(tgAccount.account.id) : false;
+    if (!already) {
+      const xSender = await upsertSender("x", user.id, {
+        displayName: user.name,
+        handle: user.username,
+        avatarUrl: user.avatarUrl,
+      });
+      await linkXSenderToTelegram(row.senderId, xSender.id);
+    }
+    await notifyTelegramLink(row.baseId, telegramSender?.platformSubject, row.telegramMessageId, already);
     return c.redirect(row.returnTo || "/linked", 302);
   }
 
@@ -397,9 +423,11 @@ auth.post("/me/x-link/start", requireSender, async (c) => {
   const baseSlug = body.base || actor.telegramBaseSlug;
   let botUsername = actor.telegramBotUsername;
   let tokenEnc: Buffer | null = null;
+  let baseId: string | null = null;
   if (baseSlug) {
     const [found] = await db
       .select({
+        id: bases.id,
         botUsername: bases.telegramBotUsername,
         tokenEnc: baseCredentials.telegramBotTokenEnc,
       })
@@ -409,17 +437,20 @@ auth.post("/me/x-link/start", requireSender, async (c) => {
       .limit(1);
     if (!botUsername && found?.botUsername) botUsername = found.botUsername;
     tokenEnc = found?.tokenEnc ?? null;
+    baseId = found?.id ?? null;
   }
 
   const { verifier, challenge } = pkcePair();
   const state = newOAuthState();
+  const stateId = crypto.randomUUID();
   const returnTo = botUsername ? `/linked?bot=${encodeURIComponent(botUsername)}` : "/linked";
   await db.insert(oauthStates).values({
-    id: crypto.randomUUID(),
+    id: stateId,
     purpose: "telegram_link",
     state,
     codeVerifier: verifier,
     returnTo,
+    baseId,
     senderId: sender!.id,
     expiresAt: new Date(Date.now() + 10 * 60_000),
   });
@@ -428,7 +459,8 @@ auth.post("/me/x-link/start", requireSender, async (c) => {
   const chatId = Number(sender!.platformSubject);
   if (tokenEnc && Number.isFinite(chatId) && chatId > 0) {
     try {
-      await sendXLoginButton(decryptSecret(tokenEnc), chatId, authorize);
+      const messageId = await sendXLoginButton(decryptSecret(tokenEnc), chatId, authorize);
+      await db.update(oauthStates).set({ telegramMessageId: messageId }).where(eq(oauthStates.id, stateId));
       sentToChat = true;
     } catch (err) {
       console.error("x link bot button", err);
@@ -442,6 +474,7 @@ auth.post("/me/link-code", requireSender, async (c) => {
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
   const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
   const { account } = await ensureAccount(sender!);
+  if (await accountAlreadyLinked(account.id)) throw new ApiError("LINK_SAME");
   const code = await issueLinkCode(account.id);
   return c.json({ ok: true, code, expires_in_sec: 600 });
 });

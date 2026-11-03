@@ -233,6 +233,7 @@ export const oauthStates = pgTable("oauth_states", {
   returnTo: text("return_to"),
   baseId: uuid("base_id").references(() => bases.id, { onDelete: "cascade" }),
   senderId: uuid("sender_id").references(() => senders.id, { onDelete: "cascade" }),
+  telegramMessageId: integer("telegram_message_id"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

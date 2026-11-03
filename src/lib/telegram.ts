@@ -98,4 +98,22 @@ export async function sendXLoginButton(token: string, chatId: number, authorizeU
   if (!json.ok) {
     throw new Error(json.description || "Gagal mengirim tombol login X ke chat Telegram.");
   }
+  const messageId = Number(json.result?.message_id);
+  if (!Number.isFinite(messageId)) {
+    throw new Error("Telegram tidak mengembalikan pesan login.");
+  }
+  return messageId;
+}
+
+export async function finishXLoginMessage(token: string, chatId: number, messageId: number | null, text: string) {
+  if (messageId && messageId > 0) {
+    const edited = await botCall(token, "editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      reply_markup: { inline_keyboard: [] },
+    });
+    if (edited.ok) return;
+  }
+  await botCall(token, "sendMessage", { chat_id: chatId, text });
 }

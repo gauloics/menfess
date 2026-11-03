@@ -46,6 +46,13 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   });
   const { account } = await ensureAccount(sender);
   const code = tautanCode(message.text);
+  if (code && (await accountHasX(account.id))) {
+    await sendBotGuidance(token, chatId, slug, {
+      hasX: true,
+      notice: "Akun X sudah tertaut. Tidak perlu menautkan lagi.",
+    });
+    return c.json({ ok: true });
+  }
   if (code) {
     try {
       await claimLinkCode(sender.id, code);

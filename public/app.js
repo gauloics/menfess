@@ -1,37 +1,4 @@
 const $ = (id) => document.getElementById(id);
-function dbg(hypothesisId, location, message, data) {
-  // #region agent log
-  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "f4d107" },
-    body: JSON.stringify({
-      sessionId: "f4d107",
-      runId: "post-fix",
-      hypothesisId,
-      location,
-      message,
-      data,
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
-}
-window.addEventListener("error", (e) => {
-  dbg("A", "app.js:error", "window error", { message: e.message, filename: e.filename, lineno: e.lineno });
-});
-window.addEventListener("unhandledrejection", (e) => {
-  dbg("A", "app.js:rejection", "unhandled rejection", { reason: String(e.reason && e.reason.message ? e.reason.message : e.reason) });
-});
-document.addEventListener(
-  "click",
-  (e) => {
-    const t = e.target;
-    const id = t && t.id ? t.id : t && t.closest ? t.closest("button,a")?.id || "" : "";
-    if (!id) return;
-    dbg("B", "app.js:click", "click", { id, hiddenSettings: $("settings-pop")?.hidden ?? null });
-  },
-  true,
-);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -146,18 +113,7 @@ function paintPaySettings() {
 }
 
 paintAuth();
-try {
-  paintLinkCard();
-  dbg("A", "app.js:paintLinkCard", "paintLinkCard ok", {
-    needsX: Boolean(me.data.needs_x_link),
-    channel: me.data.channel || "",
-    hasInit: Boolean(tg?.initData),
-    openXHidden: $("open-x-link")?.hidden ?? null,
-    missing: ["link-title", "link-status", "claim-label", "make-code", "settings-close", "open-x-link"].filter((id) => !$(id)),
-  });
-} catch (err) {
-  dbg("A", "app.js:paintLinkCard", "paintLinkCard threw", { message: String(err && err.message ? err.message : err) });
-}
+paintLinkCard();
 paintPaySettings();
 paintCredits();
 let xLinkWatcherTimer = null;
@@ -167,39 +123,44 @@ if (authed && me.data.needs_x_link && $("home-x-warn")) $("home-x-warn").hidden 
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
 
+function setLinkActions(mode) {
+  const showLogin = mode === "need" && Boolean(tg?.initData);
+  const showClaim = mode === "need" || mode === "optional";
+  const showMake = mode === "optional";
+  if ($("open-x-link")) $("open-x-link").hidden = !showLogin;
+  if ($("make-code")) $("make-code").hidden = !showMake;
+  for (const id of ["claim-label", "claim-code", "claim-btn", "link-code"]) {
+    if ($(id)) $(id).hidden = !showClaim;
+  }
+}
+
 function paintLinkCard() {
   if (!authed) return;
   const ids = me.data.identities || [];
   const channels = ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ");
   const needsX = Boolean(me.data.needs_x_link);
-  const openX = $("open-x-link");
+  const hasTelegram = ids.some((i) => i.channel === "telegram");
   $("link-title").textContent = needsX ? "Wajib tautkan akun X" : "Tautan Telegram";
   if ($("link-card")) $("link-card").open = needsX;
-  if (openX) openX.hidden = !(needsX && tg?.initData);
   if (needsX) {
+    setLinkActions("need");
     $("link-status").textContent = tg?.initData
       ? "Ketuk Buka login X. Telegram membuka browser; masuk dengan X, lalu kembali ke Mini App."
       : "Kirim dari Telegram hanya setelah akun X tertaut. Buka login X di browser, atau masukkan kode taut.";
     $("claim-label").textContent = "Atau kode dari web (setelah masuk X)";
-    $("make-code").hidden = true;
-  } else if (me.data.channel === "x") {
-    $("link-status").textContent = channels.includes("Telegram")
-      ? `Tertaut: ${channels}`
-      : "Opsional. Buat kode di sini, lalu masukkan di Mini App Telegram.";
+  } else if (me.data.channel === "x" && !hasTelegram) {
+    setLinkActions("optional");
+    $("link-status").textContent = "Opsional. Buat kode di sini, lalu masukkan di Mini App Telegram.";
     $("claim-label").textContent = "Kode dari Telegram (opsional)";
-    $("make-code").hidden = false;
   } else {
-    $("link-status").textContent = `Tertaut: ${channels}`;
-    $("claim-label").textContent = "Kode taut";
-    $("make-code").hidden = false;
+    setLinkActions("done");
+    $("link-status").textContent = channels ? `Tertaut: ${channels}` : "Akun sudah tertaut.";
+    if ($("link-msg")) $("link-msg").textContent = "";
   }
 }
 
-dbg("A", "app.js:bind", "binding settings-close", { found: Boolean($("settings-close")) });
 $("settings-close")?.addEventListener("click", () => {
-  dbg("C", "app.js:settings-close", "close handler", { hiddenBefore: $("settings-pop")?.hidden ?? null });
   hideModal("settings-pop");
-  dbg("C", "app.js:settings-close", "close after hide", { hiddenAfter: $("settings-pop")?.hidden ?? null });
 });
 
 $("logout")?.addEventListener("click", async () => {
@@ -257,7 +218,6 @@ function watchXLink() {
 }
 
 async function startTelegramXLink() {
-  dbg("D", "app.js:startTelegramXLink", "start", { hasPending: Boolean(pendingXAuthUrl), pathBase: pathBase || "" });
   if (pendingXAuthUrl) {
     openPendingXAuth();
     return;
@@ -289,15 +249,8 @@ async function startTelegramXLink() {
       method: "POST",
       body: JSON.stringify(body),
     });
-    dbg("D", "app.js:startTelegramXLink", "x-link response", {
-      ok: res.ok,
-      status: res.status,
-      already: Boolean(data.already),
-      hasUrl: Boolean(data.authorize_url),
-      sentToChat: Boolean(data.sent_to_chat),
-      message: data.message || "",
-    });
     if (res.ok && data.already) {
+      showFeedback("Akun X sudah tertaut.", true);
       location.reload();
       return;
     }
@@ -530,12 +483,6 @@ $("mine")?.addEventListener("click", (e) => {
 });
 
 
-dbg("E", "app.js:boot", "boot reached openGate check", {
-  authed,
-  needsX: Boolean(me.data.needs_x_link),
-  hasInit: Boolean(tg?.initData),
-  pathBase: pathBase || "",
-});
 if (authed && me.data.needs_x_link && tg?.initData) openGate();
 
 if (!pathBase) {
