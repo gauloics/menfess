@@ -577,7 +577,7 @@ if (!pathBase) {
 } else {
   $("home-view").hidden = true;
   $("base-view").hidden = false;
-  $("back-slot").hidden = false;
+  $("back-slot").hidden = Boolean(tg?.initData);
   document.title = "Menfess";
   const { res, data } = await api(`/v1/bases/${encodeURIComponent(pathBase)}`);
   if (!res.ok) {
@@ -589,7 +589,8 @@ if (!pathBase) {
     $("page-title").textContent = b.name;
     $("page-sub").textContent = `@${b.handle_x}${b.tagline ? ` · ${b.tagline}` : ""}`;
     document.title = `${b.name} · Menfess`;
-    $("rules").textContent = b.rules_text || "";
+    const followNote = `Hanya pengikut @${b.handle_x} yang bisa mengirim.`;
+    $("rules").textContent = b.rules_text ? `${b.rules_text}\n\n${followNote}` : followNote;
     $("body").maxLength = b.max_chars || 250;
     if (!authed || me.data.needs_x_link) {
       $("send").disabled = true;

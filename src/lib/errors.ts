@@ -67,6 +67,11 @@ export const errorCatalog = {
     retryable: false,
     message: "Penggantian akun sedang berjalan. Tautan baru ditutup sampai jeda selesai atau dibatalkan.",
   },
+  MUST_FOLLOW: {
+    http: 403,
+    retryable: false,
+    message: "Ikuti akun X base ini dulu sebelum mengirim.",
+  },
   SENDER_BANNED: { http: 403, retryable: false, message: "Kamu tidak bisa mengirim ke base ini." },
   SENDER_BANNED_PLATFORM: { http: 403, retryable: false, message: "Akun tidak dapat mengirim menfess." },
   SLUG_LOCKED: { http: 400, retryable: false, message: "Slug tidak bisa diubah setelah base aktif." },

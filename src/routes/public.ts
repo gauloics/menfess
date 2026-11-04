@@ -10,6 +10,7 @@ import { submitBlocked } from "../lib/base-status.js";
 import { bodyHash, normalizeBody } from "../lib/crypto.js";
 import { ApiError } from "../lib/errors.js";
 import { contentFilter, effectiveLength } from "../lib/filter.js";
+import { assertFollowsBase } from "../lib/follows.js";
 import { resolveTelegramInitData } from "../lib/telegram.js";
 import { loadRules } from "./admin.js";
 
@@ -174,6 +175,10 @@ publicRoutes.post("/bases/:slug/submissions", requireSender, async (c) => {
     )
     .limit(1);
   if (dup) throw new ApiError("FILTER_DUPLICATE");
+
+  const xSender = family.find((s) => s.channel === "x" && s.platformSubject);
+  if (!xSender?.platformSubject) throw new ApiError("LINK_X_REQUIRED");
+  await assertFollowsBase(base.id, base.xUserId, xSender.platformSubject, base.handleX);
 
   const cost = env.confessCreditCost;
   const id = crypto.randomUUID();

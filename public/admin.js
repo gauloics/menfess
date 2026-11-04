@@ -299,6 +299,19 @@ $("admin-settings-btn")?.addEventListener("click", async () => {
   if ($("admin-settings-pop")) $("admin-settings-pop").hidden = false;
   const { res, data } = await api("/v1/admin/settings");
   if (res.ok && $("unlink-hours")) $("unlink-hours").value = String(data.unlink_grace_hours ?? 72);
+  if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
+});
+
+$("follow-save")?.addEventListener("click", async () => {
+  const days = Number($("follow-days").value);
+  const { res, data } = await api("/v1/admin/settings", {
+    method: "PUT",
+    body: JSON.stringify({ follow_cache_days: days }),
+  });
+  if ($("follow-msg")) {
+    $("follow-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+    $("follow-msg").textContent = res.ok ? `Hasil follow disimpan ${data.follow_cache_days} hari.` : data.message || "Gagal menyimpan.";
+  }
 });
 
 $("unlink-save")?.addEventListener("click", async () => {

@@ -91,6 +91,15 @@
           <p id="unlink-msg" class="msg"></p>
         </details>
 
+        <details class="settings-item" id="follow-cache-card">
+          <summary>Simpan hasil follow</summary>
+          <p class="meta" style="margin-top: 0.4rem">Hari hasil pemeriksaan follow disimpan untuk tiap akun, dihitung sejak pemeriksaan terakhir. Kiriman di dalam jangka itu tidak memanggil API lagi.</p>
+          <label for="follow-days" style="margin-top: 0.6rem">Hari</label>
+          <input id="follow-days" type="number" min="1" max="365" value="30" />
+          <button type="button" id="follow-save" style="margin-top: 0.8rem">Simpan jangka waktu</button>
+          <p id="follow-msg" class="msg"></p>
+        </details>
+
         <details class="settings-item" id="trakteer-card">
           <summary>History Trakteer</summary>
           <p class="meta" style="margin-top: 0.4rem">Donasi terbaru dari history API (maks. 25 per penarikan). Baris tanpa kode pesan tidak otomatis jadi kredit.</p>

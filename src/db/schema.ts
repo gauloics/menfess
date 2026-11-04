@@ -90,6 +90,19 @@ export const bases = pgTable("bases", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const followChecks = pgTable(
+  "follow_checks",
+  {
+    baseId: uuid("base_id")
+      .notNull()
+      .references(() => bases.id, { onDelete: "cascade" }),
+    xUserId: text("x_user_id").notNull(),
+    follows: boolean("follows").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.baseId, t.xUserId] })],
+);
+
 export const baseCredentials = pgTable("base_credentials", {
   baseId: uuid("base_id")
     .primaryKey()

@@ -26,6 +26,7 @@ import { encryptSecret } from "../lib/crypto.js";
 import { contentFilter } from "../lib/filter.js";
 import { installBaseBot } from "../lib/telegram.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
+import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
@@ -534,13 +535,26 @@ admin.post("/bans/platform", async (c) => {
 });
 
 admin.get("/settings", async (c) => {
-  return c.json({ ok: true, unlink_grace_hours: await unlinkGraceHours() });
+  return c.json({
+    ok: true,
+    unlink_grace_hours: await unlinkGraceHours(),
+    follow_cache_days: await followCacheDays(),
+  });
 });
 
 admin.put("/settings", async (c) => {
-  const body = z.object({ unlink_grace_hours: z.number().int().min(1).max(720) }).parse(await c.req.json());
-  const hours = await setUnlinkGraceHours(body.unlink_grace_hours);
-  return c.json({ ok: true, unlink_grace_hours: hours });
+  const body = z
+    .object({
+      unlink_grace_hours: z.number().int().min(1).max(720).optional(),
+      follow_cache_days: z.number().int().min(1).max(365).optional(),
+    })
+    .parse(await c.req.json());
+  if (body.unlink_grace_hours == null && body.follow_cache_days == null) {
+    throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
+  }
+  const hours = body.unlink_grace_hours == null ? await unlinkGraceHours() : await setUnlinkGraceHours(body.unlink_grace_hours);
+  const days = body.follow_cache_days == null ? await followCacheDays() : await setFollowCacheDays(body.follow_cache_days);
+  return c.json({ ok: true, unlink_grace_hours: hours, follow_cache_days: days });
 });
 
 admin.get("/trakteer/history", async (c) => {
