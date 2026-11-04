@@ -26,6 +26,7 @@ export const env = {
   port: Number(process.env.PORT ?? 3000),
   xClientId: process.env.X_CLIENT_ID ?? "",
   xClientSecret: process.env.X_CLIENT_SECRET ?? "",
+  xAppBearer: process.env.X_APP_BEARER ?? "",
   xRedirectUri: process.env.X_REDIRECT_URI ?? `${publicBaseUrl}/v1/auth/x/callback`,
   cookieSecure: process.env.COOKIE_SECURE === "true" || (onRailway && process.env.COOKIE_SECURE !== "false"),
   sessionCookie: process.env.SESSION_COOKIE ?? "menfess_session",

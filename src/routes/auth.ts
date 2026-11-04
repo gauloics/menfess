@@ -317,6 +317,7 @@ auth.get("/me/submissions", requireSender, async (c) => {
       xPostId: submissions.xPostId,
       slug: bases.slug,
       baseName: bases.name,
+      autoPublish: bases.autoPublish,
     })
     .from(submissions)
     .innerJoin(bases, eq(bases.id, submissions.baseId))
@@ -334,6 +335,7 @@ auth.get("/me/submissions", requireSender, async (c) => {
       x_post_id: s.xPostId,
       base: s.slug,
       base_name: s.baseName,
+      auto_publish: s.autoPublish,
     })),
   });
 });

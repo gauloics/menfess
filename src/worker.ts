@@ -67,6 +67,15 @@ async function tick() {
   await recoverStale();
   const active = await db.select().from(bases).where(eq(bases.status, "active"));
   for (const base of active) {
+    if (!base.autoPublish) {
+      try {
+        const { ensurePostSubscription } = await import("./lib/x-activity.js");
+        await ensurePostSubscription(base);
+      } catch (err) {
+        console.error("xaa subscribe", base.id, err);
+      }
+      continue;
+    }
     if (base.killSwitch) continue;
     const waitMs = base.minIntervalSec * 1000;
     if (base.lastPublishedAt && Date.now() - base.lastPublishedAt.getTime() < waitMs) continue;

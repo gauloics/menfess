@@ -5,7 +5,8 @@ import { baseCredentials, bases } from "../db/schema.js";
 import { accountHasX, claimLinkCode, ensureAccount } from "../lib/accounts.js";
 import { upsertSender } from "../lib/auth.js";
 import { decryptSecret } from "../lib/crypto.js";
-import { sendBotGuidance } from "../lib/telegram.js";
+import { rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
+import { answerCallback, editBotMessage, sendBotGuidance } from "../lib/telegram.js";
 import { timingSafeHeader } from "../lib/telegram-init.js";
 
 export const telegramRoutes = new Hono();
@@ -31,7 +32,28 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   if (!timingSafeHeader(header, cred.telegramWebhookSecret)) return c.json({ ok: false }, 401);
   const update = (await c.req.json().catch(() => ({}))) as {
     message?: { chat?: { id?: number; type?: string }; text?: string; from?: TgUser };
+    callback_query?: {
+      id?: string;
+      data?: string;
+      from?: TgUser;
+      message?: { message_id?: number; chat?: { id?: number } };
+    };
   };
+  const token = decryptSecret(cred.telegramBotTokenEnc);
+  const callback = update.callback_query;
+  if (callback?.id) {
+    const submissionId = callback.data?.startsWith("cx:") ? callback.data.slice(3) : "";
+    const fromId = callback.from?.id;
+    const rejected =
+      fromId && /^[0-9a-f-]{36}$/i.test(submissionId)
+        ? await rejectFromAdminChat(BigInt(fromId), submissionId)
+        : false;
+    if (rejected && callback.message?.chat?.id && callback.message.message_id) {
+      await editBotMessage(token, BigInt(callback.message.chat.id), callback.message.message_id, "Ditolak.");
+    }
+    await answerCallback(token, callback.id, rejected ? "Ditolak." : "Tidak bisa menolak.");
+    return c.json({ ok: true });
+  }
   const message = update.message;
   if (!message) return c.json({ ok: true });
   const chatId = message.chat?.id;
@@ -39,12 +61,12 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   const isPrivate = message.chat?.type === "private" || (!message.chat?.type && chatId === fromId);
   if (!chatId || !fromId || !isPrivate) return c.json({ ok: true });
 
-  const token = decryptSecret(cred.telegramBotTokenEnc);
   const sender = await upsertSender("telegram", String(fromId), {
     displayName: message.from?.first_name,
     handle: message.from?.username,
   });
   const { account } = await ensureAccount(sender);
+  await rememberAdminChat(account.id, BigInt(fromId));
   const code = tautanCode(message.text);
   if (code && (await accountHasX(account.id))) {
     await sendBotGuidance(token, chatId, slug, {

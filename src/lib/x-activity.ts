@@ -1,0 +1,139 @@
+import { eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { bases, platformSettings } from "../db/schema.js";
+import { env } from "../env.js";
+
+const WEBHOOK_KEY = "x_activity_webhook_id";
+const triedAt = new Map<string, number>();
+let bearerCache: { token: string; exp: number } | null = null;
+
+type BaseRow = typeof bases.$inferSelect;
+
+async function appBearer() {
+  if (env.xAppBearer) return env.xAppBearer;
+  if (bearerCache && bearerCache.exp > Date.now() + 60_000) return bearerCache.token;
+  if (!env.xClientId || !env.xClientSecret) return null;
+  const basic = Buffer.from(`${env.xClientId}:${env.xClientSecret}`).toString("base64");
+  const res = await fetch("https://api.x.com/2/oauth2/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${basic}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ grant_type: "client_credentials" }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+  if (!res.ok || !json.access_token) {
+    console.error("x app bearer", res.status);
+    return null;
+  }
+  bearerCache = { token: json.access_token, exp: Date.now() + (json.expires_in ?? 7200) * 1000 };
+  return json.access_token;
+}
+
+function webhookUrl() {
+  if (!env.publicBaseUrl.startsWith("https://")) return null;
+  return `${env.publicBaseUrl.replace(/\/$/, "")}/v1/x/activity`;
+}
+
+async function savedWebhookId() {
+  const [row] = await db.select().from(platformSettings).where(eq(platformSettings.key, WEBHOOK_KEY)).limit(1);
+  return row?.value ?? null;
+}
+
+async function rememberWebhook(id: string) {
+  await db
+    .insert(platformSettings)
+    .values({ key: WEBHOOK_KEY, value: id })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: id } });
+}
+
+async function xFetch(token: string, path: string, init?: RequestInit) {
+  return fetch(`https://api.x.com${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
+async function ensureWebhook(token: string) {
+  const url = webhookUrl();
+  if (!url) return null;
+  const saved = await savedWebhookId();
+  if (saved) return saved;
+  const listed = await xFetch(token, "/2/webhooks");
+  const listJson = (await listed.json().catch(() => ({}))) as { data?: { id?: string; url?: string }[] };
+  const existing = Array.isArray(listJson.data) ? listJson.data.find((row) => row.url === url) : undefined;
+  if (existing?.id) {
+    await rememberWebhook(existing.id);
+    return existing.id;
+  }
+  const created = await xFetch(token, "/2/webhooks", { method: "POST", body: JSON.stringify({ url }) });
+  const createdJson = (await created.json().catch(() => ({}))) as { data?: { id?: string } };
+  if (!created.ok || !createdJson.data?.id) {
+    console.error("x webhook", created.status);
+    return null;
+  }
+  await rememberWebhook(createdJson.data.id);
+  return createdJson.data.id;
+}
+
+type Subscription = { subscription_id?: string; event_type?: string; filter?: { user_id?: string } };
+
+function subscriptionRows(json: unknown): Subscription[] {
+  if (!json || typeof json !== "object") return [];
+  const data = (json as { data?: unknown }).data;
+  if (Array.isArray(data)) return data as Subscription[];
+  if (data && typeof data === "object" && Array.isArray((data as { subscriptions?: unknown }).subscriptions)) {
+    return (data as { subscriptions: Subscription[] }).subscriptions;
+  }
+  return [];
+}
+
+async function findSubscription(token: string, userId: string) {
+  const res = await xFetch(token, `/2/activity/subscriptions?user_id=${encodeURIComponent(userId)}&max_results=100`);
+  const json = await res.json().catch(() => ({}));
+  return (
+    subscriptionRows(json).find((row) => row.event_type === "post.create" && row.filter?.user_id === userId)
+      ?.subscription_id ?? null
+  );
+}
+
+async function createSubscription(token: string, userId: string, webhookId: string) {
+  const res = await xFetch(token, "/2/activity/subscriptions", {
+    method: "POST",
+    body: JSON.stringify({
+      event_type: "post.create",
+      filter: { user_id: userId },
+      webhook_id: webhookId,
+      tag: "manual-post",
+    }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { data?: { subscription?: { subscription_id?: string } } };
+  if (res.ok && json.data?.subscription?.subscription_id) return json.data.subscription.subscription_id;
+  if (res.status === 409 || res.status === 400) return findSubscription(token, userId);
+  console.error("xaa subscribe", res.status);
+  return null;
+}
+
+export async function ensurePostSubscription(base: BaseRow) {
+  if (!base.xUserId || base.activitySubscriptionId) return;
+  const last = triedAt.get(base.id) ?? 0;
+  if (Date.now() - last < 300_000) return;
+  triedAt.set(base.id, Date.now());
+  const bearer = await appBearer();
+  if (!bearer) return;
+  const webhookId = await ensureWebhook(bearer);
+  if (!webhookId) return;
+  let subscriptionId = await createSubscription(bearer, base.xUserId, webhookId);
+  if (!subscriptionId) {
+    const { liveAccess } = await import("../worker.js");
+    const userToken = await liveAccess(base.id);
+    if (userToken) subscriptionId = await createSubscription(userToken, base.xUserId, webhookId);
+  }
+  if (!subscriptionId) return;
+  await db.update(bases).set({ activitySubscriptionId: subscriptionId, updatedAt: new Date() }).where(eq(bases.id, base.id));
+}

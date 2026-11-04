@@ -1,6 +1,7 @@
 import { db } from "../db/index.js";
 import { baseCredentials, bases } from "../db/schema.js";
 import { env } from "../env.js";
+import { intentPostUrl } from "./compose.js";
 import { decryptSecret, newToken } from "./crypto.js";
 import { ApiError } from "./errors.js";
 import { parseAndVerifyInitData } from "./telegram-init.js";
@@ -53,7 +54,7 @@ export async function installBaseBot(baseSlug: string, token: string) {
     await botCall(token, "setWebhook", {
       url: webhook,
       secret_token: secret,
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "callback_query"],
     });
     await botCall(token, "setChatMenuButton", {
       menu_button: { type: "web_app", text: "Kirim menfess", web_app: { url: mini } },
@@ -107,6 +108,56 @@ export async function sendXLoginButton(token: string, chatId: number, authorizeU
 
 export async function sendBotNotice(token: string, chatId: number, text: string) {
   await botCall(token, "sendMessage", { chat_id: chatId, text });
+}
+
+const postCallbacksReady = new Set<string>();
+
+export async function allowPostCallbacks(token: string, slug: string, secret: string) {
+  if (postCallbacksReady.has(slug) || !env.publicBaseUrl.startsWith("https://")) return;
+  postCallbacksReady.add(slug);
+  const publicUrl = env.publicBaseUrl.replace(/\/$/, "");
+  await botCall(token, "setWebhook", {
+    url: `${publicUrl}/v1/telegram/${slug}/webhook`,
+    secret_token: secret,
+    allowed_updates: ["message", "callback_query"],
+  });
+}
+
+export async function sendAdminPostCard(
+  token: string,
+  chatId: bigint,
+  text: string,
+  postText: string,
+  submissionId: string,
+) {
+  const url = intentPostUrl(postText);
+  const actions = url
+    ? [
+        { text: "Posting", url },
+        { text: "Tolak", callback_data: `cx:${submissionId}` },
+      ]
+    : [{ text: "Tolak", callback_data: `cx:${submissionId}` }];
+  const json = await botCall(token, "sendMessage", {
+    chat_id: chatId.toString(),
+    text: url ? text : `${text}\n\nTeks terlalu panjang untuk tombol. Salin teks di atas, lalu tempel di composer X.`,
+    reply_markup: { inline_keyboard: [actions] },
+  });
+  if (!json.ok) return null;
+  const messageId = Number(json.result?.message_id);
+  return Number.isFinite(messageId) ? messageId : null;
+}
+
+export async function editBotMessage(token: string, chatId: bigint, messageId: number, text: string) {
+  await botCall(token, "editMessageText", {
+    chat_id: chatId.toString(),
+    message_id: messageId,
+    text,
+    reply_markup: { inline_keyboard: [] },
+  });
+}
+
+export async function answerCallback(token: string, callbackId: string, text: string) {
+  await botCall(token, "answerCallbackQuery", { callback_query_id: callbackId, text });
 }
 
 export async function finishXLoginMessage(token: string, chatId: number, messageId: number | null, text: string) {

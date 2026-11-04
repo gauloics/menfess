@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { ZodError } from "zod";
 import { db } from "./db/index.js";
 import { ApiError, errorBody, errorCatalog } from "./lib/errors.js";
+import { activityRoutes } from "./routes/activity.js";
 import { admin } from "./routes/admin.js";
 import { auth } from "./routes/auth.js";
 import { publicRoutes } from "./routes/public.js";
@@ -68,6 +69,7 @@ app.get("/v1/health", async (c) => {
   return c.json({ ok: true, db: true, worker: workerAlive });
 });
 
+app.route("/v1", activityRoutes);
 app.route("/v1", auth);
 app.route("/v1", publicRoutes);
 app.route("/v1", telegramRoutes);

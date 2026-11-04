@@ -487,7 +487,7 @@ function formatTime(iso) {
 }
 
 function statusLabel(s) {
-  if (s.status === "queued") return "Antrian (~45 detik)";
+  if (s.status === "queued") return s.auto_publish ? "Antrian (~45 detik)" : "Menunggu admin";
   if (s.status === "publishing") return "Sedang diposting";
   if (s.status === "published") return "Sudah di X";
   if (s.status === "failed") return "Gagal diposting";

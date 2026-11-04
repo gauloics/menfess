@@ -23,6 +23,7 @@ import { canTransition, readyForActive } from "../lib/base-status.js";
 import { ApiError } from "../lib/errors.js";
 import { env } from "../env.js";
 import { encryptSecret } from "../lib/crypto.js";
+import { composePostText, intentPostUrl } from "../lib/compose.js";
 import { contentFilter } from "../lib/filter.js";
 import { installBaseBot } from "../lib/telegram.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
@@ -463,6 +464,10 @@ admin.get("/bases/:id/submissions", async (c) => {
       created_at: s.createdAt,
       x_post_id: s.xPostId,
       sender_id: s.senderId,
+      post_url:
+        s.status === "queued" && !base.autoPublish
+          ? intentPostUrl(composePostText(base.prefix, s.body, base.suffix))
+          : null,
     })),
   });
 });

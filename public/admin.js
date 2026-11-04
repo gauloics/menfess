@@ -35,7 +35,7 @@ function formatTime(iso) {
 
 function adminStatusLabel(status) {
   const map = {
-    queued: "Antrian",
+    queued: "Menunggu posting",
     publishing: "Memposting",
     published: "Terposting",
     failed: "Gagal",
@@ -134,6 +134,7 @@ async function paint() {
             </div>
             <div class="sub-body" data-expanded="0" title="Klik untuk memperluas teks">${esc(s.body)}</div>
             <div class="confess-actions">
+              ${s.status === "queued" && s.post_url ? `<a class="btn btn-sm" href="${esc(s.post_url)}" target="_blank" rel="noopener">Posting</a>` : ""}
               ${s.status === "queued" ? `<button type="button" class="ghost btn-sm" data-cancel="${s.id}">Batal</button>` : ""}
               ${s.status === "published" ? `<button type="button" class="ghost btn-sm" data-delpost="${s.id}">Hapus di X</button>` : ""}
               <button type="button" class="ghost btn-sm" data-fillsender="${esc(s.sender_id)}">+ Kredit</button>
@@ -162,7 +163,7 @@ async function paint() {
       <details class="settings-item" style="margin-top:0.8rem">
         <summary>Integrasi Telegram</summary>
         <div style="padding:0.4rem 0">
-          <div class="meta">Bot token Telegram (BotFather)</div>
+          <div class="meta">Bot token Telegram (BotFather). Tombol Posting masuk ke chat admin yang akun Telegram-nya tertaut ke akun X admin, setelah admin mengirim satu pesan ke bot ini.</div>
           <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
             <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" style="flex:1" />
             <button type="button" class="btn-sm" data-savebot="${b.id}">Simpan bot</button>

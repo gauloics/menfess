@@ -11,6 +11,7 @@ import { bodyHash, normalizeBody } from "../lib/crypto.js";
 import { ApiError } from "../lib/errors.js";
 import { contentFilter, effectiveLength } from "../lib/filter.js";
 import { assertFollowsBase } from "../lib/follows.js";
+import { notifyManualPost } from "../lib/manual-post.js";
 import { resolveTelegramInitData } from "../lib/telegram.js";
 import { loadRules } from "./admin.js";
 
@@ -199,12 +200,17 @@ publicRoutes.post("/bases/:slug/submissions", requireSender, async (c) => {
     bodyHash: hash,
     status: "queued",
   });
+  if (!base.autoPublish) {
+    notifyManualPost(base, id, body).catch((err) => console.error("manual notify", err));
+  }
 
   return c.json(
     {
       ok: true,
       code: "ACCEPTED",
-      message: "Menfess diterima dan akan diposting dari antrian.",
+      message: base.autoPublish
+        ? "Menfess diterima dan akan diposting dari antrian."
+        : "Menfess diterima. Admin akan mempostingnya.",
       submission_id: id,
       status: "queued",
     },
@@ -226,11 +232,13 @@ publicRoutes.get("/submissions/:id", requireSender, async (c) => {
   if (!family.some((s) => s.id === row.senderId)) throw new ApiError("BASE_NOT_FOUND");
 
   if (row.status === "queued" || row.status === "publishing") {
+    const [base] = await db.select().from(bases).where(eq(bases.id, row.baseId)).limit(1);
+    const waiting = base?.autoPublish ? "Diterima. Menunggu antrian." : "Diterima. Menunggu admin memposting.";
     return c.json({
       ok: true,
       status: row.status,
       code: null,
-      message: row.status === "queued" ? "Diterima. Menunggu antrian." : "Sedang dikirim ke X.",
+      message: row.status === "queued" ? waiting : "Sedang dikirim ke X.",
     });
   }
   if (row.status === "published") {
