@@ -91,6 +91,7 @@ function showProfile(name, handle, xId) {
 }
 
 const preview = new URLSearchParams(location.search);
+let adminChatCode = "";
 
 async function paint() {
   const me = await api("/v1/admin/me");
@@ -135,6 +136,7 @@ async function paint() {
             <div class="sub-body" data-expanded="0" title="Klik untuk memperluas teks">${esc(s.body)}</div>
             <div class="confess-actions">
               ${s.status === "queued" && s.post_url ? `<a class="btn btn-sm" href="${esc(s.post_url)}" target="_blank" rel="noopener">Posting</a>` : ""}
+              ${s.status === "queued" ? `<button type="button" class="ghost btn-sm" data-notify="${esc(s.id)}">Kirim ke TG</button>` : ""}
               ${s.status === "queued" ? `<button type="button" class="ghost btn-sm" data-cancel="${s.id}">Batal</button>` : ""}
               ${s.status === "published" ? `<button type="button" class="ghost btn-sm" data-delpost="${s.id}">Hapus di X</button>` : ""}
               <button type="button" class="ghost btn-sm" data-fillsender="${esc(s.sender_id)}">+ Kredit</button>
@@ -163,7 +165,11 @@ async function paint() {
       <details class="settings-item" style="margin-top:0.8rem">
         <summary>Integrasi Telegram</summary>
         <div style="padding:0.4rem 0">
-          <div class="meta">Bot token Telegram (BotFather). Tombol Posting masuk ke chat admin yang akun Telegram-nya tertaut ke akun X admin, setelah admin mengirim satu pesan ke bot ini.</div>
+          <div class="meta">Bot token Telegram (BotFather). Kartu posting masuk ke chat yang didaftarkan dengan kode di bawah. Status chat: ${me.data.telegram_linked ? "tertaut" : "belum"}.</div>
+          ${adminChatCode ? `<div class="meta">Kirim pesan ini ke bot: <code>/chat ${esc(adminChatCode)}</code></div>` : ""}
+          <div style="display:flex;gap:0.4rem;margin-top:0.3rem;flex-wrap:wrap">
+            <button type="button" class="ghost btn-sm" data-tgcode="1">Buat kode chat</button>
+          </div>
           <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
             <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" style="flex:1" />
             <button type="button" class="btn-sm" data-savebot="${b.id}">Simpan bot</button>
@@ -376,6 +382,8 @@ $("list").addEventListener("click", async (e) => {
   const sender = t.getAttribute("data-sender");
   const kill = t.getAttribute("data-kill");
   const savebot = t.getAttribute("data-savebot");
+  const notify = t.getAttribute("data-notify");
+  const tgcode = t.getAttribute("data-tgcode");
   const addword = t.getAttribute("data-addword");
   if (cancel) {
     const cancelRes = await api(`/v1/admin/submissions/${cancel}/cancel`, { method: "POST" });
@@ -402,6 +410,22 @@ $("list").addEventListener("click", async (e) => {
     });
     showToast(killRes.res.ok ? "Kill switch diubah." : "Gagal mengubah kill switch.", killRes.res.ok);
     refresh();
+    return;
+  }
+  if (notify) {
+    const notifyRes = await api(`/v1/admin/submissions/${notify}/notify`, { method: "POST" });
+    showToast(notifyRes.res.ok ? "Kartu terkirim ke Telegram." : notifyRes.data.message || "Gagal mengirim ke Telegram.", notifyRes.res.ok);
+    return;
+  }
+  if (tgcode) {
+    const codeRes = await api("/v1/admin/telegram-chat/code", { method: "POST" });
+    if (codeRes.res.ok) {
+      adminChatCode = codeRes.data.code;
+      showToast(`Kirim /chat ${codeRes.data.code} ke bot.`);
+      refresh();
+    } else {
+      showToast(codeRes.data.message || "Gagal membuat kode.", false);
+    }
     return;
   }
   if (savebot) {

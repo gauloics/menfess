@@ -25,6 +25,7 @@ import { env } from "../env.js";
 import { encryptSecret } from "../lib/crypto.js";
 import { composePostText, intentPostUrl } from "../lib/compose.js";
 import { contentFilter } from "../lib/filter.js";
+import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
 import { installBaseBot } from "../lib/telegram.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
@@ -44,6 +45,7 @@ admin.get("/me", async (c) => {
     display_name: row?.displayName ?? "Platform admin",
     x_username: row?.xUsername ?? null,
     x_user_id: row?.xUserId ?? null,
+    telegram_linked: Boolean(row?.telegramUserId),
   });
 });
 
@@ -288,6 +290,32 @@ admin.post("/bases/:id/kill-switch", async (c) => {
   await audit(actor.adminId, id, "base.kill_switch", body);
   const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, id)).limit(1);
   return c.json({ ok: true, base: publicish(updated, cred) });
+});
+
+admin.post("/telegram-chat/code", async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "admin") throw new ApiError("AUTH_ADMIN");
+  const code = await issueAdminChatCode(actor.adminId);
+  return c.json({ ok: true, code });
+});
+
+admin.post("/submissions/:id/notify", async (c) => {
+  const id = c.req.param("id");
+  const [row] = await db.select().from(submissions).where(eq(submissions.id, id)).limit(1);
+  if (!row || row.status !== "queued") throw new ApiError("BASE_NOT_FOUND");
+  const [base] = await db.select().from(bases).where(eq(bases.id, row.baseId)).limit(1);
+  if (!base) throw new ApiError("BASE_NOT_FOUND");
+  const result = await notifyManualPost(base, row.id, row.body);
+  if (result === "sent") return c.json({ ok: true });
+  const message =
+    result === "no_admin"
+      ? "Chat Telegram admin belum tertaut. Buat kode chat, lalu kirim /chat KODE ke bot."
+      : result === "no_bot"
+        ? "Token bot belum tersimpan."
+        : result === "auto"
+          ? "Base ini masih posting otomatis."
+          : "Telegram menolak pengiriman. Buka bot itu sekali lagi, lalu kirim ulang.";
+  throw new ApiError("UNAVAILABLE", { message });
 });
 
 admin.put("/bases/:id/telegram", async (c) => {

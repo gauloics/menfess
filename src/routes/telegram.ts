@@ -5,8 +5,8 @@ import { baseCredentials, bases } from "../db/schema.js";
 import { accountHasX, claimLinkCode, ensureAccount } from "../lib/accounts.js";
 import { upsertSender } from "../lib/auth.js";
 import { decryptSecret } from "../lib/crypto.js";
-import { rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
-import { answerCallback, editBotMessage, sendBotGuidance } from "../lib/telegram.js";
+import { claimAdminChatCode, rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
+import { answerCallback, editBotMessage, sendBotGuidance, sendBotNotice } from "../lib/telegram.js";
 import { timingSafeHeader } from "../lib/telegram-init.js";
 
 export const telegramRoutes = new Hono();
@@ -60,6 +60,19 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   const fromId = message.from?.id;
   const isPrivate = message.chat?.type === "private" || (!message.chat?.type && chatId === fromId);
   if (!chatId || !fromId || !isPrivate) return c.json({ ok: true });
+
+  const chatCode = (message.text ?? "").trim().match(/^\/chat(?:@\w+)?\s+(\d{4,12})$/i)?.[1];
+  if (chatCode) {
+    const bound = await claimAdminChatCode(chatCode, BigInt(fromId));
+    await sendBotNotice(
+      token,
+      chatId,
+      bound
+        ? "Chat ini sekarang menerima kartu posting. Kiriman berikutnya masuk ke sini."
+        : "Kode chat tidak valid atau kedaluwarsa. Buat kode baru di dasbor admin.",
+    );
+    return c.json({ ok: true });
+  }
 
   const sender = await upsertSender("telegram", String(fromId), {
     displayName: message.from?.first_name,

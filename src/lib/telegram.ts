@@ -142,7 +142,10 @@ export async function sendAdminPostCard(
     text: url ? text : `${text}\n\nTeks terlalu panjang untuk tombol. Salin teks di atas, lalu tempel di composer X.`,
     reply_markup: { inline_keyboard: [actions] },
   });
-  if (!json.ok) return null;
+  if (!json.ok) {
+    console.error("telegram admin card", json.description);
+    return null;
+  }
   const messageId = Number(json.result?.message_id);
   return Number.isFinite(messageId) ? messageId : null;
 }
