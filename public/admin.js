@@ -93,6 +93,41 @@ function showProfile(name, handle, xId) {
 const preview = new URLSearchParams(location.search);
 let adminChatCode = "";
 
+function tgLabel(status) {
+  if (status === "ok") return "terhubung";
+  if (status === "webhook_fail") return "gagal";
+  return "belum";
+}
+
+function telegramForm(base, chatLinked) {
+  const status = base.telegram_status || "missing";
+  const linked = status === "ok";
+  const failed = status === "webhook_fail";
+  const bot = base.telegram_bot_username ? `@${String(base.telegram_bot_username).replace(/^@/, "")}` : "";
+  const lead = linked
+    ? `${bot || "Bot"} terhubung. Sambungkan ulang jika pesan masuk tidak sampai.`
+    : failed
+      ? `Webhook ${bot || "bot"} gagal. Sambungkan ulang, atau ganti token.`
+      : "Tempel token bot dari BotFather untuk menautkan Telegram.";
+  const tokenRow = `<div style="display:flex;gap:0.4rem;margin-top:0.3rem">
+            <input data-bottoken="${esc(base.id)}" placeholder="${linked || failed ? "Token baru, jika diganti" : "123:ABC..."}" autocomplete="off" style="flex:1" />
+            <button type="button" class="btn-sm" data-savebot="${esc(base.id)}">${linked || failed ? "Ganti token" : "Tautkan bot"}</button>
+          </div>`;
+  const reconnect = linked || failed
+    ? `<div style="display:flex;gap:0.4rem;margin-top:0.3rem;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" data-rebot="${esc(base.id)}">${failed ? "Coba sambungkan lagi" : "Sambungkan ulang"}</button>
+          </div>`
+    : "";
+  const chat = linked || failed
+    ? `<div class="meta" style="margin-top:0.6rem">Chat admin: ${chatLinked ? "tertaut" : "belum"}. Kartu posting masuk ke chat yang didaftarkan dengan kode.</div>
+          ${adminChatCode ? `<div class="meta">Kirim pesan ini ke bot: <code>/chat ${esc(adminChatCode)}</code></div>` : ""}
+          <div style="display:flex;gap:0.4rem;margin-top:0.3rem;flex-wrap:wrap">
+            <button type="button" class="ghost btn-sm" data-tgcode="1">${chatLinked ? "Ganti chat admin" : "Buat kode chat"}</button>
+          </div>`
+    : "";
+  return `<div class="meta">${esc(lead)}</div>${reconnect}${tokenRow}${chat}`;
+}
+
 async function paint() {
   const me = await api("/v1/admin/me");
   if (!me.res.ok) {
@@ -152,7 +187,7 @@ async function paint() {
       <details class="base-section" open>
         <summary class="base-summary">
           <strong>${esc(b.name)}</strong>
-          <span class="meta" style="margin-left:0.5rem">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · listed ${b.is_listed ? "yes" : "no"} · X ${esc(b.x_token_status)} · TG ${esc(b.telegram_status)} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
+          <span class="meta" style="margin-left:0.5rem">@${esc(b.x_username || b.handle_x)} · ${esc(b.status)} · listed ${b.is_listed ? "yes" : "no"} · X ${esc(b.x_token_status)} · TG ${esc(tgLabel(b.telegram_status))} @${esc(b.telegram_bot_username || "-")} · antrian ${b.queued_count} · kill ${b.kill_switch ? "on" : "off"}</span>
         </summary>
       ${b.tagline ? `<p class="rules">${esc(b.tagline)}</p>` : ""}
       <div style="margin-top:0.5rem;display:flex;gap:0.4rem;flex-wrap:wrap">
@@ -165,15 +200,7 @@ async function paint() {
       <details class="settings-item" style="margin-top:0.8rem">
         <summary>Integrasi Telegram</summary>
         <div style="padding:0.4rem 0">
-          <div class="meta">Bot token Telegram (BotFather). Kartu posting masuk ke chat yang didaftarkan dengan kode di bawah. Status chat: ${me.data.telegram_linked ? "tertaut" : "belum"}.</div>
-          ${adminChatCode ? `<div class="meta">Kirim pesan ini ke bot: <code>/chat ${esc(adminChatCode)}</code></div>` : ""}
-          <div style="display:flex;gap:0.4rem;margin-top:0.3rem;flex-wrap:wrap">
-            <button type="button" class="ghost btn-sm" data-tgcode="1">Buat kode chat</button>
-          </div>
-          <div style="display:flex;gap:0.4rem;margin-top:0.3rem">
-            <input data-bottoken="${b.id}" placeholder="123:ABC..." autocomplete="off" style="flex:1" />
-            <button type="button" class="btn-sm" data-savebot="${b.id}">Simpan bot</button>
-          </div>
+          ${telegramForm(b, me.data.telegram_linked)}
         </div>
       </details>
       <div style="margin-top:1rem;border-top:1px dashed var(--line);padding-top:0.8rem">
@@ -428,13 +455,30 @@ $("list").addEventListener("click", async (e) => {
     }
     return;
   }
+  const rebot = t.getAttribute("data-rebot");
+  if (rebot) {
+    const reconnectRes = await api(`/v1/admin/bases/${rebot}/telegram`, {
+      method: "PUT",
+      body: JSON.stringify({}),
+    });
+    showToast(
+      reconnectRes.res.ok ? "Webhook disambungkan ulang." : reconnectRes.data.message || "Gagal menyambungkan ulang.",
+      reconnectRes.res.ok,
+    );
+    refresh();
+    return;
+  }
   if (savebot) {
-    const token = document.querySelector(`[data-bottoken="${savebot}"]`)?.value;
+    const token = document.querySelector(`[data-bottoken="${savebot}"]`)?.value?.trim();
+    if (!token) {
+      showToast("Tempel token bot dulu.", false);
+      return;
+    }
     const { res, data } = await api(`/v1/admin/bases/${savebot}/telegram`, {
       method: "PUT",
       body: JSON.stringify({ bot_token: token }),
     });
-    showToast(res.ok ? "Bot token tersimpan." : (data.message || "Token bot gagal"), res.ok);
+    showToast(res.ok ? "Bot Telegram tertaut." : data.message || "Token bot gagal", res.ok);
     refresh();
     return;
   }

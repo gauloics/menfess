@@ -48,19 +48,23 @@ export async function installBaseBot(baseSlug: string, token: string) {
   const me = await telegramGetMe(token);
   const secret = newToken();
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "");
-  if (publicUrl.startsWith("https://")) {
-    const webhook = `${publicUrl}/v1/telegram/${baseSlug}/webhook`;
-    const mini = `${publicUrl}/?base=${encodeURIComponent(baseSlug)}`;
-    await botCall(token, "setWebhook", {
-      url: webhook,
-      secret_token: secret,
-      allowed_updates: ["message", "callback_query"],
-    });
-    await botCall(token, "setChatMenuButton", {
-      menu_button: { type: "web_app", text: "Kirim menfess", web_app: { url: mini } },
-    });
+  if (!publicUrl.startsWith("https://")) {
+    return { me, secret, webhookOk: false, webhookError: "PUBLIC_BASE_URL bukan https, jadi webhook tidak dipasang." };
   }
-  return { me, secret };
+  const webhook = `${publicUrl}/v1/telegram/${baseSlug}/webhook`;
+  const mini = `${publicUrl}/?base=${encodeURIComponent(baseSlug)}`;
+  const set = await botCall(token, "setWebhook", {
+    url: webhook,
+    secret_token: secret,
+    allowed_updates: ["message", "callback_query"],
+  });
+  if (!set.ok) {
+    return { me, secret, webhookOk: false, webhookError: set.description || "Telegram menolak webhook." };
+  }
+  await botCall(token, "setChatMenuButton", {
+    menu_button: { type: "web_app", text: "Kirim menfess", web_app: { url: mini } },
+  });
+  return { me, secret, webhookOk: true, webhookError: null };
 }
 
 function formKeyboard(slug: string) {

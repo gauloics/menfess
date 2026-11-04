@@ -22,7 +22,7 @@ import { assertXAccountFree, uniqueSlug } from "../lib/base-x.js";
 import { canTransition, readyForActive } from "../lib/base-status.js";
 import { ApiError } from "../lib/errors.js";
 import { env } from "../env.js";
-import { encryptSecret } from "../lib/crypto.js";
+import { decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { composePostText, intentPostUrl } from "../lib/compose.js";
 import { contentFilter } from "../lib/filter.js";
 import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
@@ -320,28 +320,34 @@ admin.post("/submissions/:id/notify", async (c) => {
 
 admin.put("/bases/:id/telegram", async (c) => {
   const id = c.req.param("id");
-  const body = z.object({ bot_token: z.string().min(20) }).parse(await c.req.json());
+  const body = z.object({ bot_token: z.string().min(20).optional() }).parse(await c.req.json());
   const [base] = await db.select().from(bases).where(eq(bases.id, id)).limit(1);
   if (!base) throw new ApiError("BASE_NOT_FOUND");
-  const { me, secret } = await installBaseBot(base.slug, body.bot_token);
+  const [existingCred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, id)).limit(1);
+  const botToken = body.bot_token ?? (existingCred?.telegramBotTokenEnc ? decryptSecret(existingCred.telegramBotTokenEnc) : "");
+  if (!botToken) throw new ApiError("UNAVAILABLE", { message: "Tempel token bot dulu." });
+  const installed = await installBaseBot(base.slug, botToken);
   await db
     .update(bases)
     .set({
-      telegramBotUsername: me.username ?? null,
-      telegramBotUserId: BigInt(me.id),
+      telegramBotUsername: installed.me.username ?? null,
+      telegramBotUserId: BigInt(installed.me.id),
       updatedAt: new Date(),
     })
     .where(eq(bases.id, id));
   await db
     .update(baseCredentials)
     .set({
-      telegramStatus: env.publicBaseUrl.startsWith("https://") ? "ok" : "ok",
-      telegramBotTokenEnc: encryptSecret(body.bot_token),
-      telegramWebhookSecret: secret,
-      telegramConnectedAt: new Date(),
+      telegramStatus: installed.webhookOk ? "ok" : "webhook_fail",
+      telegramBotTokenEnc: encryptSecret(botToken),
+      telegramWebhookSecret: installed.secret,
+      telegramConnectedAt: installed.webhookOk ? new Date() : null,
       updatedAt: new Date(),
     })
     .where(eq(baseCredentials.baseId, id));
+  if (!installed.webhookOk) {
+    throw new ApiError("UNAVAILABLE", { message: installed.webhookError ?? "Webhook Telegram gagal." });
+  }
   const [updated] = await db.select().from(bases).where(eq(bases.id, id)).limit(1);
   const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, id)).limit(1);
   return c.json({ ok: true, base: publicish(updated!, cred) });
