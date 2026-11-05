@@ -16,6 +16,7 @@
         </div>
         <div class="row" style="gap: 0.5rem">
           <a class="ghost btn" href="/">← Form publik</a>
+          <button type="button" class="ghost" id="admin-events-btn" hidden title="Log Event Webhook">📡 Event Webhook</button>
           <button type="button" class="ghost" id="admin-settings-btn" hidden title="Pengaturan & Operasional">⚙️ Pengaturan</button>
           <button type="button" class="ghost" id="admin-logout" hidden>Keluar</button>
         </div>
@@ -175,6 +176,74 @@
             </div>
           </div>
         </details>
+      </div>
+    </div>
+        <div id="admin-events-pop" class="gate" hidden>
+      <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="admin-events-title" style="max-width: 860px; width: 95%;">
+        <div class="row" style="margin-bottom: 0.6rem; align-items: center; justify-content: space-between;">
+          <div>
+            <h2 id="admin-events-title" style="margin: 0; font-size: 1.25rem;">📡 Log Event Webhook</h2>
+            <p class="meta" style="margin: 0.2rem 0 0;">Wadah seluruh event mentah yang masuk dari XAA, Telegram, dan Trakteer.</p>
+          </div>
+          <div class="row" style="gap: 0.4rem;">
+            <button type="button" class="ghost btn-sm" id="events-refresh-btn">🔄 Segarkan</button>
+            <button type="button" class="ghost btn-sm" id="admin-events-close">Tutup</button>
+          </div>
+        </div>
+
+        <div class="row" style="gap: 0.5rem; margin-bottom: 0.8rem; flex-wrap: wrap;">
+          <select id="events-source-filter" style="padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.85rem;">
+            <option value="all">Semua Sumber</option>
+            <option value="x_activity">X (XAA)</option>
+            <option value="telegram">Telegram</option>
+            <option value="trakteer">Trakteer</option>
+          </select>
+          <select id="events-status-filter" style="padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.85rem;">
+            <option value="all">Semua Status</option>
+            <option value="processed">Processed</option>
+            <option value="received">Received</option>
+            <option value="failed">Failed</option>
+            <option value="ignored">Ignored</option>
+          </select>
+          <input type="search" id="events-search" placeholder="Cari tipe / ID / error…" style="flex: 1; min-width: 170px; padding: 0.35rem 0.6rem; font-size: 0.85rem;" />
+          <button type="button" class="ghost btn-sm" id="events-prune-btn" title="Hapus log lebih dari 14 hari" style="color: #ef4444;">🗑️ Bersihkan >14h</button>
+        </div>
+
+        <div id="events-table-wrap" style="max-height: 420px; overflow-y: auto; border: 1px solid var(--border, #333); border-radius: 8px; background: rgba(0,0,0,0.2);">
+          <div id="events-empty" class="meta" style="text-align: center; padding: 2.5rem 1rem;">Memuat event…</div>
+          <table id="events-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;" hidden>
+            <thead>
+              <tr style="border-bottom: 1px solid var(--border, #333); text-align: left; background: rgba(255,255,255,0.03);">
+                <th style="padding: 0.5rem 0.75rem;">Waktu</th>
+                <th style="padding: 0.5rem 0.75rem;">Sumber</th>
+                <th style="padding: 0.5rem 0.75rem;">Tipe Event</th>
+                <th style="padding: 0.5rem 0.75rem;">External ID</th>
+                <th style="padding: 0.5rem 0.75rem;">Status</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="row" style="margin-top: 0.75rem; justify-content: space-between; align-items: center; font-size: 0.85rem;">
+          <span id="events-meta" class="meta">Menampilkan 0 event</span>
+          <div class="row" style="gap: 0.4rem;">
+            <button type="button" class="ghost btn-sm" id="events-prev-btn" disabled>← Sebelumnya</button>
+            <button type="button" class="ghost btn-sm" id="events-next-btn" disabled>Berikutnya →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="event-detail-pop" class="gate" hidden style="z-index: 10005;">
+      <div class="gate-card" role="dialog" style="max-width: 720px; width: 95%;">
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+          <h3 style="margin: 0; font-size: 1.1rem;" id="event-detail-title">Detail Payload Event</h3>
+          <button type="button" class="ghost btn-sm" id="event-detail-close">Tutup</button>
+        </div>
+        <div id="event-detail-summary" class="meta" style="margin-bottom: 0.6rem; font-size: 0.85rem;"></div>
+        <pre id="event-detail-json" style="max-height: 380px; overflow: auto; background: #0d1117; color: #58a6ff; padding: 0.8rem; border-radius: 6px; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; border: 1px solid #30363d;"></pre>
       </div>
     </div>
     <script type="module" src="/admin.js"></script>

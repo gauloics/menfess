@@ -8,6 +8,7 @@ import { decryptSecret } from "../lib/crypto.js";
 import { claimAdminChatCode, rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
 import { answerCallback, editBotMessage, installAdminCommands, installPublicCommands, sendBotGuidance, sendBotNotice } from "../lib/telegram.js";
 import { timingSafeHeader } from "../lib/telegram-init.js";
+import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
 export const telegramRoutes = new Hono();
 
@@ -28,9 +29,10 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   if (!base) return c.json({ ok: true });
   const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, base.id)).limit(1);
   if (!cred?.telegramWebhookSecret || !cred.telegramBotTokenEnc) return c.json({ ok: true });
-  const header = c.req.header("x-telegram-bot-api-secret-token") ?? "";
+    const header = c.req.header("x-telegram-bot-api-secret-token") ?? "";
   if (!timingSafeHeader(header, cred.telegramWebhookSecret)) return c.json({ ok: false }, 401);
   const update = (await c.req.json().catch(() => ({}))) as {
+    update_id?: number;
     message?: { chat?: { id?: number; type?: string }; text?: string; from?: TgUser };
     callback_query?: {
       id?: string;
@@ -39,6 +41,15 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
       message?: { message_id?: number; chat?: { id?: number } };
     };
   };
+
+  const tgEventType = update.callback_query ? "callback_query" : update.message?.text?.startsWith("/") ? "command" : "message";
+  const recorded = await recordWebhookEvent({
+    source: "telegram",
+    eventType: tgEventType,
+    externalEventId: update.update_id ? String(update.update_id) : null,
+    payload: update,
+    status: "processed",
+  });
   const token = decryptSecret(cred.telegramBotTokenEnc);
   await installPublicCommands(token, slug);
   const callback = update.callback_query;

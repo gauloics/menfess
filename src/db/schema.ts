@@ -277,3 +277,24 @@ export const adminAuditLog = pgTable("admin_audit_log", {
   payload: jsonb("payload").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    id: uuid("id").primaryKey(),
+    source: text("source").notNull(),
+    eventType: text("event_type"),
+    externalEventId: text("external_event_id"),
+    payload: jsonb("payload").notNull().default({}),
+    status: text("status").notNull().default("received"),
+    error: text("error"),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("webhook_events_source_created_idx").on(table.source, table.createdAt),
+    index("webhook_events_external_id_idx").on(table.externalEventId),
+    index("webhook_events_status_idx").on(table.status),
+  ],
+);

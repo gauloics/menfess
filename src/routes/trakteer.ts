@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { env } from "../env.js";
 import { safeEqual } from "../lib/crypto.js";
 import { creditTip, ingestTrakteerHistory, parseTipPayload } from "../lib/trakteer.js";
+import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
 export const trakteerRoutes = new Hono();
 
@@ -21,16 +22,36 @@ function webhookAllowed(c: { req: { query: (k: string) => string | undefined; he
 trakteerRoutes.post("/trakteer/webhook", async (c) => {
   if (!webhookAllowed(c)) return c.json({ ok: false }, 401);
   const body = await c.req.json().catch(() => ({}));
+  const tip = parseTipPayload(body);
+  const externalEventId = tip?.orderId ?? (body as { order_id?: string })?.order_id ?? null;
+
+  const recorded = await recordWebhookEvent({
+    source: "trakteer",
+    eventType: "donation",
+    externalEventId,
+    payload: body,
+    status: "received",
+  });
+
   let credited = 0;
-  if (env.trakteerApiKey) {
-    const result = await ingestTrakteerHistory();
-    credited = result.credited;
-  } else {
-    const tip = parseTipPayload(body);
-    if (tip) {
+  try {
+    if (env.trakteerApiKey) {
+      const result = await ingestTrakteerHistory();
+      credited = result.credited;
+    } else if (tip) {
       const result = await creditTip(tip);
       if (result.ok && result.reason === "credited") credited = result.credits;
     }
+    if (recorded?.id) {
+      await updateWebhookEventStatus(recorded.id, "processed");
+    }
+  } catch (err) {
+    if (recorded?.id) {
+      await updateWebhookEventStatus(recorded.id, "failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    throw err;
   }
   return c.json({ ok: true, credited });
 });

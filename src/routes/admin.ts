@@ -21,6 +21,7 @@ import { requireAdmin } from "../lib/auth.js";
 import { assertXAccountFree, uniqueSlug } from "../lib/base-x.js";
 import { canTransition, readyForActive } from "../lib/base-status.js";
 import { ApiError } from "../lib/errors.js";
+import { listWebhookEvents, getWebhookEventPayload, pruneOldWebhookEvents } from "../lib/webhook-events.js";
 import { env } from "../env.js";
 import { decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { composePostText, intentPostUrl } from "../lib/compose.js";
@@ -707,6 +708,31 @@ admin.post("/accounts/credit", async (c) => {
   }
 
   return c.json({ ok: true, account_id: updated.id, credits: updated.credits });
+});
+
+
+admin.get("/events", async (c) => {
+  const source = c.req.query("source");
+  const status = c.req.query("status");
+  const search = c.req.query("search");
+  const limit = Number(c.req.query("limit") ?? 50);
+  const offset = Number(c.req.query("offset") ?? 0);
+
+  const res = await listWebhookEvents({ source, status, search, limit, offset });
+  return c.json({ ok: true, ...res });
+});
+
+admin.get("/events/:id", async (c) => {
+  const event = await getWebhookEventPayload(c.req.param("id"));
+  if (!event) return c.json({ ok: false, message: "Event tidak ditemukan." }, 404);
+  return c.json({ ok: true, event });
+});
+
+admin.post("/events/prune", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { days?: number };
+  const days = Math.max(1, Math.min(365, Number(body.days ?? 30)));
+  await pruneOldWebhookEvents(days);
+  return c.json({ ok: true, message: `Event lebih lama dari ${days} hari berhasil dibersihkan.` });
 });
 
 export async function loadRules(baseId: string) {

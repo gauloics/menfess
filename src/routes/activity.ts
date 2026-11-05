@@ -3,6 +3,7 @@ import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
+import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
 export const activityRoutes = new Hono();
 
@@ -18,11 +19,40 @@ activityRoutes.post("/x/activity", async (c) => {
   if (!env.xClientSecret || !signature || !safeEqual(webhookSignature(env.xClientSecret, raw), signature)) {
     return c.text("Invalid signature", 401);
   }
+
+  let event: Record<string, unknown> | null = null;
   try {
-    const event = JSON.parse(raw) as { data?: { event_type?: string; payload?: { text?: string } } };
-    await confirmActivityPost(event);
+    event = JSON.parse(raw);
   } catch (err) {
-    console.error("xaa event", err);
+    console.error("xaa parse json error", err);
+    return c.text("Invalid JSON", 400);
   }
+
+  const data = (event as { data?: { event_type?: string; event_uuid?: string; payload?: { id?: string; text?: string } } })?.data;
+  const eventType = data?.event_type ?? "unknown";
+  const externalEventId = data?.event_uuid ?? data?.payload?.id ?? null;
+
+  const recorded = await recordWebhookEvent({
+    source: "x_activity",
+    eventType,
+    externalEventId,
+    payload: event,
+    status: "received",
+  });
+
+  try {
+    await confirmActivityPost(event as { data?: { event_type?: string; payload?: { text?: string } } });
+    if (recorded?.id) {
+      await updateWebhookEventStatus(recorded.id, "processed");
+    }
+  } catch (err) {
+    console.error("xaa event error", err);
+    if (recorded?.id) {
+      await updateWebhookEventStatus(recorded.id, "failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   return c.body(null, 200);
 });
