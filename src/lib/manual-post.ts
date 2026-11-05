@@ -117,6 +117,7 @@ export async function rememberAdminChat(accountId: string, telegramUserId: bigin
     bound = true;
   }
   if (!bound) console.error("telegram chat not bound: this chat is not linked to the admin X account");
+  return bound;
 }
 
 export async function issueAdminChatCode(adminId: string) {

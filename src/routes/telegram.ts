@@ -6,7 +6,7 @@ import { accountHasX, claimLinkCode, ensureAccount } from "../lib/accounts.js";
 import { upsertSender } from "../lib/auth.js";
 import { decryptSecret } from "../lib/crypto.js";
 import { claimAdminChatCode, rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
-import { answerCallback, editBotMessage, sendBotGuidance, sendBotNotice } from "../lib/telegram.js";
+import { answerCallback, editBotMessage, installAdminCommands, installPublicCommands, sendBotGuidance, sendBotNotice } from "../lib/telegram.js";
 import { timingSafeHeader } from "../lib/telegram-init.js";
 
 export const telegramRoutes = new Hono();
@@ -40,6 +40,7 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
     };
   };
   const token = decryptSecret(cred.telegramBotTokenEnc);
+  await installPublicCommands(token, slug);
   const callback = update.callback_query;
   if (callback?.id) {
     const submissionId = callback.data?.startsWith("cx:") ? callback.data.slice(3) : "";
@@ -64,6 +65,7 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
   const chatCode = (message.text ?? "").trim().match(/^\/chat(?:@\w+)?\s+(\d{4,12})$/i)?.[1];
   if (chatCode) {
     const bound = await claimAdminChatCode(chatCode, BigInt(fromId));
+    if (bound) await installAdminCommands(token, BigInt(fromId));
     await sendBotNotice(
       token,
       chatId,
@@ -79,7 +81,7 @@ telegramRoutes.post("/telegram/:slug/webhook", async (c) => {
     handle: message.from?.username,
   });
   const { account } = await ensureAccount(sender);
-  await rememberAdminChat(account.id, BigInt(fromId));
+  if (await rememberAdminChat(account.id, BigInt(fromId))) await installAdminCommands(token, BigInt(fromId));
   const code = tautanCode(message.text);
   if (code && (await accountHasX(account.id))) {
     await sendBotGuidance(token, chatId, slug, {

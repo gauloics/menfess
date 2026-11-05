@@ -44,8 +44,37 @@ export async function telegramGetMe(token: string) {
   return json.result as { id: number; username?: string };
 }
 
+const publicCommands = [
+  { command: "start", description: "Buka petunjuk dan form menfess" },
+  { command: "tautan", description: "Tautkan akun X dengan kode dari web" },
+];
+
+const adminCommands = [
+  ...publicCommands,
+  { command: "chat", description: "Daftarkan chat admin dengan kode dari dasbor" },
+];
+
+async function setCommandMenu(token: string, commands: { command: string; description: string }[], scope: object) {
+  const json = await botCall(token, "setMyCommands", { commands, scope });
+  if (!json.ok) console.error("telegram commands", json.description);
+}
+
+const publicCommandsReady = new Set<string>();
+
+export async function installPublicCommands(token: string, slug?: string) {
+  if (slug && publicCommandsReady.has(slug)) return;
+  if (slug) publicCommandsReady.add(slug);
+  await setCommandMenu(token, publicCommands, { type: "default" });
+  await setCommandMenu(token, publicCommands, { type: "all_private_chats" });
+}
+
+export async function installAdminCommands(token: string, chatId: bigint) {
+  await setCommandMenu(token, adminCommands, { type: "chat", chat_id: chatId.toString() });
+}
+
 export async function installBaseBot(baseSlug: string, token: string) {
   const me = await telegramGetMe(token);
+  await installPublicCommands(token);
   const secret = newToken();
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "");
   if (!publicUrl.startsWith("https://")) {
