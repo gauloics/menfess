@@ -9,67 +9,78 @@
   </head>
   <body>
     <main class="wrap">
-      <div class="row">
-        <div>
-          <h1>Admin</h1>
-          <p class="sub" style="margin-bottom: 0">Masuk dengan akun X operator (allowlist).</p>
+      <!-- Admin Navigation Header -->
+      <header class="admin-header">
+        <div class="admin-brand">
+          <span class="admin-badge">Console Operator</span>
+          <h1 class="admin-title">Menfess Admin</h1>
         </div>
-        <div class="row" style="gap: 0.5rem">
-          <a class="ghost btn" href="/">← Form publik</a>
-          <button type="button" class="ghost" id="admin-events-btn" hidden title="Log Event Webhook">📡 Event Webhook</button>
-          <button type="button" class="ghost" id="admin-settings-btn" hidden title="Pengaturan & Operasional">⚙️ Pengaturan</button>
-          <button type="button" class="ghost" id="admin-logout" hidden>Keluar</button>
+        <div class="admin-actions-bar">
+          <a class="btn-ghost btn-sm" href="/">🌐 Form Publik</a>
+          <button type="button" class="btn-ghost btn-sm" id="admin-events-btn" hidden title="Log Event Webhook">📡 Event Webhook</button>
+          <button type="button" class="btn-ghost btn-sm" id="admin-settings-btn" hidden title="Pengaturan & Operasional">⚙️ Pengaturan</button>
+          <button type="button" class="btn-ghost btn-sm" id="admin-logout" hidden style="color: var(--danger); border-color: rgba(248, 113, 113, 0.3);">Keluar</button>
         </div>
-      </div>
+      </header>
 
-      <div id="admin-profile" class="who" hidden>
-        <div>
-          <div class="name" id="admin-profile-name"></div>
+      <!-- Admin Profile Card -->
+      <div id="admin-profile" class="who admin-who" hidden>
+        <div class="admin-avatar">🛡️</div>
+        <div class="who-copy">
+          <div class="who-name-row">
+            <span class="name" id="admin-profile-name"></span>
+            <span class="chip chip-operator">Operator Allowlist</span>
+          </div>
           <div class="handle" id="admin-profile-meta"></div>
         </div>
       </div>
 
       <section class="card" id="login-card">
+        <h2 style="margin-top: 0; font-size: 1.15rem;">Masuk Operator</h2>
+        <p class="meta" style="margin-bottom: 1rem;">Masuk menggunakan akun X yang terdaftar dalam daftar allowlist operator.</p>
         <a class="btn" href="/v1/auth/admin/x/start">Masuk dengan X</a>
         <p id="login-msg" class="msg"></p>
-        <details style="margin-top: 1rem">
+        <details style="margin-top: 1.25rem; border-top: 1px dashed var(--line); padding-top: 0.8rem;">
           <summary class="meta">Darurat: bootstrap token</summary>
           <label for="token" style="margin-top: 0.6rem">Bootstrap token</label>
           <input id="token" type="password" autocomplete="off" />
-          <button type="button" id="login" style="margin-top: 0.8rem">Masuk bootstrap</button>
+          <button type="button" id="login" class="btn-ghost btn-sm" style="margin-top: 0.8rem">Masuk bootstrap</button>
         </details>
       </section>
 
       <section class="card" id="list-card" hidden>
-        <div class="row" style="margin-bottom: 0.8rem">
-          <h2 style="margin: 0; font-size: 1.2rem">Daftar Base</h2>
-          <button type="button" class="btn" id="toggle-new-base">+ Base baru</button>
+        <div class="row" style="margin-bottom: 0.85rem">
+          <div>
+            <h2 style="margin: 0; font-size: 1.2rem">Daftar Base Menfess</h2>
+            <p class="meta" style="margin: 0.15rem 0 0;">Kelola base, token integrasi X &amp; Telegram, dan antrian posting otomatis.</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="toggle-new-base">+ Base baru</button>
         </div>
 
-        <div id="desk" hidden style="border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 1rem 0; margin-bottom: 1rem">
+        <div id="desk" hidden style="background: rgba(0, 0, 0, 0.25); border: 1px dashed var(--line); border-radius: var(--radius-md); padding: 1.1rem; margin-bottom: 1.15rem;">
           <div class="row" style="margin-bottom: 0.4rem">
-            <h3 style="margin: 0; font-size: 1rem">Tambah Base Baru</h3>
-            <button type="button" class="ghost" id="close-new-base" style="padding: 0.25rem 0.7rem; font-size: 0.85rem">Batal</button>
+            <h3 style="margin: 0; font-size: 1.05rem">Tambah Base Baru</h3>
+            <button type="button" class="btn-ghost btn-sm" id="close-new-base">Batal</button>
           </div>
-          <p class="meta">Isi username akun X yang akan jadi base. Profil diisi dari API. Token tulis baru setelah Hubungkan X sebagai akun itu.</p>
-          <label for="new-handle" style="margin-top: 0.6rem">Username X</label>
+          <p class="meta" style="margin: 0.2rem 0 0.8rem;">Isi username akun X yang akan jadi base. Profil diisi dari API. Token tulis baru setelah Hubungkan X sebagai akun itu.</p>
+          <label for="new-handle">Username X (tanpa @)</label>
           <div class="row" style="gap: 0.5rem">
             <input id="new-handle" placeholder="aeconfess" autocomplete="off" style="flex: 1" />
-            <button type="button" id="create-base">Buat base</button>
+            <button type="button" id="create-base" class="btn btn-sm">Buat base</button>
           </div>
           <p id="create-msg" class="msg"></p>
         </div>
 
         <div id="list"></div>
-        <p class="meta" style="margin-top: 1rem">Antrian tampil di bawah tiap base. Worker memposting otomatis sesuai jeda (default 45 detik).</p>
+        <p class="meta" style="margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.8rem;">Antrian tampil di bawah tiap base. Worker memposting otomatis sesuai jeda (default 45 detik).</p>
       </section>
     </main>
 
     <div id="admin-settings-pop" class="gate" hidden>
       <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="admin-settings-title">
-        <div class="row" style="margin-bottom: 0.4rem">
+        <div class="row" style="margin-bottom: 0.6rem">
           <h2 id="admin-settings-title" style="margin: 0">Pengaturan</h2>
-          <button type="button" class="ghost" id="admin-settings-close">Tutup</button>
+          <button type="button" class="btn-ghost btn-sm" id="admin-settings-close">Tutup</button>
         </div>
 
         <details class="settings-item" id="credit-card">
@@ -79,7 +90,7 @@
           <input id="credit-sender" placeholder="User ID profil / @handle / kode MF / UUID" autocomplete="off" />
           <label for="credit-delta" style="margin-top: 0.6rem">Delta</label>
           <input id="credit-delta" type="number" value="10" />
-          <button type="button" id="credit-grant" style="margin-top: 0.8rem">Simpan kredit</button>
+          <button type="button" id="credit-grant" class="btn btn-sm" style="margin-top: 0.8rem">Simpan kredit</button>
           <p id="credit-msg" class="msg"></p>
         </details>
 
@@ -88,7 +99,7 @@
           <p class="meta" style="margin-top: 0.4rem">Jam sampai akun yang dilepas benar-benar terpisah. Dalam jeda itu, pihak yang dilepas masih bisa membatalkan. Kredit tidak ikut pindah.</p>
           <label for="unlink-hours" style="margin-top: 0.6rem">Jam</label>
           <input id="unlink-hours" type="number" min="1" max="720" value="72" />
-          <button type="button" id="unlink-save" style="margin-top: 0.8rem">Simpan jeda</button>
+          <button type="button" id="unlink-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan jeda</button>
           <p id="unlink-msg" class="msg"></p>
         </details>
 
@@ -97,18 +108,19 @@
           <p class="meta" style="margin-top: 0.4rem">Hari hasil pemeriksaan follow disimpan untuk tiap akun, dihitung sejak pemeriksaan terakhir. Kiriman di dalam jangka itu tidak memanggil API lagi.</p>
           <label for="follow-days" style="margin-top: 0.6rem">Hari</label>
           <input id="follow-days" type="number" min="1" max="365" value="30" />
-          <button type="button" id="follow-save" style="margin-top: 0.8rem">Simpan jangka waktu</button>
+          <button type="button" id="follow-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan jangka waktu</button>
           <p id="follow-msg" class="msg"></p>
         </details>
 
         <details class="settings-item" id="trakteer-card">
           <summary>History Trakteer</summary>
           <p class="meta" style="margin-top: 0.4rem">Donasi terbaru dari history API (maks. 25 per penarikan). Baris tanpa kode pesan tidak otomatis jadi kredit.</p>
-          <button type="button" id="trakteer-load" style="margin-top: 0.6rem">Tampilkan history transaksi</button>
+          <button type="button" id="trakteer-load" class="btn-ghost btn-sm" style="margin-top: 0.6rem">Tampilkan history transaksi</button>
           <input id="trakteer-search" placeholder="Cari nama, email, kode…" autocomplete="off" style="margin-top: 0.6rem; display: none" />
           <div id="trakteer-list" style="margin-top: 0.8rem"></div>
           <p id="trakteer-msg" class="msg"></p>
         </details>
+
         <details class="settings-item" id="rules-filter-card">
           <summary>Batasan &amp; Filter Konten</summary>
           <div style="margin-top: 0.6rem">
@@ -178,7 +190,8 @@
         </details>
       </div>
     </div>
-        <div id="admin-events-pop" class="gate" hidden>
+
+    <div id="admin-events-pop" class="gate" hidden>
       <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="admin-events-title" style="max-width: 860px; width: 95%;">
         <div class="row" style="margin-bottom: 0.6rem; align-items: center; justify-content: space-between;">
           <div>
@@ -186,8 +199,8 @@
             <p class="meta" style="margin: 0.2rem 0 0;">Wadah seluruh event mentah yang masuk dari XAA, Telegram, dan Trakteer.</p>
           </div>
           <div class="row" style="gap: 0.4rem;">
-            <button type="button" class="ghost btn-sm" id="events-refresh-btn">🔄 Segarkan</button>
-            <button type="button" class="ghost btn-sm" id="admin-events-close">Tutup</button>
+            <button type="button" class="btn-ghost btn-sm" id="events-refresh-btn">🔄 Segarkan</button>
+            <button type="button" class="btn-ghost btn-sm" id="admin-events-close">Tutup</button>
           </div>
         </div>
 
@@ -206,7 +219,7 @@
             <option value="ignored">Ignored</option>
           </select>
           <input type="search" id="events-search" placeholder="Cari tipe / ID / error…" style="flex: 1; min-width: 170px; padding: 0.35rem 0.6rem; font-size: 0.85rem;" />
-          <button type="button" class="ghost btn-sm" id="events-prune-btn" title="Hapus log lebih dari 14 hari" style="color: #ef4444;">🗑️ Bersihkan >14h</button>
+          <button type="button" class="btn-ghost btn-sm" id="events-prune-btn" title="Hapus log lebih dari 14 hari" style="color: #ef4444;">🗑️ Bersihkan >14h</button>
         </div>
 
         <div id="events-table-wrap" style="max-height: 420px; overflow-y: auto; border: 1px solid var(--border, #333); border-radius: 8px; background: rgba(0,0,0,0.2);">
@@ -229,8 +242,8 @@
         <div class="row" style="margin-top: 0.75rem; justify-content: space-between; align-items: center; font-size: 0.85rem;">
           <span id="events-meta" class="meta">Menampilkan 0 event</span>
           <div class="row" style="gap: 0.4rem;">
-            <button type="button" class="ghost btn-sm" id="events-prev-btn" disabled>← Sebelumnya</button>
-            <button type="button" class="ghost btn-sm" id="events-next-btn" disabled>Berikutnya →</button>
+            <button type="button" class="btn-ghost btn-sm" id="events-prev-btn" disabled>← Sebelumnya</button>
+            <button type="button" class="btn-ghost btn-sm" id="events-next-btn" disabled>Berikutnya →</button>
           </div>
         </div>
       </div>
@@ -240,7 +253,7 @@
       <div class="gate-card" role="dialog" style="max-width: 720px; width: 95%;">
         <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
           <h3 style="margin: 0; font-size: 1.1rem;" id="event-detail-title">Detail Payload Event</h3>
-          <button type="button" class="ghost btn-sm" id="event-detail-close">Tutup</button>
+          <button type="button" class="btn-ghost btn-sm" id="event-detail-close">Tutup</button>
         </div>
         <div id="event-detail-summary" class="meta" style="margin-bottom: 0.6rem; font-size: 0.85rem;"></div>
         <pre id="event-detail-json" style="max-height: 380px; overflow: auto; background: #0d1117; color: #58a6ff; padding: 0.8rem; border-radius: 6px; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; border: 1px solid #30363d;"></pre>

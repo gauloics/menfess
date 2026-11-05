@@ -58,7 +58,7 @@ function paintCredits() {
     line.classList.toggle("credit-low", lowCredit);
   }
   if ($("stat-credits")) {
-    $("stat-credits").textContent = `Sisa kredit: ${credits}`;
+    $("stat-credits").textContent = String(credits);
     $("stat-credits").classList.toggle("credit-low", lowCredit);
   }
   const pay = me.data.pay || {};
@@ -79,17 +79,23 @@ async function refreshCredits() {
 function paintAuth() {
   if (authed) {
     const photo = profile.avatar_url
-      ? `<img src="${esc(profile.avatar_url)}" alt="" width="40" height="40" />`
-      : "";
+      ? `<img class="who-avatar" src="${esc(profile.avatar_url)}" alt="" width="44" height="44" />`
+      : `<div class="who-avatar-fallback">${esc((name || handle || "U")[0].toUpperCase())}</div>`;
+    const channelBadge = me.data.channel === "x"
+      ? '<span class="chip chip-x">𝕏</span>'
+      : '<span class="chip chip-tg">Telegram</span>';
     $("auth-slot").innerHTML = `
       <div class="who">
         ${photo}
         <div class="who-copy">
-          <div class="name">${esc(name || "Pengirim")}</div>
-          <div class="handle">${esc(handle)} · ${me.data.channel === "x" ? "X" : "Telegram"}${profile.id ? ` · ${esc(profile.id)}` : ""}</div>
-          <div class="handle" id="credit-line">${creditLabel()}</div>
+          <div class="who-name-row">
+            <span class="name">${esc(name || "Pengirim")}</span>
+            ${channelBadge}
+          </div>
+          <div class="handle">${esc(handle)}${profile.id ? ` · <span class="mono">${esc(profile.id)}</span>` : ""}</div>
+          <div class="credit-pill" id="credit-line">${creditLabel()}</div>
         </div>
-        <button type="button" class="ghost settings-btn" id="settings-btn">Pengaturan</button>
+        <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
       </div>`;
     $("settings-btn")?.addEventListener("click", () => {
       showModal("settings-pop");
@@ -545,14 +551,14 @@ if (!pathBase) {
   $("base-view").hidden = true;
   if (authed) {
     $("stats-card").hidden = false;
-    $("stat-credits").textContent = `Sisa kredit: ${credits}`;
-    $("stat-cost").textContent = cost > 0 ? `Biaya ${cost} kredit per kiriman.` : "Kiriman tidak memotong kredit.";
+    $("stat-credits").textContent = String(credits);
+    $("stat-cost").textContent = cost > 0 ? `Biaya ${cost} kredit per kiriman.` : "Kiriman tidak memotong kredit (gratis).";
     const ids = me.data.identities || [];
-    $("stat-identities").textContent = ids.length
-      ? `Saluran: ${ids.map((i) => (i.channel === "x" ? "X" : "Telegram") + (i.handle ? ` @${i.handle}` : "")).join(" · ")}`
-      : "";
+    $("stat-identities").innerHTML = ids.length
+      ? ids.map((i) => `<span class="chip ${i.channel === "x" ? "chip-x" : "chip-tg"}">${i.channel === "x" ? "𝕏" : "Telegram"}${i.handle ? ` @${esc(i.handle)}` : ""}</span>`).join(" ")
+      : '<span class="meta">-</span>';
     const pay = me.data.pay || {};
-        if (pay.enabled && pay.page_url) {
+    if (pay.enabled && pay.page_url) {
       $("pay-box").hidden = false;
       $("pay-help").textContent = `Isi kredit lewat Trakteer. 1 unit = ${pay.credits_per_unit} kredit.`;
       $("pay-page").href = pay.page_url;
@@ -565,12 +571,20 @@ if (!pathBase) {
   } else {
     $("base-grid").innerHTML = bases
       .map(
-        (b) =>
-          `<a class="base-pick" href="/b/${encodeURIComponent(b.slug)}">
-            <strong>${esc(b.name)}</strong>
-            <span class="meta">@${esc(b.handle_x)}</span>
-            ${b.tagline ? `<span class="meta">${esc(b.tagline)}</span>` : ""}
-          </a>`,
+        (b) => {
+          const initial = esc((b.name || b.handle_x || "B")[0].toUpperCase());
+          return `<a class="base-card" href="/b/${encodeURIComponent(b.slug)}">
+            <div class="base-avatar" aria-hidden="true">${initial}</div>
+            <div class="base-info">
+              <div class="base-name-row">
+                <strong class="base-title">${esc(b.name)}</strong>
+                <span class="base-handle">@${esc(b.handle_x)}</span>
+              </div>
+              ${b.tagline ? `<p class="base-tagline">${esc(b.tagline)}</p>` : ""}
+            </div>
+            <div class="base-arrow" aria-hidden="true">→</div>
+          </a>`;
+        },
       )
       .join("");
   }
@@ -591,7 +605,9 @@ if (!pathBase) {
     document.title = `${b.name} · Menfess`;
     const followNote = `Hanya pengikut @${b.handle_x} yang bisa mengirim.`;
     $("rules").textContent = b.rules_text ? `${b.rules_text}\n\n${followNote}` : followNote;
-    $("body").maxLength = b.max_chars || 250;
+    const maxChars = b.max_chars || 250;
+    $("body").maxLength = maxChars;
+    if ($("max-chars")) $("max-chars").textContent = String(maxChars);
     if (!authed || me.data.needs_x_link) {
       $("send").disabled = true;
       openGate();
@@ -599,7 +615,14 @@ if (!pathBase) {
   }
 
   $("body")?.addEventListener("input", () => {
-    $("count").textContent = String($("body").value.length);
+    const len = $("body").value.length;
+    const max = Number($("body").maxLength) || 250;
+    $("count").textContent = String(len);
+    const counter = $("count")?.parentElement;
+    if (counter) {
+      counter.classList.toggle("limit-near", len > max * 0.85 && len < max);
+      counter.classList.toggle("limit-reached", len >= max);
+    }
   });
 
   $("form")?.addEventListener("submit", async (e) => {

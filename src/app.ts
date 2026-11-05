@@ -63,6 +63,7 @@ app.get("/admin", async (c) => {
 app.use("/app.css", serveStatic({ root: "./public" }));
 app.use("/app.js", serveStatic({ root: "./public" }));
 app.use("/admin.js", serveStatic({ root: "./public" }));
+app.use("/*", serveStatic({ root: "./public" }));
 
 app.get("/v1/health", async (c) => {
   await db.execute("select 1");
