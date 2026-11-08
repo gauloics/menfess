@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -169,6 +171,24 @@ export const senders = pgTable("senders", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const senderXCredentials = pgTable(
+  "sender_x_credentials",
+  {
+    senderId: uuid("sender_id")
+      .primaryKey()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    xUserId: text("x_user_id").notNull(),
+    xUsername: text("x_username"),
+    xAccessTokenEnc: byteaCol("x_access_token_enc").notNull(),
+    xRefreshTokenEnc: byteaCol("x_refresh_token_enc"),
+    xTokenExpiresAt: timestamp("x_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sender_x_credentials_user_id_idx").on(t.xUserId)],
+);
+
 export const linkCodes = pgTable("link_codes", {
   code: text("code").primaryKey(),
   accountId: uuid("account_id")
@@ -278,7 +298,6 @@ export const adminAuditLog = pgTable("admin_audit_log", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-
 export const webhookEvents = pgTable(
   "webhook_events",
   {
@@ -296,5 +315,50 @@ export const webhookEvents = pgTable(
     index("webhook_events_source_created_idx").on(table.source, table.createdAt),
     index("webhook_events_external_id_idx").on(table.externalEventId),
     index("webhook_events_status_idx").on(table.status),
+  ],
+);
+
+export const creatorMetricSnapshots = pgTable(
+  "creator_metric_snapshots",
+  {
+    id: uuid("id").primaryKey(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    xUserId: text("x_user_id").notNull(),
+    followersCount: integer("followers_count").notNull().default(0),
+    followingCount: integer("following_count").notNull().default(0),
+    tweetCount: integer("tweet_count").notNull().default(0),
+    listedCount: integer("listed_count").notNull().default(0),
+    likeCount: integer("like_count").notNull().default(0),
+    activeFollowerCount: integer("active_follower_count"),
+    snapshotDate: date("snapshot_date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("creator_metric_snapshots_sender_date_idx").on(t.senderId, t.snapshotDate),
+    index("creator_metric_snapshots_user_idx").on(t.xUserId, t.snapshotDate),
+  ],
+);
+
+export const creatorFollowerEvents = pgTable(
+  "creator_follower_events",
+  {
+    id: uuid("id").primaryKey(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    xUserId: text("x_user_id").notNull(),
+    eventType: text("event_type").notNull(),
+    targetUserId: text("target_user_id").notNull(),
+    targetUsername: text("target_username"),
+    targetDisplayName: text("target_display_name"),
+    targetAvatarUrl: text("target_avatar_url"),
+    isMutual: boolean("is_mutual").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("creator_follower_events_sender_idx").on(t.senderId, t.createdAt),
+    index("creator_follower_events_target_idx").on(t.targetUserId),
   ],
 );

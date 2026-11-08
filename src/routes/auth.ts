@@ -20,6 +20,7 @@ import {
 } from "../lib/auth.js";
 import { isAllowlistedAdmin, saveAdminXTokens, upsertAllowlistedAdmin } from "../lib/admin-x.js";
 import { saveBaseXAccount } from "../lib/base-x.js";
+import { saveSenderXTokens } from "../lib/sender-x.js";
 import { sha256, decryptSecret } from "../lib/crypto.js";
 import { safeReturnTo } from "../lib/urls.js";
 import { accountAlreadyLinked, accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
@@ -221,6 +222,7 @@ auth.get("/auth/x/callback", async (c) => {
     const [telegramSender] = await db.select().from(senders).where(eq(senders.id, row.senderId)).limit(1);
     const tgAccount = telegramSender ? await ensureAccount(telegramSender) : null;
     const already = tgAccount ? await accountHasX(tgAccount.account.id) : false;
+    let targetXSenderId: string | null = null;
     if (!already) {
       const xSender = await upsertSender("x", user.id, {
         displayName: user.name,
@@ -228,6 +230,24 @@ auth.get("/auth/x/callback", async (c) => {
         avatarUrl: user.avatarUrl,
       });
       await linkXSenderToTelegram(row.senderId, xSender.id);
+      targetXSenderId = xSender.id;
+    } else if (tgAccount) {
+      const [existingX] = await db
+        .select({ id: senders.id })
+        .from(senders)
+        .where(and(eq(senders.accountId, tgAccount.account.id), eq(senders.channel, "x")))
+        .limit(1);
+      if (existingX) targetXSenderId = existingX.id;
+    }
+    if (targetXSenderId) {
+      await saveSenderXTokens({
+        senderId: targetXSenderId,
+        xUserId: user.id,
+        xUsername: user.username,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: tokens.expiresAt,
+      });
     }
     await notifyTelegramLink(row.baseId, telegramSender?.platformSubject, row.telegramMessageId, already);
     return c.redirect(row.returnTo || "/linked", 302);
@@ -238,6 +258,14 @@ auth.get("/auth/x/callback", async (c) => {
       displayName: user.name,
       handle: user.username,
       avatarUrl: user.avatarUrl,
+    });
+    await saveSenderXTokens({
+      senderId: sender.id,
+      xUserId: user.id,
+      xUsername: user.username,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresAt: tokens.expiresAt,
     });
     const token = await createSession({
       kind: "sender",
