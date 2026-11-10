@@ -6,7 +6,7 @@ const AUTHORIZE = "https://x.com/i/oauth2/authorize";
 const TOKEN = "https://api.x.com/2/oauth2/token";
 const ME = "https://api.x.com/2/users/me";
 
-export const SENDER_SCOPES = "users.read tweet.read offline.access";
+export const SENDER_SCOPES = "users.read tweet.read like.read offline.access";
 export const ADMIN_SCOPES = SENDER_SCOPES;
 export const BASE_SCOPES = "tweet.read tweet.write users.read offline.access";
 

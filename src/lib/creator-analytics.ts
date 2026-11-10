@@ -305,6 +305,24 @@ function isExternalUrl(raw: string) {
   }
 }
 
+export function isPremiumSubscription(subscriptionType: string | null | undefined) {
+  const value = (subscriptionType ?? "").trim().toLowerCase();
+  return value !== "" && value !== "none";
+}
+
+export function splitAudience(users: { id?: string; subscription_type?: string | null }[]) {
+  const seen = new Set<string>();
+  let premium = 0;
+  let regular = 0;
+  for (const user of users) {
+    if (!user.id || seen.has(user.id)) continue;
+    seen.add(user.id);
+    if (isPremiumSubscription(user.subscription_type)) premium += 1;
+    else regular += 1;
+  }
+  return { premium, regular };
+}
+
 export function classifyPostKind(post: ClassifiedPost): PostKind {
   const types = new Set((post.referenced_tweets ?? []).map((row) => row.type));
   if (types.has("retweeted")) return "repost";
@@ -326,7 +344,15 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
   let scanned = 0;
   let nextToken: string | null = null;
   let capped = false;
-  const posts: { id: string; text: string; kind: PostKind; impressions: number; createdAt: string }[] = [];
+  const posts: {
+    id: string;
+    text: string;
+    kind: PostKind;
+    impressions: number;
+    createdAt: string;
+    premium: number;
+    regular: number;
+  }[] = [];
 
   for (let page = 0; page < 3; page++) {
     const params = new URLSearchParams({
@@ -359,15 +385,18 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
       const kind = classifyPostKind(row);
       counts[kind] += 1;
       const impressions = row.public_metrics?.impression_count ?? 0;
-      publicImpressions += impressions;
       scanned += 1;
-      if (posts.length < 40) {
+      if (kind === "reply") continue;
+      publicImpressions += impressions;
+      if (posts.length < 12) {
         posts.push({
           id: row.id,
           text: row.text ?? "",
           kind,
           impressions,
           createdAt: row.created_at ?? "",
+          premium: 0,
+          regular: 0,
         });
       }
     }
@@ -376,7 +405,34 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
     if (page === 2) capped = true;
   }
 
+  for (const post of posts) {
+    const audience = await readPostAudience(fetcher, token, post.id);
+    post.premium = audience.premium;
+    post.regular = audience.regular;
+  }
+
   return { days: 90, scanned, capped, counts, publicImpressions, posts };
+}
+
+async function readPostAudience(fetcher: typeof fetch, token: string, postId: string) {
+  const [likes, reposts] = await Promise.all([
+    readAudienceUsers(fetcher, token, `/2/tweets/${postId}/liking_users`),
+    readAudienceUsers(fetcher, token, `/2/tweets/${postId}/retweeted_by`),
+  ]);
+  return splitAudience([...likes, ...reposts]);
+}
+
+async function readAudienceUsers(fetcher: typeof fetch, token: string, path: string) {
+  const params = new URLSearchParams({
+    max_results: "5",
+    "user.fields": "subscription_type",
+  });
+  const res = await fetcher(`https://api.x.com${path}?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return [];
+  const json = (await res.json()) as { data?: { id?: string; subscription_type?: string | null }[] };
+  return json.data ?? [];
 }
 
 export function calculateTweetEngagementScore(metrics: TweetMetrics): number {

@@ -4,6 +4,7 @@ import {
   calculateTweetEngagementScore,
   classifyPostKind,
   computeBestPostingTime,
+  splitAudience,
   type CreatorTweet,
   type TweetMetrics,
 } from "./creator-analytics.js";
@@ -36,6 +37,17 @@ test("classifyPostKind separates original posts from replies, quotes, reposts, a
     classifyPostKind({ entities: { urls: [{ expanded_url: "https://x.com/someone/status/1" }] } }),
     "original",
   );
+});
+
+test("splitAudience counts each premium or regular account once", () => {
+  const split = splitAudience([
+    { id: "1", subscription_type: "Premium" },
+    { id: "1", subscription_type: "Premium" },
+    { id: "2", subscription_type: "Basic" },
+    { id: "3", subscription_type: "None" },
+    { id: "4", subscription_type: null },
+  ]);
+  assert.deepEqual(split, { premium: 2, regular: 2 });
 });
 
 test("computeBestPostingTime returns no invented slots when there are no posts", () => {

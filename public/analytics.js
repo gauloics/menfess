@@ -176,15 +176,20 @@
       }
       const data = await res.json();
       const counts = data.counts || {};
-      for (const kind of ["original", "reply", "quote", "repost", "link"]) {
+      for (const kind of ["original", "quote", "repost", "link"]) {
         const node = document.getElementById(`kpi-${kind}`);
         if (node) node.textContent = formatNumber(counts[kind] ?? 0);
       }
-      const impressions = document.getElementById("kpi-impressions");
-      if (impressions) impressions.textContent = formatNumber(data.publicImpressions ?? 0);
-      const cap = data.capped ? " Catatan ini berhenti di 300 posting terbaru." : "";
-      ledgerMeta.textContent = `${formatNumber(data.scanned ?? 0)} posting dalam ${data.days ?? 90} hari.${cap}`;
-      const posts = data.posts || [];
+      const postsForSum = data.posts || [];
+      const premiumTotal = postsForSum.reduce((sum, post) => sum + (post.premium || 0), 0);
+      const regularTotal = postsForSum.reduce((sum, post) => sum + (post.regular || 0), 0);
+      const premiumNode = document.getElementById("kpi-premium");
+      const regularNode = document.getElementById("kpi-regular");
+      if (premiumNode) premiumNode.textContent = formatNumber(premiumTotal);
+      if (regularNode) regularNode.textContent = formatNumber(regularTotal);
+      const cap = data.capped ? " Pembacaan berhenti di 300 posting terbaru." : "";
+      ledgerMeta.textContent = `${formatNumber((data.posts || []).length)} posting non-balasan dari ${data.days ?? 90} hari.${cap}`;
+      const posts = (data.posts || []).filter((post) => post.kind !== "reply");
       if (posts.length === 0) {
         postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Tidak ada posting dalam 90 hari terakhir.</div>`;
         return;
@@ -195,8 +200,12 @@
             ? new Date(post.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
             : "";
           return `<article class="tweet-perf-card">
-            <div class="meta" style="font-size: 0.75rem;">${escapeHtml(kindLabel[post.kind] || post.kind)} · ${escapeHtml(when)} · impresi publik ${formatNumber(post.impressions)}</div>
+            <div class="meta" style="font-size: 0.75rem;">${escapeHtml(kindLabel[post.kind] || post.kind)} · ${escapeHtml(when)}</div>
             <div class="tweet-perf-text">${escapeHtml(post.text)}</div>
+            <div class="tweet-metrics-row">
+              <span class="tweet-metric-pill">Premium ${formatNumber(post.premium)}</span>
+              <span class="tweet-metric-pill">Biasa ${formatNumber(post.regular)}</span>
+            </div>
           </article>`;
         })
         .join("");
