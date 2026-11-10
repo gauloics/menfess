@@ -57,9 +57,8 @@
   function renderAuthProfile(user) {
     if (!user) {
       authSlot.innerHTML = `
-        <div class="user-box" style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
+        <div class="user-box" style="margin-bottom: 1.25rem;">
           <span class="meta">Mode Tamu — belum login</span>
-          <a class="btn btn-sm" href="/v1/auth/sender/login?return_to=/analytics" style="text-decoration: none;">Masuk dengan X</a>
         </div>
       `;
       return;
@@ -145,7 +144,7 @@
     warnTitle.textContent = "Login X Diperlukan";
     warnDesc.textContent = "Masuk dengan akun X Anda untuk membaca metrik analitik akun secara langsung dan aman.";
     warnActionBtn.textContent = "Masuk dengan X";
-    warnActionBtn.href = "/v1/auth/sender/login?return_to=/analytics";
+    warnActionBtn.href = "/v1/auth/x/start?return_to=/analytics";
     studioAuthWarn.hidden = false;
     studioContent.hidden = true;
   }
