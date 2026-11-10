@@ -17,6 +17,7 @@
   const syncText = document.getElementById("sync-text");
 
   const unfollowList = document.getElementById("unfollow-list");
+  const unfollowSubBtn = document.getElementById("unfollow-sub-btn");
   const postList = document.getElementById("post-list");
   const ledgerMeta = document.getElementById("ledger-meta");
 
@@ -219,6 +220,10 @@
       const res = await fetch("/v1/analytics/overview");
       if (!res.ok) return;
       const data = await res.json();
+      if (unfollowSubBtn) {
+        unfollowSubBtn.textContent = data.unfollowSubscribed ? "Jejak unfollow terdaftar" : "Daftarkan jejak unfollow";
+        unfollowSubBtn.disabled = Boolean(data.unfollowSubscribed);
+      }
       renderUnfollowList(data.unfollows || []);
     } catch (err) {
       console.error("Unfollow list error:", err);
@@ -275,6 +280,21 @@
 
     unfollowList.innerHTML = html;
   }
+
+  unfollowSubBtn?.addEventListener("click", async () => {
+    unfollowSubBtn.disabled = true;
+    unfollowSubBtn.textContent = "Mendaftarkan...";
+    try {
+      const res = await fetch("/v1/analytics/unfollow-subscription", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Gagal mendaftar");
+      unfollowSubBtn.textContent = data.already ? "Jejak unfollow terdaftar" : "Jejak unfollow terdaftar";
+    } catch (err) {
+      unfollowSubBtn.disabled = false;
+      unfollowSubBtn.textContent = "Daftarkan jejak unfollow";
+      alert(err.message);
+    }
+  });
 
   syncBtn?.addEventListener("click", async () => {
     syncBtn.disabled = true;

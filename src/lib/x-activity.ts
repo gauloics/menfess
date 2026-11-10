@@ -93,11 +93,11 @@ function subscriptionRows(json: unknown): Subscription[] {
   return [];
 }
 
-async function findSubscription(token: string, userId: string) {
+async function findSubscription(token: string, userId: string, eventType = "post.create") {
   const res = await xFetch(token, `/2/activity/subscriptions?user_id=${encodeURIComponent(userId)}&max_results=100`);
   const json = await res.json().catch(() => ({}));
   return (
-    subscriptionRows(json).find((row) => row.event_type === "post.create" && row.filter?.user_id === userId)
+    subscriptionRows(json).find((row) => row.event_type === eventType && row.filter?.user_id === userId)
       ?.subscription_id ?? null
   );
 }
@@ -136,4 +136,58 @@ export async function ensurePostSubscription(base: BaseRow) {
   }
   if (!subscriptionId) return;
   await db.update(bases).set({ activitySubscriptionId: subscriptionId, updatedAt: new Date() }).where(eq(bases.id, base.id));
+}
+
+function unfollowKey(xUserId: string) {
+  return `unfollow_sub:${xUserId}`;
+}
+
+export async function unfollowSubscriptionId(xUserId: string) {
+  const [row] = await db.select().from(platformSettings).where(eq(platformSettings.key, unfollowKey(xUserId))).limit(1);
+  return row?.value ?? null;
+}
+
+async function createUnfollowSubscription(token: string, userId: string, webhookId: string) {
+  const res = await xFetch(token, "/2/activity/subscriptions", {
+    method: "POST",
+    body: JSON.stringify({
+      event_type: "follow.unfollow",
+      filter: { user_id: userId, direction: "inbound" },
+      webhook_id: webhookId,
+      tag: "analytics-unfollow",
+    }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    data?: { subscription?: { subscription_id?: string } };
+    title?: string;
+    detail?: string;
+  };
+  if (res.ok && json.data?.subscription?.subscription_id) return { id: json.data.subscription.subscription_id, error: null };
+  if (res.status === 409 || res.status === 400) {
+    const existing = await findSubscription(token, userId, "follow.unfollow");
+    if (existing) return { id: existing, error: null };
+  }
+  console.error("xaa unfollow", res.status);
+  return { id: null, error: json.detail || json.title || `X menolak langganan (${res.status}).` };
+}
+
+export async function subscribeUnfollow(input: { xUserId: string; userToken: string | null }) {
+  const saved = await unfollowSubscriptionId(input.xUserId);
+  if (saved) return { ok: true as const, subscriptionId: saved, already: true };
+  const bearer = await appBearer();
+  if (!bearer) {
+    return { ok: false as const, message: "Bearer aplikasi belum ada. Isi X_APP_BEARER atau periksa client id dan secret." };
+  }
+  const webhookId = await ensureWebhook(bearer);
+  if (!webhookId) {
+    return { ok: false as const, message: "Webhook X belum terdaftar. Pastikan URL publik https bisa menjawab CRC." };
+  }
+  let created = input.userToken ? await createUnfollowSubscription(input.userToken, input.xUserId, webhookId) : { id: null, error: null };
+  if (!created.id) created = await createUnfollowSubscription(bearer, input.xUserId, webhookId);
+  if (!created.id) return { ok: false as const, message: created.error || "Langganan unfollow gagal." };
+  await db
+    .insert(platformSettings)
+    .values({ key: unfollowKey(input.xUserId), value: created.id })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: created.id } });
+  return { ok: true as const, subscriptionId: created.id, already: false };
 }
