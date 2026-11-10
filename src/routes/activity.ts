@@ -4,6 +4,7 @@ import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
 import { recordInboundUnfollow } from "../lib/creator-analytics.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
+import { activityEventMicros, recordApiUsage } from "../lib/api-usage.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
 export const activityRoutes = new Hono();
@@ -32,6 +33,14 @@ activityRoutes.post("/x/activity", async (c) => {
   const data = (event as { data?: { event_type?: string; event_uuid?: string; payload?: { id?: string; text?: string } } })?.data;
   const eventType = data?.event_type ?? "unknown";
   const externalEventId = data?.event_uuid ?? data?.payload?.id ?? null;
+  await recordApiUsage({
+    provider: "x",
+    operation: `x.activity.${eventType}`,
+    units: 1,
+    unitMicros: activityEventMicros(eventType),
+    httpStatus: 200,
+    detail: eventType,
+  });
 
   const recorded = await recordWebhookEvent({
     source: "x_activity",

@@ -341,6 +341,25 @@ export const creatorMetricSnapshots = pgTable(
   ],
 );
 
+export const apiUsage = pgTable(
+  "api_usage",
+  {
+    id: uuid("id").primaryKey(),
+    provider: text("provider").notNull(),
+    operation: text("operation").notNull(),
+    units: integer("units").notNull().default(0),
+    unitMicros: integer("unit_micros").notNull().default(0),
+    costMicros: integer("cost_micros").notNull().default(0),
+    httpStatus: integer("http_status"),
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("api_usage_created_idx").on(t.createdAt),
+    index("api_usage_operation_created_idx").on(t.operation, t.createdAt),
+  ],
+);
+
 export const creatorFollowerEvents = pgTable(
   "creator_follower_events",
   {

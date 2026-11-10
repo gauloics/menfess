@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { env } from "../env.js";
+import { postCreateMicros, recordApiUsage, X_PRICE_MICROS } from "./api-usage.js";
 import { ApiError } from "./errors.js";
 
 const AUTHORIZE = "https://x.com/i/oauth2/authorize";
@@ -59,6 +60,7 @@ export async function exchangeCode(code: string, verifier: string) {
     },
     body,
   });
+  await recordApiUsage({ provider: "x", operation: "x.oauth.token", units: 1, httpStatus: res.status, detail: "authorization_code" });
   if (!res.ok) throw new ApiError("AUTH_X_DENIED");
   const json = (await res.json()) as {
     access_token?: string;
@@ -76,6 +78,14 @@ export async function exchangeCode(code: string, verifier: string) {
 export async function fetchXUser(accessToken: string): Promise<XProfile> {
   const res = await fetch(`${ME}?user.fields=username,name,description,profile_image_url`, {
     headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.users.read",
+    units: res.ok ? 1 : 0,
+    unitMicros: X_PRICE_MICROS.userRead,
+    httpStatus: res.status,
+    detail: "users/me",
   });
   if (!res.ok) throw new ApiError("AUTH_X_DENIED");
   const json = (await res.json()) as {
@@ -103,6 +113,14 @@ export async function fetchXUserByUsername(accessToken: string, username: string
     `https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}?user.fields=username,name,description,profile_image_url`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.users.read",
+    units: res.ok ? 1 : 0,
+    unitMicros: X_PRICE_MICROS.userRead,
+    httpStatus: res.status,
+    detail: "users/by/username",
+  });
   if (res.status === 404) throw new ApiError("BASE_X_UNKNOWN");
   if (!res.ok) throw new ApiError("UNAVAILABLE");
   const json = (await res.json()) as {
@@ -147,6 +165,7 @@ export async function refreshAccessToken(refreshToken: string) {
     },
     body,
   });
+  await recordApiUsage({ provider: "x", operation: "x.oauth.token", units: 1, httpStatus: res.status, detail: "refresh_token" });
   if (!res.ok) throw new ApiError("AUTH_X_DENIED");
   const json = (await res.json()) as {
     access_token?: string;
@@ -166,6 +185,7 @@ export async function deleteTweet(accessToken: string, postId: string) {
     method: "DELETE",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
+  await recordApiUsage({ provider: "x", operation: "x.posts.delete", units: 1, httpStatus: res.status, detail: "tweets/delete" });
   return res.ok || res.status === 404;
 }
 
@@ -184,5 +204,13 @@ export async function postTweet(accessToken: string, text: string) {
     detail?: string;
     status?: number;
   };
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.posts.create",
+    units: res.ok ? 1 : 0,
+    unitMicros: postCreateMicros(text),
+    httpStatus: res.status,
+    detail: /https?:\/\//i.test(text) ? "post with url" : "post",
+  });
   return { ok: res.ok, status: res.status, id: json.data?.id ?? null, error: json.detail || json.title || null };
 }

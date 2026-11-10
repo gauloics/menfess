@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { followChecks, platformSettings } from "../db/schema.js";
 import { ApiError } from "./errors.js";
+import { recordApiUsage, X_PRICE_MICROS } from "./api-usage.js";
 import { liveAccess } from "../worker.js";
 
 const CACHE_KEY = "follow_cache_days";
@@ -54,11 +55,29 @@ export async function assertFollowsBase(
     `https://api.x.com/2/users/${encodeURIComponent(senderXUserId)}?user.fields=connection_status`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  if (res.status === 429) throw new ApiError("RATE_LIMITED", { retryAfterSec: 60 });
+  if (res.status === 429) {
+    await recordApiUsage({
+      provider: "x",
+      operation: "x.users.read",
+      units: 0,
+      unitMicros: X_PRICE_MICROS.userRead,
+      httpStatus: res.status,
+      detail: "follow check",
+    });
+    throw new ApiError("RATE_LIMITED", { retryAfterSec: 60 });
+  }
   const json = (await res.json().catch(() => ({}))) as {
     data?: { connection_status?: string[] };
     errors?: unknown[];
   };
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.users.read",
+    units: res.ok && json.data?.connection_status ? 1 : 0,
+    unitMicros: X_PRICE_MICROS.userRead,
+    httpStatus: res.status,
+    detail: "follow check",
+  });
   if (!res.ok || !json.data?.connection_status) {
     console.error("follow check", res.status, json.errors ?? "");
     throw new ApiError("UNAVAILABLE", { message: "Pemeriksaan follow gagal. Coba lagi sebentar." });

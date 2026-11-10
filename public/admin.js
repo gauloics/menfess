@@ -1,5 +1,6 @@
 import { $, esc, api, formatTime, adminStatusLabel, showToast, showModal, hideModal } from "./admin-common.js";
 import { initEventsModule } from "./admin-events.js";
+import { initUsageModule } from "./admin-usage.js";
 import { initSettingsModule, updateBaseFilterSelect, openSettingsWithBaseFilter, openSettingsWithCredit } from "./admin-settings.js";
 
 let lastPaint = "";
@@ -74,6 +75,8 @@ async function paint() {
     if ($("desk")) $("desk").hidden = true;
     if ($("list-card")) $("list-card").hidden = true;
     if ($("admin-events-btn")) $("admin-events-btn").hidden = true;
+    if ($("admin-usage-btn")) $("admin-usage-btn").hidden = true;
+    if ($("admin-usage-pop")) $("admin-usage-pop").hidden = true;
     if ($("admin-events-pop")) $("admin-events-pop").hidden = true;
     if ($("admin-settings-btn")) $("admin-settings-btn").hidden = true;
     if ($("admin-logout")) $("admin-logout").hidden = true;
@@ -88,6 +91,7 @@ async function paint() {
   $("login-card").hidden = true;
   if ($("list-card")) $("list-card").hidden = false;
   if ($("admin-events-btn")) $("admin-events-btn").hidden = false;
+  if ($("admin-usage-btn")) $("admin-usage-btn").hidden = false;
   if ($("admin-settings-btn")) $("admin-settings-btn").hidden = false;
   if ($("admin-logout")) $("admin-logout").hidden = false;
   showProfile(me.data.display_name, me.data.x_username, me.data.x_user_id);
@@ -402,6 +406,7 @@ $("list").addEventListener("click", async (e) => {
 
 // Initialize sub-modules
 initEventsModule();
+initUsageModule();
 initSettingsModule(refresh);
 
 // Initial paint and periodic refresh

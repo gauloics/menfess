@@ -4,6 +4,7 @@ import { env } from "../env.js";
 import { intentPostUrl } from "./compose.js";
 import { decryptSecret, newToken } from "./crypto.js";
 import { ApiError } from "./errors.js";
+import { recordApiUsage } from "./api-usage.js";
 import { parseAndVerifyInitData } from "./telegram-init.js";
 
 export { parseAndVerifyInitData, timingSafeHeader } from "./telegram-init.js";
@@ -33,7 +34,15 @@ async function botCall(token: string, method: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return (await res.json()) as { ok: boolean; result?: Record<string, unknown>; description?: string };
+  const json = (await res.json()) as { ok: boolean; result?: Record<string, unknown>; description?: string };
+  await recordApiUsage({
+    provider: "telegram",
+    operation: `telegram.${method}`,
+    units: 1,
+    httpStatus: res.status,
+    detail: method,
+  });
+  return json;
 }
 
 export async function telegramGetMe(token: string) {

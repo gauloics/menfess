@@ -3,6 +3,7 @@ import { db } from "../db/index.js";
 import { creatorFollowerEvents, creatorMetricSnapshots, senderXCredentials, senders } from "../db/schema.js";
 import { ApiError } from "./errors.js";
 import { liveSenderXAccess } from "./sender-x.js";
+import { recordApiUsage, X_PRICE_MICROS } from "./api-usage.js";
 
 export type CreatorUserSummary = {
   id: string;
@@ -119,6 +120,14 @@ export async function fetchLiveCreatorMetrics(
       },
     },
   );
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.users.read",
+    units: res.ok ? 1 : 0,
+    unitMicros: X_PRICE_MICROS.userRead,
+    httpStatus: res.status,
+    detail: "analytics users/me",
+  });
 
   if (!res.ok) {
     // If rate-limited or API denied, try fallback to latest DB snapshot
@@ -366,6 +375,14 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!res.ok) {
+      await recordApiUsage({
+        provider: "x",
+        operation: "x.posts.read",
+        units: 0,
+        unitMicros: X_PRICE_MICROS.postRead,
+        httpStatus: res.status,
+        detail: "analytics user tweets",
+      });
       if (scanned === 0) throw new ApiError("AUTH_X_DENIED");
       break;
     }
@@ -381,6 +398,14 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
       meta?: { next_token?: string };
     };
     const rows = json.data ?? [];
+    await recordApiUsage({
+      provider: "x",
+      operation: "x.posts.read",
+      units: rows.length,
+      unitMicros: X_PRICE_MICROS.postRead,
+      httpStatus: res.status,
+      detail: "analytics user tweets",
+    });
     for (const row of rows) {
       const kind = classifyPostKind(row);
       counts[kind] += 1;
@@ -430,9 +455,28 @@ async function readAudienceUsers(fetcher: typeof fetch, token: string, path: str
   const res = await fetcher(`https://api.x.com${path}?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) {
+    await recordApiUsage({
+      provider: "x",
+      operation: path.includes("liking_users") ? "x.likes.read" : "x.users.read",
+      units: 0,
+      unitMicros: path.includes("liking_users") ? X_PRICE_MICROS.likeRead : X_PRICE_MICROS.userRead,
+      httpStatus: res.status,
+      detail: path,
+    });
+    return [];
+  }
   const json = (await res.json()) as { data?: { id?: string; subscription_type?: string | null }[] };
-  return json.data ?? [];
+  const rows = json.data ?? [];
+  await recordApiUsage({
+    provider: "x",
+    operation: path.includes("liking_users") ? "x.likes.read" : "x.users.read",
+    units: rows.length,
+    unitMicros: path.includes("liking_users") ? X_PRICE_MICROS.likeRead : X_PRICE_MICROS.userRead,
+    httpStatus: res.status,
+    detail: path,
+  });
+  return rows;
 }
 
 export function calculateTweetEngagementScore(metrics: TweetMetrics): number {
@@ -507,6 +551,14 @@ export async function fetchCreatorTopTweets(
   });
 
   if (!res.ok) {
+    await recordApiUsage({
+      provider: "x",
+      operation: "x.posts.read",
+      units: 0,
+      unitMicros: X_PRICE_MICROS.postRead,
+      httpStatus: res.status,
+      detail: "analytics top tweets",
+    });
     return { tweets: [], bestTimes: computeBestPostingTime([]) };
   }
 
@@ -520,6 +572,14 @@ export async function fetchCreatorTopTweets(
   };
 
   const rawTweets = json.data ?? [];
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.posts.read",
+    units: rawTweets.length,
+    unitMicros: X_PRICE_MICROS.postRead,
+    httpStatus: res.status,
+    detail: "analytics top tweets",
+  });
   const tweets: CreatorTweet[] = rawTweets.map((t) => {
     const metrics: TweetMetrics = {
       retweet_count: t.public_metrics?.retweet_count ?? 0,

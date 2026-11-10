@@ -22,6 +22,7 @@ import { assertXAccountFree, uniqueSlug } from "../lib/base-x.js";
 import { canTransition, readyForActive } from "../lib/base-status.js";
 import { ApiError } from "../lib/errors.js";
 import { listWebhookEvents, getWebhookEventPayload, pruneOldWebhookEvents } from "../lib/webhook-events.js";
+import { apiUsageSummary } from "../lib/api-usage.js";
 import { env } from "../env.js";
 import { decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { composePostText, intentPostUrl } from "../lib/compose.js";
@@ -733,6 +734,10 @@ admin.post("/events/prune", async (c) => {
   const days = Math.max(1, Math.min(365, Number(body.days ?? 30)));
   await pruneOldWebhookEvents(days);
   return c.json({ ok: true, message: `Event lebih lama dari ${days} hari berhasil dibersihkan.` });
+});
+
+admin.get("/api-usage", async (c) => {
+  return c.json({ ok: true, ...(await apiUsageSummary()) });
 });
 
 export async function loadRules(baseId: string) {

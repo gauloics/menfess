@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { bases, platformSettings } from "../db/schema.js";
 import { env } from "../env.js";
+import { recordApiUsage } from "./api-usage.js";
 
 const WEBHOOK_KEY = "x_activity_webhook_id";
 const triedAt = new Map<string, number>();
@@ -23,6 +24,13 @@ async function appBearer() {
     body: new URLSearchParams({ grant_type: "client_credentials" }),
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+  await recordApiUsage({
+    provider: "x",
+    operation: "x.oauth.token",
+    units: 1,
+    httpStatus: res.status,
+    detail: "client_credentials",
+  });
   if (!res.ok || !json.access_token) {
     console.error("x app bearer", res.status);
     return null;
@@ -49,7 +57,7 @@ async function rememberWebhook(id: string) {
 }
 
 async function xFetch(token: string, path: string, init?: RequestInit) {
-  return fetch(`https://api.x.com${path}`, {
+  const res = await fetch(`https://api.x.com${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -57,6 +65,21 @@ async function xFetch(token: string, path: string, init?: RequestInit) {
       ...(init?.headers ?? {}),
     },
   });
+  const method = (init?.method ?? "GET").toUpperCase();
+  const bare = path.split("?")[0] ?? path;
+  const operation = bare.startsWith("/2/webhooks")
+    ? "x.webhooks"
+    : bare.includes("/activity/subscriptions")
+      ? "x.activity.manage"
+      : "x.other";
+  await recordApiUsage({
+    provider: "x",
+    operation,
+    units: 1,
+    httpStatus: res.status,
+    detail: `${method} ${bare}`,
+  });
+  return res;
 }
 
 async function ensureWebhook(token: string) {
