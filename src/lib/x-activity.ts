@@ -27,6 +27,7 @@ async function appBearer() {
   await recordApiUsage({
     provider: "x",
     operation: "x.oauth.token",
+    source: "Token aplikasi",
     units: 1,
     httpStatus: res.status,
     detail: "client_credentials",
@@ -72,9 +73,11 @@ async function xFetch(token: string, path: string, init?: RequestInit) {
     : bare.includes("/activity/subscriptions")
       ? "x.activity.manage"
       : "x.other";
+  const source = operation === "x.webhooks" ? "Kelola webhook" : operation === "x.activity.manage" ? "Langganan aktivitas" : "API X";
   await recordApiUsage({
     provider: "x",
     operation,
+    source,
     units: 1,
     httpStatus: res.status,
     detail: `${method} ${bare}`,

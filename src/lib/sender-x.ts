@@ -74,7 +74,7 @@ export async function liveSenderXAccess(senderId: string): Promise<string> {
   // If expired or about to expire in less than 2 minutes, attempt auto-refresh
   if (exp > 0 && exp - Date.now() < 120_000 && row.xRefreshTokenEnc) {
     try {
-      const refreshed = await refreshAccessToken(decryptSecret(row.xRefreshTokenEnc));
+      const refreshed = await refreshAccessToken(decryptSecret(row.xRefreshTokenEnc), "Analitik");
       access = refreshed.accessToken;
       await db
         .update(senderXCredentials)

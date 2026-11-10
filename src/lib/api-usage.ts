@@ -69,6 +69,7 @@ export function usageLabel(operation: string) {
 export async function recordApiUsage(input: {
   provider: "x";
   operation: string;
+  source: string;
   units?: number;
   unitMicros?: number;
   httpStatus?: number | null;
@@ -81,6 +82,7 @@ export async function recordApiUsage(input: {
       id: crypto.randomUUID(),
       provider: input.provider,
       operation: input.operation.slice(0, 80),
+      source: input.source.slice(0, 80),
       units,
       unitMicros,
       costMicros: units * unitMicros,
@@ -129,18 +131,20 @@ export async function apiUsageSummary() {
     db
       .select({
         operation: apiUsage.operation,
+        source: apiUsage.source,
         calls: sql<number>`count(*)::int`,
         units: sql<number>`coalesce(sum(${apiUsage.units}), 0)::int`,
         costMicros: sql<number>`coalesce(sum(${apiUsage.costMicros}), 0)::int`,
       })
       .from(apiUsage)
       .where(and(eq(apiUsage.provider, "x"), gte(apiUsage.createdAt, since(30))))
-      .groupBy(apiUsage.operation)
+      .groupBy(apiUsage.source, apiUsage.operation)
       .orderBy(desc(sql`coalesce(sum(${apiUsage.costMicros}), 0)`)),
     db
       .select({
         provider: apiUsage.provider,
         operation: apiUsage.operation,
+        source: apiUsage.source,
         units: apiUsage.units,
         costMicros: apiUsage.costMicros,
         httpStatus: apiUsage.httpStatus,
@@ -158,6 +162,7 @@ export async function apiUsageSummary() {
     windows: { day, week, month },
     operations: operations.map((row) => ({
       operation: row.operation,
+      source: row.source || "Lama",
       label: usageLabel(row.operation),
       calls: Number(row.calls),
       units: Number(row.units),
@@ -166,6 +171,7 @@ export async function apiUsageSummary() {
     recent: recent.map((row) => ({
       provider: row.provider,
       operation: row.operation,
+      source: row.source || "Lama",
       label: usageLabel(row.operation),
       units: row.units,
       cost_micros: row.costMicros,

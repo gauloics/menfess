@@ -34,6 +34,7 @@ export async function loadApiUsage() {
   const rows = (data.operations || [])
     .map(
       (row) => `<tr>
+        <td style="padding: 0.45rem 0.7rem;">${esc(row.source || "Lama")}</td>
         <td style="padding: 0.45rem 0.7rem;">${esc(row.label)}</td>
         <td style="padding: 0.45rem 0.7rem;">${row.calls}</td>
         <td style="padding: 0.45rem 0.7rem;">${row.units}</td>
@@ -45,7 +46,8 @@ export async function loadApiUsage() {
     .map(
       (row) => `<tr>
         <td style="padding: 0.4rem 0.7rem;">${esc(formatTime(row.created_at))}</td>
-        <td style="padding: 0.4rem 0.7rem;">${esc(row.label)}</td>
+        <td style="padding: 0.4rem 0.7rem;">${esc(row.source || "Lama")}</td>
+        <td style="padding: 0.4rem 0.7rem;">${esc(row.label)}${row.detail ? `<div class="meta">${esc(row.detail)}</div>` : ""}</td>
         <td style="padding: 0.4rem 0.7rem;">${row.http_status ?? "-"}</td>
         <td style="padding: 0.4rem 0.7rem;">${row.units}</td>
         <td style="padding: 0.4rem 0.7rem; text-align: right;">${money(row.cost_micros)}</td>
@@ -59,18 +61,18 @@ export async function loadApiUsage() {
       ${card("7 hari", data.windows?.week)}
       ${card("30 hari", data.windows?.month)}
     </section>
-    <h3 style="margin: 1rem 0 0.4rem; font-size: 1rem;">Per jenis, 30 hari</h3>
+    <h3 style="margin: 1rem 0 0.4rem; font-size: 1rem;">Per asal, 30 hari</h3>
     <div style="max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px;">
       <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-        <thead><tr style="text-align: left;"><th style="padding: 0.45rem 0.7rem;">Jenis</th><th>Panggilan</th><th>Unit</th><th style="text-align: right; padding-right: 0.7rem;">Perkiraan</th></tr></thead>
-        <tbody>${rows || `<tr><td class="meta" colspan="4" style="padding: 1rem;">Belum ada panggilan tercatat.</td></tr>`}</tbody>
+        <thead><tr style="text-align: left;"><th style="padding: 0.45rem 0.7rem;">Asal</th><th>Jenis</th><th>Panggilan</th><th>Unit</th><th style="text-align: right; padding-right: 0.7rem;">Perkiraan</th></tr></thead>
+        <tbody>${rows || `<tr><td class="meta" colspan="5" style="padding: 1rem;">Belum ada panggilan tercatat.</td></tr>`}</tbody>
       </table>
     </div>
     <h3 style="margin: 1rem 0 0.4rem; font-size: 1rem;">Terbaru</h3>
     <div style="max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px;">
       <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-        <thead><tr style="text-align: left;"><th style="padding: 0.4rem 0.7rem;">Waktu</th><th>Jenis</th><th>HTTP</th><th>Unit</th><th style="text-align: right; padding-right: 0.7rem;">Perkiraan</th></tr></thead>
-        <tbody>${recent || `<tr><td class="meta" colspan="5" style="padding: 1rem;">Belum ada panggilan tercatat.</td></tr>`}</tbody>
+        <thead><tr style="text-align: left;"><th style="padding: 0.4rem 0.7rem;">Waktu</th><th>Asal</th><th>Jenis</th><th>HTTP</th><th>Unit</th><th style="text-align: right; padding-right: 0.7rem;">Perkiraan</th></tr></thead>
+        <tbody>${recent || `<tr><td class="meta" colspan="6" style="padding: 1rem;">Belum ada panggilan tercatat.</td></tr>`}</tbody>
       </table>
     </div>
   `;

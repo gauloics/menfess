@@ -59,6 +59,7 @@ export async function assertFollowsBase(
     await recordApiUsage({
       provider: "x",
       operation: "x.users.read",
+      source: "Cek follow",
       units: 0,
       unitMicros: X_PRICE_MICROS.userRead,
       httpStatus: res.status,
@@ -73,6 +74,7 @@ export async function assertFollowsBase(
   await recordApiUsage({
     provider: "x",
     operation: "x.users.read",
+    source: "Cek follow",
     units: res.ok && json.data?.connection_status ? 1 : 0,
     unitMicros: X_PRICE_MICROS.userRead,
     httpStatus: res.status,

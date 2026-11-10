@@ -18,7 +18,7 @@ export async function liveAccess(baseId: string) {
   const exp = cred.xTokenExpiresAt?.getTime() ?? 0;
   if (exp - Date.now() < 120_000 && cred.xRefreshTokenEnc) {
     try {
-      const next = await refreshAccessToken(decryptSecret(cred.xRefreshTokenEnc));
+      const next = await refreshAccessToken(decryptSecret(cred.xRefreshTokenEnc), "Base");
       access = next.accessToken;
       await db
         .update(baseCredentials)

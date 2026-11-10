@@ -60,7 +60,7 @@ export async function exchangeCode(code: string, verifier: string) {
     },
     body,
   });
-  await recordApiUsage({ provider: "x", operation: "x.oauth.token", units: 1, httpStatus: res.status, detail: "authorization_code" });
+  await recordApiUsage({ provider: "x", operation: "x.oauth.token", source: "Login", units: 1, httpStatus: res.status, detail: "authorization_code" });
   if (!res.ok) throw new ApiError("AUTH_X_DENIED");
   const json = (await res.json()) as {
     access_token?: string;
@@ -82,6 +82,7 @@ export async function fetchXUser(accessToken: string): Promise<XProfile> {
   await recordApiUsage({
     provider: "x",
     operation: "x.users.read",
+    source: "Login",
     units: res.ok ? 1 : 0,
     unitMicros: X_PRICE_MICROS.userRead,
     httpStatus: res.status,
@@ -116,6 +117,7 @@ export async function fetchXUserByUsername(accessToken: string, username: string
   await recordApiUsage({
     provider: "x",
     operation: "x.users.read",
+    source: "Buat base",
     units: res.ok ? 1 : 0,
     unitMicros: X_PRICE_MICROS.userRead,
     httpStatus: res.status,
@@ -151,7 +153,7 @@ function basicAuth() {
   return `Basic ${Buffer.from(`${env.xClientId}:${env.xClientSecret}`).toString("base64")}`;
 }
 
-export async function refreshAccessToken(refreshToken: string) {
+export async function refreshAccessToken(refreshToken: string, source = "Refresh token") {
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
@@ -165,7 +167,7 @@ export async function refreshAccessToken(refreshToken: string) {
     },
     body,
   });
-  await recordApiUsage({ provider: "x", operation: "x.oauth.token", units: 1, httpStatus: res.status, detail: "refresh_token" });
+  await recordApiUsage({ provider: "x", operation: "x.oauth.token", source, units: 1, httpStatus: res.status, detail: "refresh_token" });
   if (!res.ok) throw new ApiError("AUTH_X_DENIED");
   const json = (await res.json()) as {
     access_token?: string;
@@ -185,7 +187,7 @@ export async function deleteTweet(accessToken: string, postId: string) {
     method: "DELETE",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  await recordApiUsage({ provider: "x", operation: "x.posts.delete", units: 1, httpStatus: res.status, detail: "tweets/delete" });
+  await recordApiUsage({ provider: "x", operation: "x.posts.delete", source: "Admin", units: 1, httpStatus: res.status, detail: "tweets/delete" });
   return res.ok || res.status === 404;
 }
 
@@ -207,10 +209,11 @@ export async function postTweet(accessToken: string, text: string) {
   await recordApiUsage({
     provider: "x",
     operation: "x.posts.create",
+    source: "Posting base",
     units: res.ok ? 1 : 0,
     unitMicros: postCreateMicros(text),
     httpStatus: res.status,
-    detail: /https?:\/\//i.test(text) ? "post with url" : "post",
+    detail: /https?:\/\//i.test(text) ? "posting berisi tautan" : "posting",
   });
   return { ok: res.ok, status: res.status, id: json.data?.id ?? null, error: json.detail || json.title || null };
 }

@@ -17,7 +17,7 @@ export async function liveAdminAccess(adminId: string): Promise<string> {
   const exp = row.xTokenExpiresAt?.getTime() ?? 0;
   if (exp - Date.now() < 120_000 && row.xRefreshTokenEnc) {
     try {
-      const next = await refreshAccessToken(decryptSecret(row.xRefreshTokenEnc));
+      const next = await refreshAccessToken(decryptSecret(row.xRefreshTokenEnc), "Admin");
       access = next.accessToken;
       await db
         .update(admins)

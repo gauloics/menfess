@@ -121,12 +121,12 @@ export async function fetchLiveCreatorMetrics(
     },
   );
   await recordApiUsage({
-    provider: "x",
+    provider: "x", source: "Analitik",
     operation: "x.users.read",
     units: res.ok ? 1 : 0,
     unitMicros: X_PRICE_MICROS.userRead,
     httpStatus: res.status,
-    detail: "analytics users/me",
+    detail: "profil",
   });
 
   if (!res.ok) {
@@ -376,12 +376,12 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
     );
     if (!res.ok) {
       await recordApiUsage({
-        provider: "x",
+        provider: "x", source: "Analitik",
         operation: "x.posts.read",
         units: 0,
         unitMicros: X_PRICE_MICROS.postRead,
         httpStatus: res.status,
-        detail: "analytics user tweets",
+        detail: "posting 90 hari",
       });
       if (scanned === 0) throw new ApiError("AUTH_X_DENIED");
       break;
@@ -399,12 +399,12 @@ export async function fetchOriginalityLedger(senderId: string, customFetch?: typ
     };
     const rows = json.data ?? [];
     await recordApiUsage({
-      provider: "x",
+      provider: "x", source: "Analitik",
       operation: "x.posts.read",
       units: rows.length,
       unitMicros: X_PRICE_MICROS.postRead,
       httpStatus: res.status,
-      detail: "analytics user tweets",
+      detail: "posting 90 hari",
     });
     for (const row of rows) {
       const kind = classifyPostKind(row);
@@ -457,24 +457,24 @@ async function readAudienceUsers(fetcher: typeof fetch, token: string, path: str
   });
   if (!res.ok) {
     await recordApiUsage({
-      provider: "x",
+      provider: "x", source: "Analitik",
       operation: path.includes("liking_users") ? "x.likes.read" : "x.users.read",
       units: 0,
       unitMicros: path.includes("liking_users") ? X_PRICE_MICROS.likeRead : X_PRICE_MICROS.userRead,
       httpStatus: res.status,
-      detail: path,
+      detail: path.includes("liking_users") ? "suka" : "repost",
     });
     return [];
   }
   const json = (await res.json()) as { data?: { id?: string; subscription_type?: string | null }[] };
   const rows = json.data ?? [];
   await recordApiUsage({
-    provider: "x",
+    provider: "x", source: "Analitik",
     operation: path.includes("liking_users") ? "x.likes.read" : "x.users.read",
     units: rows.length,
     unitMicros: path.includes("liking_users") ? X_PRICE_MICROS.likeRead : X_PRICE_MICROS.userRead,
     httpStatus: res.status,
-    detail: path,
+    detail: path.includes("liking_users") ? "suka" : "repost",
   });
   return rows;
 }
@@ -552,12 +552,12 @@ export async function fetchCreatorTopTweets(
 
   if (!res.ok) {
     await recordApiUsage({
-      provider: "x",
+      provider: "x", source: "Analitik",
       operation: "x.posts.read",
       units: 0,
       unitMicros: X_PRICE_MICROS.postRead,
       httpStatus: res.status,
-      detail: "analytics top tweets",
+      detail: "posting teratas",
     });
     return { tweets: [], bestTimes: computeBestPostingTime([]) };
   }
@@ -573,12 +573,12 @@ export async function fetchCreatorTopTweets(
 
   const rawTweets = json.data ?? [];
   await recordApiUsage({
-    provider: "x",
+    provider: "x", source: "Analitik",
     operation: "x.posts.read",
     units: rawTweets.length,
     unitMicros: X_PRICE_MICROS.postRead,
     httpStatus: res.status,
-    detail: "analytics top tweets",
+    detail: "posting teratas",
   });
   const tweets: CreatorTweet[] = rawTweets.map((t) => {
     const metrics: TweetMetrics = {

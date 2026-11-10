@@ -351,12 +351,14 @@ export const apiUsage = pgTable(
     unitMicros: integer("unit_micros").notNull().default(0),
     costMicros: integer("cost_micros").notNull().default(0),
     httpStatus: integer("http_status"),
+    source: text("source"),
     detail: text("detail"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("api_usage_created_idx").on(t.createdAt),
     index("api_usage_operation_created_idx").on(t.operation, t.createdAt),
+    index("api_usage_source_created_idx").on(t.source, t.createdAt),
   ],
 );
 

@@ -36,6 +36,7 @@ activityRoutes.post("/x/activity", async (c) => {
   await recordApiUsage({
     provider: "x",
     operation: `x.activity.${eventType}`,
+    source: "Webhook",
     units: 1,
     unitMicros: activityEventMicros(eventType),
     httpStatus: 200,
