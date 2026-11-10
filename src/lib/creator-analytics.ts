@@ -288,6 +288,97 @@ export async function getCreatorMetricHistory(senderId: string, days = 30) {
 /**
  * Calculates engagement score for a tweet.
  */
+export type PostKind = "original" | "reply" | "quote" | "repost" | "link";
+
+type ClassifiedPost = {
+  text?: string;
+  referenced_tweets?: { type?: string }[];
+  entities?: { urls?: { expanded_url?: string; unwound_url?: string }[] };
+};
+
+function isExternalUrl(raw: string) {
+  try {
+    const host = new URL(raw).hostname.replace(/^www\./, "").toLowerCase();
+    return host !== "x.com" && host !== "twitter.com" && !host.endsWith(".x.com") && !host.endsWith(".twitter.com");
+  } catch {
+    return false;
+  }
+}
+
+export function classifyPostKind(post: ClassifiedPost): PostKind {
+  const types = new Set((post.referenced_tweets ?? []).map((row) => row.type));
+  if (types.has("retweeted")) return "repost";
+  if (types.has("replied_to")) return "reply";
+  if (types.has("quoted")) return "quote";
+  const urls = post.entities?.urls ?? [];
+  const hasExternal = urls.some((url) => isExternalUrl(url.unwound_url || url.expanded_url || ""));
+  if (hasExternal) return "link";
+  return "original";
+}
+
+export async function fetchOriginalityLedger(senderId: string, customFetch?: typeof fetch) {
+  const resolved = await resolveCreatorXSender(senderId);
+  const token = await liveSenderXAccess(resolved.senderId);
+  const fetcher = customFetch ?? fetch;
+  const start = new Date(Date.now() - 90 * 86400_000).toISOString();
+  const counts: Record<PostKind, number> = { original: 0, reply: 0, quote: 0, repost: 0, link: 0 };
+  let publicImpressions = 0;
+  let scanned = 0;
+  let nextToken: string | null = null;
+  let capped = false;
+  const posts: { id: string; text: string; kind: PostKind; impressions: number; createdAt: string }[] = [];
+
+  for (let page = 0; page < 3; page++) {
+    const params = new URLSearchParams({
+      max_results: "100",
+      "tweet.fields": "created_at,public_metrics,entities,referenced_tweets",
+      start_time: start,
+    });
+    if (nextToken) params.set("pagination_token", nextToken);
+    const res = await fetcher(
+      `https://api.x.com/2/users/${encodeURIComponent(resolved.credentials.xUserId)}/tweets?${params}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!res.ok) {
+      if (scanned === 0) throw new ApiError("AUTH_X_DENIED");
+      break;
+    }
+    const json = (await res.json()) as {
+      data?: {
+        id: string;
+        text?: string;
+        created_at?: string;
+        referenced_tweets?: { type?: string }[];
+        entities?: { urls?: { expanded_url?: string; unwound_url?: string }[] };
+        public_metrics?: { impression_count?: number };
+      }[];
+      meta?: { next_token?: string };
+    };
+    const rows = json.data ?? [];
+    for (const row of rows) {
+      const kind = classifyPostKind(row);
+      counts[kind] += 1;
+      const impressions = row.public_metrics?.impression_count ?? 0;
+      publicImpressions += impressions;
+      scanned += 1;
+      if (posts.length < 40) {
+        posts.push({
+          id: row.id,
+          text: row.text ?? "",
+          kind,
+          impressions,
+          createdAt: row.created_at ?? "",
+        });
+      }
+    }
+    nextToken = json.meta?.next_token ?? null;
+    if (!nextToken || rows.length === 0) break;
+    if (page === 2) capped = true;
+  }
+
+  return { days: 90, scanned, capped, counts, publicImpressions, posts };
+}
+
 export function calculateTweetEngagementScore(metrics: TweetMetrics): number {
   return (
     (metrics.like_count || 0) * 1 +
@@ -304,13 +395,7 @@ const INDO_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu
  * Computes optimal posting times based on past tweet engagement.
  */
 export function computeBestPostingTime(tweets: CreatorTweet[]): BestPostingTimeSlot[] {
-  if (tweets.length === 0) {
-    return [
-      { dayName: "Selasa", dayIndex: 2, hourRange: "19:00 - 21:00 WIB", sampleCount: 0, avgScore: 0 },
-      { dayName: "Kamis", dayIndex: 4, hourRange: "12:00 - 13:30 WIB", sampleCount: 0, avgScore: 0 },
-      { dayName: "Sabtu", dayIndex: 6, hourRange: "20:00 - 22:00 WIB", sampleCount: 0, avgScore: 0 },
-    ];
-  }
+  if (tweets.length === 0) return [];
 
   // Bucket by day and 3-hour window
   const buckets = new Map<string, { totalScore: number; count: number; dayIndex: number; hourRange: string }>();
@@ -342,12 +427,7 @@ export function computeBestPostingTime(tweets: CreatorTweet[]): BestPostingTimeS
     .sort((a, b) => b.avgScore - a.avgScore)
     .slice(0, 3);
 
-  return results.length > 0
-    ? results
-    : [
-        { dayName: "Selasa", dayIndex: 2, hourRange: "19:00 - 21:00 WIB", sampleCount: 0, avgScore: 0 },
-        { dayName: "Kamis", dayIndex: 4, hourRange: "12:00 - 13:30 WIB", sampleCount: 0, avgScore: 0 },
-      ];
+  return results;
 }
 
 /**
@@ -419,6 +499,53 @@ export async function fetchCreatorTopTweets(
 /**
  * Records a follower event (e.g. from webhook or audit detection).
  */
+type UnfollowUser = {
+  id?: string;
+  username?: string;
+  name?: string;
+  profile_image_url?: string;
+};
+
+export async function recordInboundUnfollow(event: {
+  data?: {
+    event_type?: string;
+    filter?: { direction?: string };
+    payload?: { source?: { data?: UnfollowUser }; target?: { data?: UnfollowUser } };
+  };
+}) {
+  if (event.data?.event_type !== "follow.unfollow") return;
+  if (event.data.filter?.direction === "outbound") return;
+  const source = event.data.payload?.source?.data;
+  const target = event.data.payload?.target?.data;
+  if (!source?.id || !target?.id || source.id === target.id) return;
+  const creds = await db.select().from(senderXCredentials).where(eq(senderXCredentials.xUserId, target.id));
+  const since = new Date(Date.now() - 7 * 86400_000);
+  for (const cred of creds) {
+    const [dup] = await db
+      .select({ id: creatorFollowerEvents.id })
+      .from(creatorFollowerEvents)
+      .where(
+        and(
+          eq(creatorFollowerEvents.senderId, cred.senderId),
+          eq(creatorFollowerEvents.targetUserId, source.id),
+          eq(creatorFollowerEvents.eventType, "unfollow"),
+          gte(creatorFollowerEvents.createdAt, since),
+        ),
+      )
+      .limit(1);
+    if (dup) continue;
+    await recordFollowerEvent({
+      senderId: cred.senderId,
+      xUserId: target.id,
+      eventType: "unfollow",
+      targetUserId: source.id,
+      targetUsername: source.username,
+      targetDisplayName: source.name,
+      targetAvatarUrl: source.profile_image_url,
+    });
+  }
+}
+
 export async function recordFollowerEvent(input: {
   senderId: string;
   xUserId: string;

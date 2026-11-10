@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateTweetEngagementScore,
+  classifyPostKind,
   computeBestPostingTime,
   type CreatorTweet,
   type TweetMetrics,
@@ -22,11 +23,23 @@ test("calculateTweetEngagementScore computes weighted creator engagement score",
   assert.equal(score, 109);
 });
 
-test("computeBestPostingTime handles empty tweets with default peak slots", () => {
-  const slots = computeBestPostingTime([]);
-  assert.ok(Array.isArray(slots));
-  assert.ok(slots.length > 0);
-  assert.ok(slots[0].hourRange.includes("WIB"));
+test("classifyPostKind separates original posts from replies, quotes, reposts, and links", () => {
+  assert.equal(classifyPostKind({ text: "catatan sendiri" }), "original");
+  assert.equal(classifyPostKind({ referenced_tweets: [{ type: "retweeted" }] }), "repost");
+  assert.equal(classifyPostKind({ referenced_tweets: [{ type: "replied_to" }] }), "reply");
+  assert.equal(classifyPostKind({ referenced_tweets: [{ type: "quoted" }] }), "quote");
+  assert.equal(
+    classifyPostKind({ entities: { urls: [{ expanded_url: "https://example.com/cerita" }] } }),
+    "link",
+  );
+  assert.equal(
+    classifyPostKind({ entities: { urls: [{ expanded_url: "https://x.com/someone/status/1" }] } }),
+    "original",
+  );
+});
+
+test("computeBestPostingTime returns no invented slots when there are no posts", () => {
+  assert.deepEqual(computeBestPostingTime([]), []);
 });
 
 test("computeBestPostingTime accurately identifies highest performing weekday and hour", () => {

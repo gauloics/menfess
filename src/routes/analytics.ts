@@ -1,13 +1,11 @@
 import { Hono } from "hono";
-import { z } from "zod";
 import { requireSender } from "../lib/auth.js";
 import {
   fetchCreatorTopTweets,
   fetchLiveCreatorMetrics,
+  fetchOriginalityLedger,
   getCreatorFollowerEvents,
   getCreatorMetricHistory,
-  recordFollowerEvent,
-  resolveCreatorXSender,
 } from "../lib/creator-analytics.js";
 import { ApiError } from "../lib/errors.js";
 
@@ -20,17 +18,10 @@ analytics.get("/overview", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
 
-  // Fetch or retrieve current metrics & deltas
-  const live = await fetchLiveCreatorMetrics(actor.senderId);
-  const history = await getCreatorMetricHistory(actor.senderId, 14);
   const followerEvents = await getCreatorFollowerEvents(actor.senderId, 10);
 
   return c.json({
     ok: true,
-    user: live.user,
-    current: live.current,
-    deltas: live.deltas,
-    history,
     unfollows: followerEvents.events.filter((e) => e.eventType === "unfollow"),
     unfollowStats: {
       recentUnfollows: followerEvents.totalUnfollows,
@@ -78,6 +69,13 @@ analytics.get("/unfollows", requireSender, async (c) => {
   });
 });
 
+analytics.get("/originality", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  const ledger = await fetchOriginalityLedger(actor.senderId);
+  return c.json({ ok: true, ...ledger });
+});
+
 /**
  * Top tweets and best posting time recommendations.
  */
@@ -114,37 +112,4 @@ analytics.post("/sync", requireSender, async (c) => {
   });
 });
 
-/**
- * Test event generation (useful for demo & previewing unfollow notifications).
- */
-analytics.post("/test-event", requireSender, async (c) => {
-  const actor = c.get("actor");
-  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
-
-  const schema = z.object({
-    eventType: z.enum(["unfollow", "follow"]).default("unfollow"),
-    targetUsername: z.string().min(1).default("pengamat_x"),
-    targetDisplayName: z.string().default("Pengamat X"),
-    isMutual: z.boolean().default(false),
-  });
-
-  const body = schema.parse(await c.req.json().catch(() => ({})));
-  const resolved = await resolveCreatorXSender(actor.senderId);
-
-  const event = await recordFollowerEvent({
-    senderId: resolved.senderId,
-    xUserId: resolved.credentials.xUserId,
-    eventType: body.eventType,
-    targetUserId: `test_${Date.now()}`,
-    targetUsername: body.targetUsername,
-    targetDisplayName: body.targetDisplayName,
-    targetAvatarUrl: "https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png",
-    isMutual: body.isMutual,
-  });
-
-  return c.json({
-    ok: true,
-    event,
-  });
-});
 

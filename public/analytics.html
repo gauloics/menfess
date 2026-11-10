@@ -243,7 +243,7 @@
         <div style="display: flex; align-items: center; gap: 0.5rem;">
           <button type="button" class="btn-ghost btn-sm" id="sync-btn" title="Perbarui data dari X">
             <span id="sync-icon">🔄</span>
-            <span id="sync-text">Sinkronkan</span>
+            <span id="sync-text">Perbarui catatan</span>
           </button>
         </div>
       </div>
@@ -257,7 +257,7 @@
               <h1 id="page-title">Studio Kreator &amp; Analitik</h1>
               <span class="creator-badge">X OAuth 2.0</span>
             </div>
-            <p class="sub">Pantau pertumbuhan akun, jejak unfollower, dan analisa jam posting terbaik.</p>
+            <p class="sub">Catatan jenis posting 90 hari untuk akun yang mengejar program konten original. Terpisah dari base menfess.</p>
           </div>
         </div>
       </header>
@@ -277,126 +277,44 @@
 
       <!-- Main Studio View -->
       <div id="studio-content" hidden>
-        <!-- KPI Grid -->
-        <section class="creator-kpi-grid">
-          <div class="kpi-card">
-            <span class="kpi-label">Followers</span>
-            <div class="kpi-val" id="kpi-followers">-</div>
-            <span class="kpi-delta" id="kpi-delta-followers"><span class="delta-neutral">● Hari ini</span></span>
-          </div>
-
-          <div class="kpi-card">
-            <span class="kpi-label">Following</span>
-            <div class="kpi-val" id="kpi-following">-</div>
-            <span class="kpi-delta" id="kpi-delta-following"><span class="delta-neutral">● Hari ini</span></span>
-          </div>
-
-          <div class="kpi-card">
-            <span class="kpi-label">Total Post</span>
-            <div class="kpi-val" id="kpi-tweets">-</div>
-            <span class="kpi-delta" id="kpi-delta-tweets"><span class="delta-neutral">● Hari ini</span></span>
-          </div>
-
-          <div class="kpi-card">
-            <span class="kpi-label">Unfollower Baru</span>
-            <div class="kpi-val" id="kpi-unfollows" style="color: #f87171;">-</div>
-            <span class="kpi-delta" style="color: #cbd5e1;">Terdeteksi</span>
-          </div>
+        <p class="meta" id="ledger-note">Impresi di halaman ini adalah impresi publik. Angka itu bukan impresi Home Timeline dari pengguna Premium. Syarat 500 follower terverifikasi dan 500.000 impresi tetap dicek di Creator Studio X.</p>
+        <section class="creator-kpi-grid" id="kind-grid">
+          <div class="kpi-card"><span class="kpi-label">Original</span><div class="kpi-val" id="kpi-original">-</div></div>
+          <div class="kpi-card"><span class="kpi-label">Balasan</span><div class="kpi-val" id="kpi-reply">-</div></div>
+          <div class="kpi-card"><span class="kpi-label">Kutipan</span><div class="kpi-val" id="kpi-quote">-</div></div>
+          <div class="kpi-card"><span class="kpi-label">Repost</span><div class="kpi-val" id="kpi-repost">-</div></div>
+          <div class="kpi-card"><span class="kpi-label">Berisi tautan</span><div class="kpi-val" id="kpi-link">-</div></div>
+          <div class="kpi-card"><span class="kpi-label">Impresi publik</span><div class="kpi-val" id="kpi-impressions">-</div></div>
         </section>
 
-        <!-- Tabs Navigation -->
-        <nav class="studio-tabs" aria-label="Studio Tabs">
-          <button type="button" class="studio-tab-btn active" data-tab="tab-unfollows">
-            <span>🕵️ Jejak Unfollower</span>
-            <span class="badge" id="badge-unfollow-count" style="display:none; background: #f87171; color: #fff; font-size: 0.72rem; padding: 0.1rem 0.4rem; border-radius: 999px;">0</span>
-          </button>
-          <button type="button" class="studio-tab-btn" data-tab="tab-tweets">
-            <span>⭐ Performa Tweet</span>
-          </button>
-          <button type="button" class="studio-tab-btn" data-tab="tab-history">
-            <span>📈 Riwayat Pertumbuhan</span>
-          </button>
+        <nav class="studio-tabs" aria-label="Layanan analitik">
+          <button type="button" class="studio-tab-btn active" data-tab="tab-ledger">Catatan 90 hari</button>
+          <button type="button" class="studio-tab-btn" data-tab="tab-unfollows">Jejak unfollow</button>
         </nav>
 
-        <!-- Tab 1: Unfollow Tracker -->
-        <section id="tab-unfollows" class="tab-pane">
-          <div class="card" style="margin-bottom: 1rem;">
+        <section id="tab-ledger" class="tab-pane">
+          <div class="card">
             <div class="card-header-row">
               <div>
-                <h3 style="margin: 0; font-size: 1.05rem;">Aktivitas Follow &amp; Unfollow</h3>
-                <p class="meta" style="margin: 0.2rem 0 0;">Daftar akun yang berhenti mengikuti atau baru mengikuti Anda.</p>
+                <h3 style="margin: 0; font-size: 1.05rem;">Posting dalam 90 hari</h3>
+                <p class="meta" id="ledger-meta" style="margin: 0.2rem 0 0;">Membaca posting akun X yang sedang login.</p>
               </div>
-              <button type="button" class="btn-ghost btn-sm" id="test-unfollow-btn" title="Simulasi deteksi unfollow untuk pengujian">
-                ⚡ Tes Simulasi
-              </button>
             </div>
-
-            <div id="unfollow-list" style="margin-top: 1rem;">
-              <div class="meta" style="text-align: center; padding: 2rem 0;" id="unfollow-empty">
-                Belum ada unfollower yang terdeteksi. Sistem akan mencatat otomatis ketika ada yang berhenti mengikuti Anda.
-              </div>
+            <div id="post-list" style="margin-top: 1rem;">
+              <div class="meta" style="text-align: center; padding: 2rem 0;">Mengambil posting dari X...</div>
             </div>
           </div>
         </section>
 
-        <!-- Tab 2: Top Performing Tweets & Best Time -->
-        <section id="tab-tweets" class="tab-pane" hidden>
-          <!-- Best Time Recommendation Box -->
-          <div class="best-time-box">
-            <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem;">
-              <span style="font-size: 1.15rem;">🕒</span>
-              <strong style="color: #7dd3fc; font-size: 0.95rem;">Rekomendasi Waktu Posting Terbaik</strong>
-            </div>
-            <p class="meta" style="color: #94a3b8; margin: 0 0 0.65rem; font-size: 0.82rem;">
-              Berdasarkan analisis algoritma engagement pada postingan Anda sebelumnya:
-            </p>
-            <div id="best-time-slots">
-              <span class="time-slot-pill">Memuat rekomendasi waktu...</span>
-            </div>
-          </div>
-
+        <section id="tab-unfollows" class="tab-pane" hidden>
           <div class="card">
             <div class="card-header-row">
-              <h3 style="margin: 0; font-size: 1.05rem;">Tweet Terpopuler Anda</h3>
-              <span class="meta" style="font-size: 0.78rem;">Diurutkan berdasarkan skor interaksi</span>
-            </div>
-
-            <div id="tweet-list" style="margin-top: 1rem;">
-              <div class="meta" style="text-align: center; padding: 2rem 0;" id="tweets-loading">
-                Mengambil postingan terbaru dari X...
+              <div>
+                <h3 style="margin: 0; font-size: 1.05rem;">Yang berhenti mengikuti</h3>
+                <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim. Daftar ini kosong selama langganan event itu belum aktif untuk akun ini.</p>
               </div>
             </div>
-          </div>
-        </section>
-
-        <!-- Tab 3: Growth History -->
-        <section id="tab-history" class="tab-pane" hidden>
-          <div class="card">
-            <div class="card-header-row">
-              <h3 style="margin: 0; font-size: 1.05rem;">Riwayat Metrik Harian</h3>
-              <span class="chip chip-ok" id="history-days-label">14 Hari Terakhir</span>
-            </div>
-
-            <div id="history-table-container" style="margin-top: 1rem; overflow-x: auto;">
-              <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
-                <thead>
-                  <tr style="border-bottom: 1px solid var(--line); color: var(--muted);">
-                    <th style="padding: 0.6rem 0.5rem;">Tanggal</th>
-                    <th style="padding: 0.6rem 0.5rem;">Followers</th>
-                    <th style="padding: 0.6rem 0.5rem;">Pertumbuhan</th>
-                    <th style="padding: 0.6rem 0.5rem;">Following</th>
-                    <th style="padding: 0.6rem 0.5rem;">Postingan</th>
-                  </tr>
-                </thead>
-                <tbody id="history-tbody">
-                  <tr>
-                    <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--muted);">
-                      Memuat riwayat metrik...
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <div id="unfollow-list" style="margin-top: 1rem;"></div>
           </div>
         </section>
       </div>

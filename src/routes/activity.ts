@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
+import { recordInboundUnfollow } from "../lib/creator-analytics.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
@@ -42,6 +43,7 @@ activityRoutes.post("/x/activity", async (c) => {
 
   try {
     await confirmActivityPost(event as { data?: { event_type?: string; payload?: { text?: string } } });
+    await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
     if (recorded?.id) {
       await updateWebhookEventStatus(recorded.id, "processed");
     }

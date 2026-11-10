@@ -3,8 +3,6 @@
   "use strict";
 
   let currentUser = null;
-  let cachedOverview = null;
-  let tweetsLoaded = false;
 
   // DOM Elements
   const authSlot = document.getElementById("auth-slot");
@@ -18,21 +16,9 @@
   const syncIcon = document.getElementById("sync-icon");
   const syncText = document.getElementById("sync-text");
 
-  const kpiFollowers = document.getElementById("kpi-followers");
-  const kpiDeltaFollowers = document.getElementById("kpi-delta-followers");
-  const kpiFollowing = document.getElementById("kpi-following");
-  const kpiDeltaFollowing = document.getElementById("kpi-delta-following");
-  const kpiTweets = document.getElementById("kpi-tweets");
-  const kpiDeltaTweets = document.getElementById("kpi-delta-tweets");
-  const kpiUnfollows = document.getElementById("kpi-unfollows");
-
   const unfollowList = document.getElementById("unfollow-list");
-  const badgeUnfollowCount = document.getElementById("badge-unfollow-count");
-  const testUnfollowBtn = document.getElementById("test-unfollow-btn");
-
-  const tweetList = document.getElementById("tweet-list");
-  const bestTimeSlots = document.getElementById("best-time-slots");
-  const historyTbody = document.getElementById("history-tbody");
+  const postList = document.getElementById("post-list");
+  const ledgerMeta = document.getElementById("ledger-meta");
 
   // Tab switching
   const tabButtons = document.querySelectorAll(".studio-tab-btn");
@@ -48,9 +34,6 @@
       const targetPane = document.getElementById(targetId);
       if (targetPane) targetPane.hidden = false;
 
-      if (targetId === "tab-tweets" && !tweetsLoaded) {
-        loadTopTweets();
-      }
     });
   });
 
@@ -61,15 +44,13 @@
   }
 
   // Format Delta UI
-  function renderDelta(val, noun) {
-    if (val > 0) {
-      return `<span class="delta-up">▲ +${formatNumber(val)} ${noun}</span>`;
-    }
-    if (val < 0) {
-      return `<span class="delta-down">▼ ${formatNumber(val)} ${noun}</span>`;
-    }
-    return `<span class="delta-neutral">● 0 ${noun}</span>`;
-  }
+  const kindLabel = {
+    original: "Original",
+    reply: "Balasan",
+    quote: "Kutipan",
+    repost: "Repost",
+    link: "Berisi tautan",
+  };
 
   // Render Auth Header Bar
   function renderAuthProfile(user) {
@@ -151,7 +132,7 @@
       // User is authenticated with X!
       studioAuthWarn.hidden = true;
       studioContent.hidden = false;
-      loadOverview();
+      loadStudio();
     } catch (err) {
       console.error("Failed to load user:", err);
       showGuestState();
@@ -177,53 +158,61 @@
     studioContent.hidden = true;
   }
 
-  // Fetch Studio Overview
-  async function loadOverview() {
+  async function loadStudio() {
+    await Promise.all([loadLedger(), loadUnfollows()]);
+  }
+
+  async function loadLedger() {
+    postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Mengambil posting dari X...</div>`;
     try {
-      const res = await fetch("/v1/analytics/overview");
+      const res = await fetch("/v1/analytics/originality");
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (err.code === "AUTH_X_DENIED" || err.code === "AUTH_REQUIRED" || err.code === "LINK_X_REQUIRED") {
+        if (err.code === "AUTH_X_DENIED" || err.code === "LINK_X_REQUIRED") {
           showGuestState();
           return;
         }
-        throw new Error(err.message || "Gagal memuat analitik");
+        throw new Error(err.message || "Gagal membaca posting");
       }
-
       const data = await res.json();
-      if (!data.ok) return;
-
-      cachedOverview = data;
-      renderKPIs(data);
-      renderUnfollowList(data.unfollows || []);
-      renderHistoryTable(data.history || []);
+      const counts = data.counts || {};
+      for (const kind of ["original", "reply", "quote", "repost", "link"]) {
+        const node = document.getElementById(`kpi-${kind}`);
+        if (node) node.textContent = formatNumber(counts[kind] ?? 0);
+      }
+      const impressions = document.getElementById("kpi-impressions");
+      if (impressions) impressions.textContent = formatNumber(data.publicImpressions ?? 0);
+      const cap = data.capped ? " Catatan ini berhenti di 300 posting terbaru." : "";
+      ledgerMeta.textContent = `${formatNumber(data.scanned ?? 0)} posting dalam ${data.days ?? 90} hari.${cap}`;
+      const posts = data.posts || [];
+      if (posts.length === 0) {
+        postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Tidak ada posting dalam 90 hari terakhir.</div>`;
+        return;
+      }
+      postList.innerHTML = posts
+        .map((post) => {
+          const when = post.createdAt
+            ? new Date(post.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+            : "";
+          return `<article class="tweet-perf-card">
+            <div class="meta" style="font-size: 0.75rem;">${escapeHtml(kindLabel[post.kind] || post.kind)} · ${escapeHtml(when)} · impresi publik ${formatNumber(post.impressions)}</div>
+            <div class="tweet-perf-text">${escapeHtml(post.text)}</div>
+          </article>`;
+        })
+        .join("");
     } catch (err) {
-      console.error("Overview error:", err);
+      postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderKPIs(data) {
-    const cur = data.current || {};
-    const deltas = data.deltas || {};
-    const stats = data.unfollowStats || {};
-
-    kpiFollowers.textContent = formatNumber(cur.followersCount ?? 0);
-    kpiDeltaFollowers.innerHTML = renderDelta(deltas.followers ?? 0, "hari ini");
-
-    kpiFollowing.textContent = formatNumber(cur.followingCount ?? 0);
-    kpiDeltaFollowing.innerHTML = renderDelta(deltas.following ?? 0, "hari ini");
-
-    kpiTweets.textContent = formatNumber(cur.tweetCount ?? 0);
-    kpiDeltaTweets.innerHTML = renderDelta(deltas.tweets ?? 0, "hari ini");
-
-    const unfollowCount = stats.recentUnfollows ?? 0;
-    kpiUnfollows.textContent = formatNumber(unfollowCount);
-
-    if (unfollowCount > 0) {
-      badgeUnfollowCount.textContent = String(unfollowCount);
-      badgeUnfollowCount.style.display = "inline-block";
-    } else {
-      badgeUnfollowCount.style.display = "none";
+  async function loadUnfollows() {
+    try {
+      const res = await fetch("/v1/analytics/overview");
+      if (!res.ok) return;
+      const data = await res.json();
+      renderUnfollowList(data.unfollows || []);
+    } catch (err) {
+      console.error("Unfollow list error:", err);
     }
   }
 
@@ -231,9 +220,8 @@
     if (!events || events.length === 0) {
       unfollowList.innerHTML = `
         <div class="meta" style="text-align: center; padding: 2.5rem 1rem;">
-          <div style="font-size: 2rem; margin-bottom: 0.5rem;">🎉</div>
-          <strong style="color: var(--ink);">Tidak ada unfollower yang terdeteksi!</strong>
-          <p style="margin: 0.35rem 0 0;">Semua follower masih setia mengikuti akun Anda. Riwayat akan otomatis tercatat saat ada akun yang berhenti follow.</p>
+          <strong style="color: var(--ink);">Belum ada nama.</strong>
+          <p style="margin: 0.35rem 0 0;">Daftar ini hanya terisi saat X mengirim event bahwa seseorang berhenti mengikuti akun ini. Selama langganan event itu belum aktif, daftar tetap kosong.</p>
         </div>
       `;
       return;
@@ -279,178 +267,19 @@
     unfollowList.innerHTML = html;
   }
 
-  function renderHistoryTable(history) {
-    if (!history || history.length === 0) {
-      historyTbody.innerHTML = `
-        <tr>
-          <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--muted);">
-            Belum ada riwayat metrik tersimpan. Klik Sinkronkan untuk mencatat snapshot pertama hari ini.
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    let rows = "";
-    // Show newest first in table
-    const reversed = [...history].reverse();
-    reversed.forEach((h) => {
-      const growthCol =
-        h.deltaFollowers > 0
-          ? `<span class="delta-up">+${formatNumber(h.deltaFollowers)}</span>`
-          : h.deltaFollowers < 0
-            ? `<span class="delta-down">${formatNumber(h.deltaFollowers)}</span>`
-            : `<span class="delta-neutral">0</span>`;
-
-      rows += `
-        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-          <td style="padding: 0.65rem 0.5rem; font-family: var(--mono); font-size: 0.8rem; color: var(--ink);">${h.date}</td>
-          <td style="padding: 0.65rem 0.5rem; font-weight: 600;">${formatNumber(h.followers)}</td>
-          <td style="padding: 0.65rem 0.5rem;">${growthCol}</td>
-          <td style="padding: 0.65rem 0.5rem; color: var(--muted);">${formatNumber(h.following)}</td>
-          <td style="padding: 0.65rem 0.5rem; color: var(--muted);">${formatNumber(h.tweets)}</td>
-        </tr>
-      `;
-    });
-
-    historyTbody.innerHTML = rows;
-  }
-
-  // Load Top Performing Tweets
-  async function loadTopTweets() {
-    tweetList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Mengambil tweet teratas dari X...</div>`;
-    bestTimeSlots.innerHTML = `<span class="time-slot-pill">Menganalisis jam posting...</span>`;
-
-    try {
-      const res = await fetch("/v1/analytics/top-tweets");
-      if (!res.ok) throw new Error("Gagal mengambil data tweet");
-      const data = await res.json();
-      if (!data.ok) throw new Error("Data tidak valid");
-
-      tweetsLoaded = true;
-
-      // Render Best Times
-      const times = data.bestTimes || [];
-      if (times.length > 0) {
-        bestTimeSlots.innerHTML = times
-          .map(
-            (t) => `
-          <span class="time-slot-pill">
-            <span>⭐ ${escapeHtml(t.dayName)}</span>
-            <span style="opacity: 0.85;">(${escapeHtml(t.hourRange)})</span>
-          </span>
-        `,
-          )
-          .join("");
-      } else {
-        bestTimeSlots.innerHTML = `<span class="time-slot-pill">Selasa (19:00 - 21:00 WIB)</span><span class="time-slot-pill">Kamis (12:00 - 13:30 WIB)</span>`;
-      }
-
-      // Render Tweet Cards
-      const tweets = data.tweets || [];
-      if (tweets.length === 0) {
-        tweetList.innerHTML = `
-          <div class="meta" style="text-align: center; padding: 2rem 0;">
-            Belum ada postingan publik yang dapat dianalisis.
-          </div>
-        `;
-        return;
-      }
-
-      let html = "";
-      tweets.forEach((tw, index) => {
-        const m = tw.metrics || {};
-        const dateStr = new Date(tw.createdAt).toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        });
-
-        html += `
-          <div class="tweet-perf-card">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
-              <span class="meta" style="font-size: 0.75rem;">Rank #${index + 1} &bull; ${dateStr}</span>
-              <span class="score-badge">Skor: ${formatNumber(tw.engagementScore)}</span>
-            </div>
-            <div class="tweet-perf-text">${escapeHtml(tw.text)}</div>
-            <div class="tweet-metrics-row">
-              <span class="tweet-metric-pill" title="Suka">❤️ ${formatNumber(m.like_count)}</span>
-              <span class="tweet-metric-pill" title="Repost / Retweet">🔁 ${formatNumber(m.retweet_count)}</span>
-              <span class="tweet-metric-pill" title="Balasan">💬 ${formatNumber(m.reply_count)}</span>
-              <span class="tweet-metric-pill" title="Kutipan">✍️ ${formatNumber(m.quote_count)}</span>
-              ${m.bookmark_count ? `<span class="tweet-metric-pill" title="Bookmark">🔖 ${formatNumber(m.bookmark_count)}</span>` : ""}
-              ${m.impression_count ? `<span class="tweet-metric-pill" title="Impresi / Views">👁️ ${formatNumber(m.impression_count)}</span>` : ""}
-              ${tw.engagementRate !== null ? `<span class="chip" style="background: rgba(74, 222, 128, 0.12); color: #4ade80; font-size: 0.72rem; margin-left: auto;">${tw.engagementRate}% Rate</span>` : ""}
-            </div>
-          </div>
-        `;
-      });
-
-      tweetList.innerHTML = html;
-    } catch (err) {
-      console.error("Top tweets error:", err);
-      tweetList.innerHTML = `
-        <div class="meta" style="text-align: center; padding: 2rem 0; color: var(--danger);">
-          Gagal memuat data tweet dari X. Pastikan izin tweet.read aktif pada akun Anda.
-        </div>
-      `;
-    }
-  }
-
-  // Handle Sync Button
   syncBtn?.addEventListener("click", async () => {
     syncBtn.disabled = true;
-    syncText.textContent = "Menyinkronkan...";
-    syncIcon.style.display = "inline-block";
-    syncIcon.style.animation = "spin 1s linear infinite";
-
+    syncText.textContent = "Memperbarui...";
     try {
-      const res = await fetch("/v1/analytics/sync", { method: "POST" });
-      if (!res.ok) throw new Error("Gagal menyinkronkan");
-      await loadOverview();
-      if (tweetsLoaded) {
-        await loadTopTweets();
-      }
-      syncText.textContent = "Tersinkron!";
+      await loadStudio();
+      syncText.textContent = "Catatan diperbarui";
       setTimeout(() => {
-        syncText.textContent = "Sinkronkan";
+        syncText.textContent = "Perbarui catatan";
       }, 2000);
     } catch (err) {
-      alert("Gagal memperbarui metrik: " + err.message);
-      syncText.textContent = "Sinkronkan";
+      syncText.textContent = "Perbarui catatan";
     } finally {
       syncBtn.disabled = false;
-      syncIcon.style.animation = "";
-    }
-  });
-
-  // Handle Simulation Test Event Button
-  testUnfollowBtn?.addEventListener("click", async () => {
-    testUnfollowBtn.disabled = true;
-    testUnfollowBtn.textContent = "Mencatat...";
-    try {
-      const sampleNames = ["Andi Pratama", "Bunga Melati", "Dimas Tech", "Citra Kirana", "Reza Developer"];
-      const randomName = sampleNames[Math.floor(Math.random() * sampleNames.length)];
-      const randomUser = randomName.toLowerCase().replace(/\s+/g, "_") + Math.floor(Math.random() * 90 + 10);
-
-      const res = await fetch("/v1/analytics/test-event", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: "unfollow",
-          targetUsername: randomUser,
-          targetDisplayName: randomName,
-          isMutual: Math.random() > 0.5,
-        }),
-      });
-
-      if (!res.ok) throw new Error("Gagal membuat simulasi");
-      await loadOverview();
-    } catch (err) {
-      alert("Gagal melakukan simulasi: " + err.message);
-    } finally {
-      testUnfollowBtn.disabled = false;
-      testUnfollowBtn.textContent = "⚡ Tes Simulasi";
     }
   });
 
