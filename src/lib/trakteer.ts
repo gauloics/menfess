@@ -4,7 +4,6 @@ import { accounts, payCodes, trakteerOrders } from "../db/schema.js";
 import { env } from "../env.js";
 import { ApiError } from "./errors.js";
 import { extractPayCode, parseTipPayload, type TipEvent } from "./trakteer-parse.js";
-import { recordApiUsage } from "./api-usage.js";
 
 export { extractPayCode, parseTipPayload, type TipEvent } from "./trakteer-parse.js";
 
@@ -45,23 +44,9 @@ export async function fetchSupportHistory(limit = 25) {
       },
     });
     if (!res.ok) {
-      await recordApiUsage({
-        provider: "trakteer",
-        operation: "trakteer.supports",
-        units: 0,
-        httpStatus: res.status,
-        detail: "supports",
-      });
       console.error("trakteer history", res.status, await res.text().catch(() => ""));
       break;
     }
-    await recordApiUsage({
-      provider: "trakteer",
-      operation: "trakteer.supports",
-      units: 1,
-      httpStatus: res.status,
-      detail: "supports",
-    });
     const rows = historyRows(await res.json());
     const events = rows
       .map((row) => parseTipPayload(row))

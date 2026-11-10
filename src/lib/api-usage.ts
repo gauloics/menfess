@@ -1,4 +1,4 @@
-import { and, desc, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { apiUsage } from "../db/schema.js";
 
@@ -50,8 +50,6 @@ const LABELS: Record<string, string> = {
   "x.oauth.token": "Token OAuth",
   "x.webhooks": "Kelola webhook",
   "x.activity.manage": "Kelola langganan",
-  "telegram.call": "Panggilan Telegram",
-  "trakteer.supports": "Riwayat Trakteer",
 };
 
 export function postCreateMicros(text: string) {
@@ -65,12 +63,11 @@ export function activityEventMicros(eventType: string) {
 export function usageLabel(operation: string) {
   if (LABELS[operation]) return LABELS[operation];
   if (operation.startsWith("x.activity.")) return `Event ${operation.slice("x.activity.".length)}`;
-  if (operation.startsWith("telegram.")) return `Telegram ${operation.slice("telegram.".length)}`;
   return operation;
 }
 
 export async function recordApiUsage(input: {
-  provider: "x" | "telegram" | "trakteer";
+  provider: "x";
   operation: string;
   units?: number;
   unitMicros?: number;
@@ -107,7 +104,7 @@ async function windowTotal(days: number) {
       costMicros: sql<number>`coalesce(sum(${apiUsage.costMicros}), 0)::int`,
     })
     .from(apiUsage)
-    .where(gte(apiUsage.createdAt, since(days)));
+    .where(and(eq(apiUsage.provider, "x"), gte(apiUsage.createdAt, since(days))));
   return {
     calls: Number(row?.calls ?? 0),
     units: Number(row?.units ?? 0),
@@ -120,7 +117,7 @@ let prunedAt = 0;
 async function pruneOldUsage() {
   if (Date.now() - prunedAt < 3_600_000) return;
   prunedAt = Date.now();
-  await db.delete(apiUsage).where(sql`${apiUsage.createdAt} < now() - interval '90 days'`);
+  await db.delete(apiUsage).where(sql`${apiUsage.provider} <> 'x' or ${apiUsage.createdAt} < now() - interval '90 days'`);
 }
 
 export async function apiUsageSummary() {
@@ -137,7 +134,7 @@ export async function apiUsageSummary() {
         costMicros: sql<number>`coalesce(sum(${apiUsage.costMicros}), 0)::int`,
       })
       .from(apiUsage)
-      .where(gte(apiUsage.createdAt, since(30)))
+      .where(and(eq(apiUsage.provider, "x"), gte(apiUsage.createdAt, since(30))))
       .groupBy(apiUsage.operation)
       .orderBy(desc(sql`coalesce(sum(${apiUsage.costMicros}), 0)`)),
     db
@@ -151,13 +148,13 @@ export async function apiUsageSummary() {
         createdAt: apiUsage.createdAt,
       })
       .from(apiUsage)
-      .where(and(gte(apiUsage.createdAt, since(30))))
+      .where(and(eq(apiUsage.provider, "x"), gte(apiUsage.createdAt, since(30))))
       .orderBy(desc(apiUsage.createdAt))
       .limit(40),
   ]);
 
   return {
-    note: "Perkiraan tarif publik X per resource atau per event. X bisa tidak menagih resource yang sama lagi dalam satu hari UTC, dan bacaan milik pemilik aplikasi lebih murah. Angka ini bukan tagihan resmi. Telegram dan Trakteer dicatat tanpa tarif. Hitungan mulai setelah fitur ini terpasang.",
+    note: "Perkiraan tarif publik X per resource atau per event. X bisa tidak menagih resource yang sama lagi dalam satu hari UTC, dan bacaan milik pemilik aplikasi lebih murah. Angka ini bukan tagihan resmi. Hitungan mulai setelah fitur ini terpasang.",
     windows: { day, week, month },
     operations: operations.map((row) => ({
       operation: row.operation,
