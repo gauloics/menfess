@@ -178,7 +178,7 @@ export function rateLimitAdminLogin(ip: string) {
 export async function upsertSender(
   channel: "x" | "telegram",
   subject: string,
-  profile?: { displayName?: string; handle?: string; avatarUrl?: string | null },
+  profile?: { displayName?: string; handle?: string; avatarUrl?: string | null; bio?: string | null },
 ) {
   const hash = senderHash(channel, subject);
   const [existing] = await db
@@ -193,6 +193,7 @@ export async function upsertSender(
           displayName: profile.displayName ?? null,
           handle: profile.handle ?? null,
           avatarUrl: profile.avatarUrl ?? null,
+          bio: profile.bio ?? null,
         }
       : {}),
   };

@@ -1,0 +1,1 @@
+ALTER TABLE senders ADD COLUMN IF NOT EXISTS bio text;

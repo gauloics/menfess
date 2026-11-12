@@ -57,8 +57,9 @@ app.onError((err, c) => {
 app.get("/", async (c) => c.html(await page("index.html")));
 app.get("/b/:slug", async (c) => c.html(await page("index.html")));
 app.get("/linked", async (c) => c.html(await page("linked.html")));
-app.get("/analytics", async (c) => c.html(await page("analytics.html")));
-app.get("/analytics.html", async (c) => c.html(await page("analytics.html")));
+app.get("/profil", async (c) => c.html(await page("analytics.html")));
+app.get("/analytics", (c) => c.redirect("/profil", 302));
+app.get("/analytics.html", (c) => c.redirect("/profil", 302));
 app.get("/admin", async (c) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   return c.html(await page("admin.html"));

@@ -228,6 +228,7 @@ auth.get("/auth/x/callback", async (c) => {
         displayName: user.name,
         handle: user.username,
         avatarUrl: user.avatarUrl,
+        bio: user.description,
       });
       await linkXSenderToTelegram(row.senderId, xSender.id);
       targetXSenderId = xSender.id;
@@ -258,6 +259,7 @@ auth.get("/auth/x/callback", async (c) => {
       displayName: user.name,
       handle: user.username,
       avatarUrl: user.avatarUrl,
+      bio: user.description,
     });
     await saveSenderXTokens({
       senderId: sender.id,
@@ -397,11 +399,14 @@ auth.get("/me", requireSender, async (c) => {
       channel: s.channel,
       handle: s.handle,
       name: s.displayName,
+      avatar_url: s.avatarUrl,
+      bio: s.bio,
     })),
     profile: {
       name: sender.displayName,
       handle: sender.handle,
       avatar_url: xIsTruth && xSender?.avatarUrl ? xSender.avatarUrl : sender.avatarUrl,
+      bio: xIsTruth && xSender ? xSender.bio : sender.bio,
       id: sender.platformSubject,
     },
     pay: payPublicConfig(),

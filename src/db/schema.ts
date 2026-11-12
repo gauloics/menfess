@@ -166,6 +166,7 @@ export const senders = pgTable("senders", {
   displayName: text("display_name"),
   handle: text("handle"),
   avatarUrl: text("avatar_url"),
+  bio: text("bio"),
   bannedAt: timestamp("banned_at", { withTimezone: true }),
   banReason: text("ban_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,4 +1,4 @@
-// public/analytics.js - Creator Studio & Unfollow Tracker
+// public/analytics.js - Unfollow tracker
 (function () {
   "use strict";
 
@@ -6,6 +6,12 @@
 
   // DOM Elements
   const authSlot = document.getElementById("auth-slot");
+  const profileCard = document.getElementById("profile-card");
+  const profileAvatar = document.getElementById("profile-avatar");
+  const profileName = document.getElementById("profile-name");
+  const profileHandle = document.getElementById("profile-handle");
+  const profileBio = document.getElementById("profile-bio");
+  const profileXLink = document.getElementById("profile-x-link");
   const studioAuthWarn = document.getElementById("studio-auth-warn");
   const warnTitle = document.getElementById("warn-title");
   const warnDesc = document.getElementById("warn-desc");
@@ -18,80 +24,52 @@
 
   const unfollowList = document.getElementById("unfollow-list");
   const unfollowSubBtn = document.getElementById("unfollow-sub-btn");
-  const postList = document.getElementById("post-list");
-  const ledgerMeta = document.getElementById("ledger-meta");
 
-  // Tab switching
-  const tabButtons = document.querySelectorAll(".studio-tab-btn");
-  const tabPanes = document.querySelectorAll(".tab-pane");
+  const fallbackAvatar = "https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png";
 
-  tabButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.getAttribute("data-tab");
-      tabButtons.forEach((b) => b.classList.remove("active"));
-      tabPanes.forEach((p) => (p.hidden = true));
-
-      btn.classList.add("active");
-      const targetPane = document.getElementById(targetId);
-      if (targetPane) targetPane.hidden = false;
-
-    });
-  });
-
-  // Helper format number
-  function formatNumber(num) {
-    if (num === null || num === undefined) return "-";
-    return Number(num).toLocaleString("id-ID");
+  function faceFrom(user) {
+    const x = (user.identities || []).find((row) => row.channel === "x");
+    const source = x || user.profile || {};
+    return {
+      name: source.name || "Profil",
+      handle: source.handle || "",
+      avatar: source.avatar_url || user.profile?.avatar_url || fallbackAvatar,
+      bio: source.bio || user.profile?.bio || "",
+    };
   }
 
-  // Format Delta UI
-  const kindLabel = {
-    original: "Original",
-    reply: "Balasan",
-    quote: "Kutipan",
-    repost: "Repost",
-    link: "Berisi tautan",
-  };
-
-  // Render Auth Header Bar
   function renderAuthProfile(user) {
     if (!user) {
+      if (profileCard) profileCard.hidden = true;
       authSlot.innerHTML = `
         <div class="user-box" style="margin-bottom: 1.25rem;">
-          <span class="meta">Mode Tamu — belum login</span>
+          <span class="meta">Mode tamu — belum login</span>
         </div>
       `;
       return;
     }
-
-    const avatar = user.profile.avatar_url || "https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png";
-    const name = escapeHtml(user.profile.name || "Kreator");
-    const handle = user.profile.handle ? `@${escapeHtml(user.profile.handle)}` : "";
-    const credits = formatNumber(user.credits ?? 0);
-
-    authSlot.innerHTML = `
-      <div class="user-box" style="margin-bottom: 1.25rem;">
-        <div class="user-profile">
-          <img src="${avatar}" class="avatar" alt="${name}" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png';" />
-          <div class="user-meta">
-            <strong>${name}</strong>
-            <span class="handle">${handle}</span>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 0.65rem;">
-          <div class="chip" style="background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 600;">
-            ⚡ ${credits} Kredit
-          </div>
-          <button type="button" class="btn-ghost btn-sm" id="logout-btn" title="Keluar">Keluar</button>
-        </div>
-      </div>
-    `;
-
-    document.getElementById("logout-btn")?.addEventListener("click", async () => {
-      await fetch("/v1/auth/logout", { method: "POST" });
-      window.location.reload();
-    });
+    const face = faceFrom(user);
+    authSlot.innerHTML = "";
+    if (profileCard) profileCard.hidden = false;
+    if (profileAvatar) {
+      profileAvatar.src = face.avatar;
+      profileAvatar.alt = face.name;
+    }
+    if (profileName) profileName.textContent = face.name;
+    if (profileHandle) profileHandle.textContent = face.handle ? `@${face.handle.replace(/^@/, "")}` : "";
+    if (profileBio) {
+      profileBio.textContent = face.bio;
+      profileBio.hidden = !face.bio;
+    }
+    if (profileXLink && face.handle) {
+      profileXLink.href = `https://x.com/${encodeURIComponent(face.handle.replace(/^@/, ""))}`;
+    }
   }
+
+  document.getElementById("logout-btn")?.addEventListener("click", async () => {
+    await fetch("/v1/auth/logout", { method: "POST" });
+    window.location.reload();
+  });
 
   function escapeHtml(str) {
     if (!str) return "";
@@ -142,16 +120,16 @@
   function showGuestState() {
     renderAuthProfile(null);
     warnTitle.textContent = "Login X Diperlukan";
-    warnDesc.textContent = "Masuk dengan akun X Anda untuk membaca metrik analitik akun secara langsung dan aman.";
+    warnDesc.textContent = "Masuk dengan akun X untuk melihat siapa yang berhenti mengikuti.";
     warnActionBtn.textContent = "Masuk dengan X";
-    warnActionBtn.href = "/v1/auth/x/start?return_to=/analytics";
+    warnActionBtn.href = "/v1/auth/x/start?return_to=/profil";
     studioAuthWarn.hidden = false;
     studioContent.hidden = true;
   }
 
   function showNeedXLink() {
     warnTitle.textContent = "Tautkan Akun X Anda";
-    warnDesc.textContent = "Anda sedang login lewat Telegram. Tautkan akun X Anda terlebih dahulu untuk membuka studio analitik.";
+    warnDesc.textContent = "Anda sedang login lewat Telegram. Tautkan akun X Anda terlebih dahulu untuk melihat jejak unfollow.";
     warnActionBtn.textContent = "Tautkan Akun X Sekarang";
     warnActionBtn.href = "/";
     studioAuthWarn.hidden = false;
@@ -159,59 +137,7 @@
   }
 
   async function loadStudio() {
-    await Promise.all([loadLedger(), loadUnfollows()]);
-  }
-
-  async function loadLedger() {
-    postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Mengambil posting dari X...</div>`;
-    try {
-      const res = await fetch("/v1/analytics/originality");
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        if (err.code === "AUTH_X_DENIED" || err.code === "LINK_X_REQUIRED") {
-          showGuestState();
-          return;
-        }
-        throw new Error(err.message || "Gagal membaca posting");
-      }
-      const data = await res.json();
-      const counts = data.counts || {};
-      for (const kind of ["original", "quote", "repost", "link"]) {
-        const node = document.getElementById(`kpi-${kind}`);
-        if (node) node.textContent = formatNumber(counts[kind] ?? 0);
-      }
-      const postsForSum = data.posts || [];
-      const premiumTotal = postsForSum.reduce((sum, post) => sum + (post.premium || 0), 0);
-      const regularTotal = postsForSum.reduce((sum, post) => sum + (post.regular || 0), 0);
-      const premiumNode = document.getElementById("kpi-premium");
-      const regularNode = document.getElementById("kpi-regular");
-      if (premiumNode) premiumNode.textContent = formatNumber(premiumTotal);
-      if (regularNode) regularNode.textContent = formatNumber(regularTotal);
-      const cap = data.capped ? " Pembacaan berhenti di 300 posting terbaru." : "";
-      ledgerMeta.textContent = `${formatNumber((data.posts || []).length)} posting non-balasan dari ${data.days ?? 90} hari.${cap}`;
-      const posts = (data.posts || []).filter((post) => post.kind !== "reply");
-      if (posts.length === 0) {
-        postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">Tidak ada posting dalam 90 hari terakhir.</div>`;
-        return;
-      }
-      postList.innerHTML = posts
-        .map((post) => {
-          const when = post.createdAt
-            ? new Date(post.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-            : "";
-          return `<article class="tweet-perf-card">
-            <div class="meta" style="font-size: 0.75rem;">${escapeHtml(kindLabel[post.kind] || post.kind)} · ${escapeHtml(when)}</div>
-            <div class="tweet-perf-text">${escapeHtml(post.text)}</div>
-            <div class="tweet-metrics-row">
-              <span class="tweet-metric-pill">Premium ${formatNumber(post.premium)}</span>
-              <span class="tweet-metric-pill">Biasa ${formatNumber(post.regular)}</span>
-            </div>
-          </article>`;
-        })
-        .join("");
-    } catch (err) {
-      postList.innerHTML = `<div class="meta" style="text-align: center; padding: 2rem 0;">${escapeHtml(err.message)}</div>`;
-    }
+    await loadUnfollows();
   }
 
   async function loadUnfollows() {
@@ -300,12 +226,12 @@
     syncText.textContent = "Memperbarui...";
     try {
       await loadStudio();
-      syncText.textContent = "Catatan diperbarui";
+      syncText.textContent = "Daftar diperbarui";
       setTimeout(() => {
-        syncText.textContent = "Perbarui catatan";
+        syncText.textContent = "Perbarui daftar";
       }, 2000);
     } catch (err) {
-      syncText.textContent = "Perbarui catatan";
+      syncText.textContent = "Perbarui daftar";
     } finally {
       syncBtn.disabled = false;
     }
