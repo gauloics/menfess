@@ -33,12 +33,12 @@
 
         let targetUrl = "https://t.me";
         if (bot) {
-          targetUrl = "https://t.me/" + encodeURIComponent(bot) + "?startapp=linked";
+          targetUrl = "https://t.me/" + encodeURIComponent(bot);
           tgBtn.href = targetUrl;
-          tgBtn.textContent = "Buka form (@" + bot + ")";
+          tgBtn.textContent = "Kembali ke Telegram";
         } else {
           tgBtn.href = targetUrl;
-          tgBtn.textContent = "Buka Telegram";
+          tgBtn.textContent = "Kembali ke Telegram";
         }
 
         let secondsLeft = 2;

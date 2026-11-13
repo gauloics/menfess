@@ -248,7 +248,7 @@ function showXLinkReady() {
   hideModal("settings-pop");
   $("gate-title").textContent = "Buka login X";
   $("gate-body").textContent =
-    "Ketuk Buka di browser, lalu masuk dengan kata sandi X. Tombol Google ditolak di browser yang Telegram buka, jadi login itu tidak kembali ke aplikasi.";
+    "Ketuk Buka di browser. Tombol Google di halaman X membuka browser lain dan tidak kembali sendiri. Setelah login selesai, kembali ke jendela Telegram ini. Kalau halaman Google berhenti, masuk dengan kata sandi X.";
   $("gate-claim-wrap").hidden = false;
   $("gate-login").hidden = true;
   const openX = $("gate-open-x");
