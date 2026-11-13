@@ -19,7 +19,7 @@ async function telegramOpensBase(c: { req: { header: (n: string) => string | und
   const initData = c.req.header("x-telegram-init-data");
   if (!initData) return false;
   const resolved = await resolveTelegramInitData(initData, slug);
-  return resolved?.base.slug === slug;
+  return resolved?.base?.slug === slug;
 }
 
 const publicRoutes = new Hono();
@@ -45,8 +45,9 @@ publicRoutes.get("/bases", async (c) => {
   const initData = c.req.header("x-telegram-init-data");
   if (initData) {
     const resolved = await resolveTelegramInitData(initData, c.req.header("x-menfess-base") || undefined);
-    if (resolved && !rows.some((r) => r.id === resolved.base.id)) {
-      rows.unshift(resolved.base);
+    const opened = resolved?.base;
+    if (opened && !rows.some((r) => r.id === opened.id)) {
+      rows.unshift(opened);
     }
   }
   return c.json({

@@ -24,11 +24,10 @@ import { ApiError } from "../lib/errors.js";
 import { listWebhookEvents, getWebhookEventPayload, pruneOldWebhookEvents } from "../lib/webhook-events.js";
 import { apiUsageSummary } from "../lib/api-usage.js";
 import { env } from "../env.js";
-import { decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { composePostText, intentPostUrl } from "../lib/compose.js";
 import { contentFilter } from "../lib/filter.js";
+import { globalBotView } from "../lib/global-bot.js";
 import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
-import { installBaseBot } from "../lib/telegram.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
@@ -120,8 +119,9 @@ function publicish(base: typeof bases.$inferSelect, cred?: typeof baseCredential
     collapse_whitespace: base.collapseWhitespace,
     x_token_status: cred?.xTokenStatus ?? "missing",
     x_username: base.xUsername,
-    telegram_status: cred?.telegramStatus ?? "missing",
-    telegram_bot_username: base.telegramBotUsername,
+    telegram_status: globalBotView().ok ? "ok" : "missing",
+    telegram_bot_username: globalBotView().username,
+    telegram_managed: "global",
   };
 }
 
@@ -312,8 +312,8 @@ admin.post("/submissions/:id/notify", async (c) => {
   const message =
     result === "no_admin"
       ? "Chat Telegram admin belum tertaut. Buat kode chat, lalu kirim /chat KODE ke bot."
-      : result === "no_bot"
-        ? "Token bot belum tersimpan."
+        : result === "no_bot"
+        ? "Bot Telegram global belum dipasang."
         : result === "auto"
           ? "Base ini masih posting otomatis."
           : "Telegram menolak pengiriman. Buka bot itu sekali lagi, lalu kirim ulang.";
@@ -322,37 +322,10 @@ admin.post("/submissions/:id/notify", async (c) => {
 
 admin.put("/bases/:id/telegram", async (c) => {
   const id = c.req.param("id");
-  const body = z.object({ bot_token: z.string().min(20).optional() }).parse(await c.req.json());
   const [base] = await db.select().from(bases).where(eq(bases.id, id)).limit(1);
   if (!base) throw new ApiError("BASE_NOT_FOUND");
-  const [existingCred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, id)).limit(1);
-  const botToken = body.bot_token ?? (existingCred?.telegramBotTokenEnc ? decryptSecret(existingCred.telegramBotTokenEnc) : "");
-  if (!botToken) throw new ApiError("UNAVAILABLE", { message: "Tempel token bot dulu." });
-  const installed = await installBaseBot(base.slug, botToken);
-  await db
-    .update(bases)
-    .set({
-      telegramBotUsername: installed.me.username ?? null,
-      telegramBotUserId: BigInt(installed.me.id),
-      updatedAt: new Date(),
-    })
-    .where(eq(bases.id, id));
-  await db
-    .update(baseCredentials)
-    .set({
-      telegramStatus: installed.webhookOk ? "ok" : "webhook_fail",
-      telegramBotTokenEnc: encryptSecret(botToken),
-      telegramWebhookSecret: installed.secret,
-      telegramConnectedAt: installed.webhookOk ? new Date() : null,
-      updatedAt: new Date(),
-    })
-    .where(eq(baseCredentials.baseId, id));
-  if (!installed.webhookOk) {
-    throw new ApiError("UNAVAILABLE", { message: installed.webhookError ?? "Webhook Telegram gagal." });
-  }
-  const [updated] = await db.select().from(bases).where(eq(bases.id, id)).limit(1);
   const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, id)).limit(1);
-  return c.json({ ok: true, base: publicish(updated!, cred) });
+  return c.json({ ok: true, base: publicish(base, cred) });
 });
 
 admin.post("/submissions/:id/delete-post", async (c) => {

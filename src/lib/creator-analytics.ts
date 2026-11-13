@@ -1,7 +1,8 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { creatorFollowerEvents, senderXCredentials, senders } from "../db/schema.js";
+import { accounts, creatorFollowerEvents, senderXCredentials, senders } from "../db/schema.js";
 import { ApiError } from "./errors.js";
+import { sendGlobalText } from "./global-bot.js";
 
 /**
  * Resolves the sender or linked sender that holds X OAuth credentials.
@@ -91,7 +92,23 @@ export async function recordInboundUnfollow(event: {
       targetDisplayName: source.name,
       targetAvatarUrl: source.profile_image_url,
     });
+    try {
+      await notifyUnfollow(cred.senderId, source);
+    } catch (err) {
+      console.error("unfollow telegram", err);
+    }
   }
+}
+
+async function notifyUnfollow(senderId: string, source: UnfollowUser) {
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  if (!sender?.accountId) return;
+  const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
+  if (!account?.profileTelegramChatId) return;
+  const handle = source.username?.replace(/^@/, "");
+  const who = source.name || (handle ? `@${handle}` : "Seseorang");
+  const link = handle ? `\nhttps://x.com/${handle}` : "";
+  await sendGlobalText(account.profileTelegramChatId, `${who} berhenti mengikuti.${link}`);
 }
 
 export async function recordFollowerEvent(input: {

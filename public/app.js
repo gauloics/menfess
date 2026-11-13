@@ -126,6 +126,18 @@ let xLinkWatcherTimer = null;
 let pendingXAuthUrl = "";
 let xLinkSentToChat = false;
 if (authed && me.data.needs_x_link && $("home-x-warn")) $("home-x-warn").hidden = false;
+if (authed && !me.data.telegram_linked && $("home-tg-warn")) {
+  const box = $("home-tg-warn");
+  const link = $("home-tg-link");
+  const desc = $("home-tg-desc");
+  box.hidden = false;
+  if (me.data.telegram_bot_url && link) {
+    link.href = me.data.telegram_bot_url;
+    link.hidden = false;
+  } else if (desc) {
+    desc.textContent = "Bot Telegram belum dipasang. Notifikasi menyusul setelah bot global aktif.";
+  }
+}
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
 

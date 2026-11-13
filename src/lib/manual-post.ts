@@ -1,11 +1,11 @@
 import { randomInt } from "node:crypto";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { admins, baseCredentials, bases, platformSettings, senders, submissions } from "../db/schema.js";
+import { admins, bases, platformSettings, senders, submissions } from "../db/schema.js";
+import { env } from "../env.js";
 import { isAllowlistedAdmin } from "./admin-x.js";
 import { composePostText, pickQueuedMatch } from "./compose.js";
-import { decryptSecret } from "./crypto.js";
-import { allowPostCallbacks, editBotMessage, sendAdminPostCard } from "./telegram.js";
+import { editBotMessage, sendAdminPostCard } from "./telegram.js";
 
 const ADMIN_CHAT_KEY = "admin_tg_bind";
 
@@ -26,15 +26,13 @@ export async function notifyManualPost(
   body: string,
 ): Promise<NotifyResult> {
   if (base.autoPublish) return "auto";
-  const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, base.id)).limit(1);
-  if (!cred?.telegramBotTokenEnc) return "no_bot";
+  if (!env.globalBotToken) return "no_bot";
   const recipients = await db.select().from(admins).where(isNotNull(admins.telegramUserId));
   if (recipients.length === 0) {
     console.error("manual post has no telegram admin", base.slug);
     return "no_admin";
   }
-  const token = decryptSecret(cred.telegramBotTokenEnc);
-  if (cred.telegramWebhookSecret) await allowPostCallbacks(token, base.slug, cred.telegramWebhookSecret);
+  const token = env.globalBotToken;
   const text = composePostText(base.prefix, body, base.suffix);
   const notice = `Menfess baru di ${base.name}.\n\n${text}\n\nBuka dengan akun @${base.handleX.replace(/^@/, "")}, lalu kirim. Jika akunnya salah, ganti akun dan tekan Posting lagi.`;
   for (const admin of recipients) {
@@ -90,16 +88,13 @@ export async function confirmActivityPost(event: { data?: { event_type?: string;
       .returning();
     if (!saved) continue;
     await db.update(bases).set({ lastPublishedAt: createdAt, updatedAt: new Date() }).where(eq(bases.id, base.id));
-    if (saved.adminChatId && saved.adminMessageId) {
-      const [cred] = await db.select().from(baseCredentials).where(eq(baseCredentials.baseId, base.id)).limit(1);
-      if (cred?.telegramBotTokenEnc) {
-        await editBotMessage(
-          decryptSecret(cred.telegramBotTokenEnc),
-          saved.adminChatId,
-          saved.adminMessageId,
-          `Sudah terbit.\nhttps://x.com/i/status/${payload.id}`,
-        );
-      }
+    if (saved.adminChatId && saved.adminMessageId && env.globalBotToken) {
+      await editBotMessage(
+        env.globalBotToken,
+        saved.adminChatId,
+        saved.adminMessageId,
+        `Sudah terbit.\nhttps://x.com/i/status/${payload.id}`,
+      );
     }
     return;
   }

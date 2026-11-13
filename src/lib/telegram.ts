@@ -1,30 +1,21 @@
+import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { baseCredentials, bases } from "../db/schema.js";
+import { bases } from "../db/schema.js";
 import { env } from "../env.js";
 import { intentPostUrl } from "./compose.js";
-import { decryptSecret, newToken } from "./crypto.js";
 import { ApiError } from "./errors.js";
 import { parseAndVerifyInitData } from "./telegram-init.js";
 
 export { parseAndVerifyInitData, timingSafeHeader } from "./telegram-init.js";
 
 export async function resolveTelegramInitData(initData: string, slugHint?: string) {
-  const creds = await db.select().from(baseCredentials);
-  const allBases = await db.select().from(bases);
-  const byId = new Map(allBases.map((b) => [b.id, b]));
-  const ordered = slugHint
-    ? [
-        ...creds.filter((c) => byId.get(c.baseId)?.slug === slugHint),
-        ...creds.filter((c) => byId.get(c.baseId)?.slug !== slugHint),
-      ]
-    : creds;
-  for (const cred of ordered) {
-    if (!cred.telegramBotTokenEnc) continue;
-    const token = decryptSecret(cred.telegramBotTokenEnc);
-    const user = parseAndVerifyInitData(initData, token);
-    if (user) return { user, base: byId.get(cred.baseId)!, botToken: token, cred };
-  }
-  return null;
+  if (!env.globalBotToken) return null;
+  const user = parseAndVerifyInitData(initData, env.globalBotToken);
+  if (!user) return null;
+  const [base] = slugHint
+    ? await db.select().from(bases).where(eq(bases.slug, slugHint)).limit(1)
+    : [];
+  return { user, base: base ?? null, botToken: env.globalBotToken };
 }
 
 async function botCall(token: string, method: string, body: unknown) {
@@ -72,41 +63,18 @@ export async function installAdminCommands(token: string, chatId: bigint) {
   await setCommandMenu(token, adminCommands, { type: "chat", chat_id: chatId.toString() });
 }
 
-export async function installBaseBot(baseSlug: string, token: string) {
-  const me = await telegramGetMe(token);
-  await installPublicCommands(token);
-  const secret = newToken();
-  const publicUrl = env.publicBaseUrl.replace(/\/$/, "");
-  if (!publicUrl.startsWith("https://")) {
-    return { me, secret, webhookOk: false, webhookError: "PUBLIC_BASE_URL bukan https, jadi webhook tidak dipasang." };
-  }
-  const webhook = `${publicUrl}/v1/telegram/${baseSlug}/webhook`;
-  const mini = `${publicUrl}/?base=${encodeURIComponent(baseSlug)}`;
-  const set = await botCall(token, "setWebhook", {
-    url: webhook,
-    secret_token: secret,
-    allowed_updates: ["message", "callback_query"],
-  });
-  if (!set.ok) {
-    return { me, secret, webhookOk: false, webhookError: set.description || "Telegram menolak webhook." };
-  }
-  await botCall(token, "setChatMenuButton", {
-    menu_button: { type: "web_app", text: "Kirim menfess", web_app: { url: mini } },
-  });
-  return { me, secret, webhookOk: true, webhookError: null };
-}
-
-function formKeyboard(slug: string) {
+function formKeyboard(slug?: string) {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
+  const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
   return {
-    inline_keyboard: [[{ text: "Buka form", web_app: { url: `${publicUrl}/?base=${encodeURIComponent(slug)}` } }]],
+    inline_keyboard: [[{ text: "Buka form", web_app: { url } }]],
   };
 }
 
 export async function sendBotGuidance(
   token: string,
   chatId: number,
-  slug: string,
+  slug: string | undefined,
   input: { hasX: boolean; notice?: string },
 ) {
   const text = input.notice
@@ -139,21 +107,8 @@ export async function sendXLoginButton(token: string, chatId: number, authorizeU
   return messageId;
 }
 
-export async function sendBotNotice(token: string, chatId: number, text: string) {
-  await botCall(token, "sendMessage", { chat_id: chatId, text });
-}
-
-const postCallbacksReady = new Set<string>();
-
-export async function allowPostCallbacks(token: string, slug: string, secret: string) {
-  if (postCallbacksReady.has(slug) || !env.publicBaseUrl.startsWith("https://")) return;
-  postCallbacksReady.add(slug);
-  const publicUrl = env.publicBaseUrl.replace(/\/$/, "");
-  await botCall(token, "setWebhook", {
-    url: `${publicUrl}/v1/telegram/${slug}/webhook`,
-    secret_token: secret,
-    allowed_updates: ["message", "callback_query"],
-  });
+export async function sendBotNotice(token: string, chatId: number | bigint, text: string) {
+  await botCall(token, "sendMessage", { chat_id: chatId.toString(), text });
 }
 
 export async function sendAdminPostCard(

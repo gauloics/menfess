@@ -39,25 +39,14 @@ function tgLabel(status) {
 }
 
 function telegramForm(base, chatLinked) {
-  const status = base.telegram_status || "missing";
-  const linked = status === "ok";
-  const failed = status === "webhook_fail";
+  const linked = base.telegram_status === "ok";
   const bot = base.telegram_bot_username ? `@${String(base.telegram_bot_username).replace(/^@/, "")}` : "";
   const lead = linked
-    ? `Bot ${bot || ""} terhubung aktif. Sambungkan ulang jika webhook macet atau token diperbarui.`
-    : failed
-      ? `Webhook ${bot || "bot"} gagal menerima update. Sambungkan ulang, atau ganti token.`
-      : "Tempel token bot dari BotFather (@BotFather) untuk mengaktifkan bot Telegram base ini.";
-  const tokenRow = `<div style="display:flex;gap:0.5rem;margin-top:0.5rem">
-            <input data-bottoken="${esc(base.id)}" placeholder="${linked || failed ? "Token baru (jika ingin mengganti)" : "Contoh: 123456:ABC-DEF..."}" autocomplete="off" style="flex:1" />
-            <button type="button" class="btn-sm btn" data-savebot="${esc(base.id)}">${linked || failed ? "Ganti Token" : "Tautkan Bot"}</button>
-          </div>`;
-  const reconnect = linked || failed
-    ? `<div style="display:flex;gap:0.4rem;margin-top:0.4rem;flex-wrap:wrap">
-            <button type="button" class="btn-ghost btn-sm" data-rebot="${esc(base.id)}">${failed ? "🔄 Coba Sambungkan Lagi" : "🔄 Sambungkan Ulang"}</button>
-          </div>`
-    : "";
-  const chat = linked || failed
+    ? `Semua base memakai bot global ${bot}. Kartu posting masuk ke chat admin yang didaftarkan di bot itu.`
+    : bot
+      ? `Bot global ${bot} ada, tetapi webhook belum aktif. PUBLIC_BASE_URL harus https, lalu mulai ulang aplikasi.`
+      : "Bot global belum terpasang. Isi GLOBAL_BOT_TOKEN di server, lalu mulai ulang aplikasi.";
+  const chat = linked
     ? `<div class="meta" style="margin-top:0.8rem;border-top:1px dashed var(--line);padding-top:0.6rem">
             <div>Chat admin: <strong>${chatLinked ? "✅ Tertaut" : "⚠️ Belum tertaut"}</strong>. Kartu moderasi posting masuk ke chat admin yang didaftarkan.</div>
             ${adminChatCode ? `<div style="margin-top:0.3rem">Kirim pesan ini ke bot di Telegram: <code class="mono" style="background:rgba(255,255,255,0.08);padding:0.15rem 0.4rem;border-radius:4px">/chat ${esc(adminChatCode)}</code></div>` : ""}
@@ -66,7 +55,7 @@ function telegramForm(base, chatLinked) {
             </div>
           </div>`
     : "";
-  return `<p class="meta" style="margin:0 0 0.4rem">${esc(lead)}</p>${tokenRow}${reconnect}${chat}`;
+  return `<p class="meta" style="margin:0 0 0.4rem">${esc(lead)}</p>${chat}`;
 }
 
 async function paint() {

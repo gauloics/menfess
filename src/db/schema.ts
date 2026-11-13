@@ -144,6 +144,7 @@ export const platformSettings = pgTable("platform_settings", {
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey(),
   credits: integer("credits").notNull().default(0),
+  profileTelegramChatId: bigint("profile_telegram_chat_id", { mode: "bigint" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -1,9 +1,8 @@
-import { desc, eq, inArray, lte } from "drizzle-orm";
+import { eq, inArray, lte } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { accountDetaches, accounts, baseCredentials, linkCodes, platformSettings, senders, submissions } from "../db/schema.js";
-import { decryptSecret } from "./crypto.js";
+import { accountDetaches, accounts, linkCodes, platformSettings, senders, submissions } from "../db/schema.js";
 import { ApiError } from "./errors.js";
-import { sendBotNotice } from "./telegram.js";
+import { sendGlobalText } from "./global-bot.js";
 
 const GRACE_KEY = "unlink_grace_hours";
 
@@ -88,29 +87,17 @@ export async function executeDueDetaches() {
 }
 
 async function notifyTelegram(senderId: string, chatIdRaw: string, executeAt: Date) {
-  const chatId = Number(chatIdRaw);
-  if (!Number.isFinite(chatId) || chatId <= 0) return;
-  const [latest] = await db
-    .select({ baseId: submissions.baseId })
-    .from(submissions)
-    .where(eq(submissions.senderId, senderId))
-    .orderBy(desc(submissions.createdAt))
-    .limit(1);
-  if (!latest) return;
-  const [cred] = await db
-    .select({ tokenEnc: baseCredentials.telegramBotTokenEnc })
-    .from(baseCredentials)
-    .where(eq(baseCredentials.baseId, latest.baseId))
-    .limit(1);
-  if (!cred?.tokenEnc) return;
-  const when = executeAt.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-  try {
-    await sendBotNotice(
-      decryptSecret(cred.tokenEnc),
-      chatId,
-      `Ada permintaan melepas akun Telegram ini dari tautan X. Kredit tetap di akun X. Buka Mini App sebelum ${when} untuk membatalkan, kalau Telegram ini memang masih milikmu.`,
-    );
-  } catch (err) {
-    console.error("detach notify", err);
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  let chatId: bigint | null = null;
+  if (sender?.accountId) {
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
+    chatId = account?.profileTelegramChatId ?? null;
   }
+  if (!chatId && /^\d+$/.test(chatIdRaw)) chatId = BigInt(chatIdRaw);
+  if (!chatId) return;
+  const when = executeAt.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+  await sendGlobalText(
+    chatId,
+    `Ada permintaan melepas akun Telegram ini dari tautan X. Kredit tetap di akun X. Buka form sebelum ${when} untuk membatalkan, kalau Telegram ini memang masih milikmu.`,
+  );
 }

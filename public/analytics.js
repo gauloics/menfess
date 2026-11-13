@@ -96,6 +96,7 @@
 
       currentUser = data;
       renderAuthProfile(data);
+      paintTelegramWarn(data);
 
       if (data.needs_x_link) {
         showNeedXLink();
@@ -117,8 +118,29 @@
     }
   }
 
+  function paintTelegramWarn(user) {
+    const box = document.getElementById("profile-tg-warn");
+    const link = document.getElementById("profile-tg-link");
+    const desc = document.getElementById("profile-tg-desc");
+    if (!box) return;
+    if (!user || user.telegram_linked) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    if (user.telegram_bot_url && link) {
+      link.href = user.telegram_bot_url;
+      link.hidden = false;
+      link.textContent = "Buka bot";
+    } else if (desc) {
+      desc.textContent = "Bot Telegram belum dipasang. Daftar unfollow tetap tersimpan di halaman ini.";
+      if (link) link.hidden = true;
+    }
+  }
+
   function showGuestState() {
     renderAuthProfile(null);
+    paintTelegramWarn(null);
     warnTitle.textContent = "Login X Diperlukan";
     warnDesc.textContent = "Masuk dengan akun X untuk melihat siapa yang berhenti mengikuti.";
     warnActionBtn.textContent = "Masuk dengan X";

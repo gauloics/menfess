@@ -41,4 +41,5 @@ export const env = {
   trakteerWebhookSecret: process.env.TRAKTEER_WEBHOOK_SECRET ?? "",
   trakteerPageUrl: process.env.TRAKTEER_PAGE_URL ?? "",
   trakteerCreditsPerUnit: Math.max(1, Number(process.env.TRAKTEER_CREDITS_PER_UNIT ?? 1)),
+  globalBotToken: process.env.GLOBAL_BOT_TOKEN ?? "",
 };

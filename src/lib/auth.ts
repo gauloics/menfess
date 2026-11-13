@@ -7,6 +7,7 @@ import { ensureAccount } from "./accounts.js";
 import { env } from "../env.js";
 import { ApiError } from "./errors.js";
 import { newToken, safeEqual, senderHash, sha256 } from "./crypto.js";
+import { globalBotUsername, rememberProfileChat } from "./global-bot.js";
 import { resolveTelegramInitData } from "./telegram.js";
 
 const SESSION_DAYS = 14;
@@ -116,12 +117,14 @@ export async function requireSender(c: Context, next: Next) {
       handle: resolved.user.username,
       avatarUrl: resolved.user.photoUrl,
     });
+    const { account } = await ensureAccount(sender);
+    await rememberProfileChat(account.id, BigInt(resolved.user.id));
     c.set("actor", {
       kind: "sender",
       senderId: sender.id,
       channel: "telegram",
-      telegramBaseSlug: resolved.base.slug,
-      telegramBotUsername: resolved.base.telegramBotUsername ?? undefined,
+      telegramBaseSlug: resolved.base?.slug,
+      telegramBotUsername: (await globalBotUsername()) ?? undefined,
     } satisfies SenderActor);
     await next();
     return;
