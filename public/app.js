@@ -238,6 +238,7 @@ function openPendingXAuth() {
   if (tryBrowser) options.try_browser = tryBrowser;
   // #region agent log
   fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A-B-E",location:"public/app.js:openPendingXAuth",message:"open x login",data:{hasOpenLink:Boolean(tg?.openLink),version:tg?.version||"",platform:tg?.platform||"",tryBrowser:tryBrowser||"none",sentToChat:xLinkSentToChat},timestamp:Date.now()})}).catch(()=>{});
+  fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A-B-E",location:"public/app.js:openPendingXAuth",message:"open x login",data:{hasOpenLink:Boolean(tg?.openLink),version:tg?.version||"",platform:tg?.platform||"",tryBrowser:tryBrowser||"none",sentToChat:xLinkSentToChat},timestamp:Date.now()})}).catch(()=>{});
   // #endregion
   if (tg?.openLink) tg.openLink(url, options);
   else window.open(url, "_blank", "noopener");
@@ -258,6 +259,7 @@ function showXLinkReady() {
   dismiss.textContent = "Nanti";
   // #region agent log
   fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A",location:"public/app.js:showXLinkReady",message:"login dialog ready",data:{sentToChat:xLinkSentToChat,version:tg?.version||"",platform:tg?.platform||""},timestamp:Date.now()})}).catch(()=>{});
+  fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A",location:"public/app.js:showXLinkReady",message:"login dialog ready",data:{sentToChat:xLinkSentToChat,version:tg?.version||"",platform:tg?.platform||""},timestamp:Date.now()})}).catch(()=>{});
   // #endregion
   showModal("gate");
 }
@@ -274,6 +276,7 @@ function watchXLink() {
       lastLog = now;
       // #region agent log
       fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"D",location:"public/app.js:watchXLink",message:"x link poll",data:{ok:next.res.ok,linked,status:next.res.status},timestamp:Date.now()})}).catch(()=>{});
+      fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"D",location:"public/app.js:watchXLink",message:"x link poll",data:{ok:next.res.ok,linked,status:next.res.status},timestamp:Date.now()})}).catch(()=>{});
       // #endregion
     }
     if (linked) location.reload();
