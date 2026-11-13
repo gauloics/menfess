@@ -247,7 +247,7 @@ function showXLinkReady() {
   hideModal("settings-pop");
   $("gate-title").textContent = "Buka login X";
   $("gate-body").textContent =
-    "Ketuk Buka di browser. Telegram membuka Chrome dari ketukan itu. Tombol di chat bot tetap di browser bawaan Telegram, dan X menolak login di sana.";
+    "Ketuk Buka di browser, lalu masuk dengan kata sandi X. Tombol Google ditolak di browser yang Telegram buka, jadi login itu tidak kembali ke aplikasi.";
   $("gate-claim-wrap").hidden = false;
   $("gate-login").hidden = true;
   const openX = $("gate-open-x");
