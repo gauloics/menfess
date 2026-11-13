@@ -33,6 +33,12 @@ import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pk
 
 const auth = new Hono();
 
+function debugXLink(hypothesisId: string, location: string, message: string, data: Record<string, unknown>) {
+  // #region agent log
+  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId,location,message,data,timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+}
+
 async function notifyTelegramLink(
   _baseId: string | null,
   platformSubject: string | null | undefined,
@@ -164,6 +170,7 @@ auth.get("/auth/x/callback", async (c) => {
   }
 
   if (errorParam) {
+    debugXLink("D", "src/routes/auth.ts:callback", "x oauth denied", { purpose: row?.purpose ?? "none" });
     return c.html(
       authDeniedHtml({
         title: "Login X Dibatalkan",
@@ -206,6 +213,7 @@ auth.get("/auth/x/callback", async (c) => {
     user = await fetchXUser(tokens.accessToken);
   } catch (err) {
     console.error("X OAuth exchange error:", err);
+    debugXLink("D", "src/routes/auth.ts:callback", "x oauth exchange failed", { purpose: row.purpose });
     return c.html(
       authDeniedHtml({
         title: "Gagal Menghubungkan X",
@@ -250,6 +258,7 @@ auth.get("/auth/x/callback", async (c) => {
       });
     }
     await notifyTelegramLink(row.baseId, telegramSender?.platformSubject, row.telegramMessageId, already);
+    debugXLink("D", "src/routes/auth.ts:callback", "telegram x link saved", { already, hasSender: Boolean(telegramSender) });
     return c.redirect(row.returnTo || "/linked", 302);
   }
 
@@ -498,6 +507,10 @@ auth.post("/me/x-link/start", requireSender, async (c) => {
   const authorize = authorizeUrl({ state, challenge });
   let sentToChat = false;
   const chatId = Number(sender!.platformSubject);
+  debugXLink("A", "src/routes/auth.ts:x-link-start", "prepare x login", {
+    sentToken: Boolean(env.globalBotToken),
+    chatReady: Number.isFinite(chatId) && chatId > 0,
+  });
   if (env.globalBotToken && Number.isFinite(chatId) && chatId > 0) {
     try {
       const messageId = await sendXLoginButton(env.globalBotToken, chatId, authorize);

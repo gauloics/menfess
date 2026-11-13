@@ -233,16 +233,21 @@ $("make-code")?.addEventListener("click", async () => {
 function openPendingXAuth() {
   const url = pendingXAuthUrl;
   if (!url) return;
-  if (tg?.openLink) tg.openLink(url, { try_instant_view: false });
+  const tryBrowser = tg?.isVersionAtLeast?.("7.6") ? "chrome" : "";
+  const options = { try_instant_view: false };
+  if (tryBrowser) options.try_browser = tryBrowser;
+  // #region agent log
+  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A-B-E",location:"public/app.js:openPendingXAuth",message:"open x login",data:{hasOpenLink:Boolean(tg?.openLink),version:tg?.version||"",platform:tg?.platform||"",tryBrowser:tryBrowser||"none",sentToChat:xLinkSentToChat},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
+  if (tg?.openLink) tg.openLink(url, options);
   else window.open(url, "_blank", "noopener");
 }
 
 function showXLinkReady() {
   hideModal("settings-pop");
-  $("gate-title").textContent = xLinkSentToChat ? "Tombol login ada di chat bot" : "Buka login X";
-  $("gate-body").textContent = xLinkSentToChat
-    ? "Ketuk Buka chat bot, lalu ketuk Masuk dengan X di pesan bot. Tombol itu membuka browser sistem."
-    : "Ketuk Buka di browser. Telegram hanya membuka browser dari ketukan langsung, bukan otomatis setelah memuat.";
+  $("gate-title").textContent = "Buka login X";
+  $("gate-body").textContent =
+    "Ketuk Buka di browser. Telegram membuka Chrome dari ketukan itu. Tombol di chat bot tetap di browser bawaan Telegram, dan X menolak login di sana.";
   $("gate-claim-wrap").hidden = false;
   $("gate-login").hidden = true;
   const openX = $("gate-open-x");
@@ -250,16 +255,28 @@ function showXLinkReady() {
   openX.disabled = false;
   openX.textContent = "Buka di browser ↗";
   const dismiss = $("gate-dismiss");
-  dismiss.textContent = xLinkSentToChat && tg?.close ? "Buka chat bot" : "Nanti";
+  dismiss.textContent = "Nanti";
+  // #region agent log
+  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A",location:"public/app.js:showXLinkReady",message:"login dialog ready",data:{sentToChat:xLinkSentToChat,version:tg?.version||"",platform:tg?.platform||""},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
   showModal("gate");
 }
 
 function watchXLink() {
   if (!tg?.initData || !me.data.needs_x_link) return;
   if (xLinkWatcherTimer) return;
+  let lastLog = 0;
   const tick = async () => {
     const next = await api("/v1/me");
-    if (next.res.ok && !next.data.needs_x_link) location.reload();
+    const linked = Boolean(next.res.ok && !next.data.needs_x_link);
+    const now = Date.now();
+    if (linked || now - lastLog > 15000) {
+      lastLog = now;
+      // #region agent log
+      fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"D",location:"public/app.js:watchXLink",message:"x link poll",data:{ok:next.res.ok,linked,status:next.res.status},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+    }
+    if (linked) location.reload();
   };
   xLinkWatcherTimer = setInterval(tick, 2000);
   document.addEventListener("visibilitychange", () => {
@@ -311,12 +328,7 @@ async function startTelegramXLink() {
     }
     pendingXAuthUrl = data.authorize_url;
     xLinkSentToChat = Boolean(data.sent_to_chat);
-    showFeedback(
-      xLinkSentToChat
-        ? "Tombol Masuk dengan X sudah dikirim ke chat bot."
-        : "Ketuk Buka di browser pada jendela yang muncul.",
-      true,
-    );
+    showFeedback("Ketuk Buka di browser pada jendela yang muncul.", true);
     showXLinkReady();
   } catch {
     showFeedback("Terjadi kesalahan koneksi.", false);
@@ -377,10 +389,6 @@ $("open-x-link")?.addEventListener("click", startTelegramXLink);
 $("home-x-link-btn")?.addEventListener("click", startTelegramXLink);
 
 $("gate-dismiss")?.addEventListener("click", () => {
-  if (pendingXAuthUrl && xLinkSentToChat && tg?.close) {
-    tg.close();
-    return;
-  }
   hideModal("gate");
   setMsg("Kirim dikunci sampai akun X tertaut.", false);
 });
