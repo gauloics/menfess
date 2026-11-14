@@ -385,3 +385,18 @@ export const creatorFollowerEvents = pgTable(
     index("creator_follower_events_target_idx").on(t.targetUserId),
   ],
 );
+
+export const creatorNotificationSettings = pgTable(
+  "creator_notification_settings",
+  {
+    senderId: uuid("sender_id")
+      .primaryKey()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull().default("none"),
+    xDmOptinAt: timestamp("x_dm_optin_at", { withTimezone: true }),
+    xDmVerified: boolean("x_dm_verified").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("creator_notif_channel_idx").on(t.channel)],
+);

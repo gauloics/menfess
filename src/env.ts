@@ -42,4 +42,7 @@ export const env = {
   trakteerPageUrl: process.env.TRAKTEER_PAGE_URL ?? "",
   trakteerCreditsPerUnit: Math.max(1, Number(process.env.TRAKTEER_CREDITS_PER_UNIT ?? 1)),
   globalBotToken: process.env.GLOBAL_BOT_TOKEN ?? "",
+  xBotToken: process.env.X_BOT_BEARER_TOKEN ?? "",
+  xBotUserId: process.env.X_BOT_USER_ID ?? "",
+  xBotUsername: (process.env.X_BOT_USERNAME ?? "").replace(/^@/, ""),
 };

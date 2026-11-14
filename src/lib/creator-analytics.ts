@@ -1,6 +1,7 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { accounts, creatorFollowerEvents, senderXCredentials, senders } from "../db/schema.js";
+import { accounts, creatorFollowerEvents, creatorNotificationSettings, senderXCredentials, senders } from "../db/schema.js";
+import { dispatchUnfollowNotification } from "./bot-notification.js";
 import { ApiError } from "./errors.js";
 import { sendGlobalText } from "./global-bot.js";
 
@@ -93,22 +94,112 @@ export async function recordInboundUnfollow(event: {
       targetAvatarUrl: source.profile_image_url,
     });
     try {
-      await notifyUnfollow(cred.senderId, source);
+      await dispatchUnfollowNotification({
+        senderId: cred.senderId,
+        xUserId: target.id,
+        unfollowUser: {
+          id: source.id,
+          username: source.username,
+          name: source.name,
+        },
+      });
     } catch (err) {
-      console.error("unfollow telegram", err);
+      console.error("dispatch unfollow notification error:", err);
     }
   }
 }
 
-async function notifyUnfollow(senderId: string, source: UnfollowUser) {
-  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
-  if (!sender?.accountId) return;
-  const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
-  if (!account?.profileTelegramChatId) return;
-  const handle = source.username?.replace(/^@/, "");
-  const who = source.name || (handle ? `@${handle}` : "Seseorang");
-  const link = handle ? `\nhttps://x.com/${handle}` : "";
-  await sendGlobalText(account.profileTelegramChatId, `${who} berhenti mengikuti.${link}`);
+/**
+ * Gets or initializes creator notification settings.
+ */
+export async function getCreatorNotificationSettings(senderId: string) {
+  const [row] = await db
+    .select()
+    .from(creatorNotificationSettings)
+    .where(eq(creatorNotificationSettings.senderId, senderId))
+    .limit(1);
+
+  if (!row) {
+    return {
+      channel: "none",
+      xDmOptinAt: null,
+      xDmVerified: false,
+    };
+  }
+
+  return {
+    channel: row.channel,
+    xDmOptinAt: row.xDmOptinAt,
+    xDmVerified: row.xDmVerified,
+  };
+}
+
+/**
+ * Updates creator notification channel choice ('none', 'telegram', 'x_dm', 'both').
+ */
+export async function updateCreatorNotificationSettings(senderId: string, channel: string) {
+  const validChannels = ["none", "telegram", "x_dm", "both"];
+  const sanitized = validChannels.includes(channel) ? channel : "none";
+
+  const [existing] = await db
+    .select({ senderId: creatorNotificationSettings.senderId })
+    .from(creatorNotificationSettings)
+    .where(eq(creatorNotificationSettings.senderId, senderId))
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(creatorNotificationSettings)
+      .set({
+        channel: sanitized,
+        updatedAt: new Date(),
+      })
+      .where(eq(creatorNotificationSettings.senderId, senderId));
+  } else {
+    await db.insert(creatorNotificationSettings).values({
+      senderId,
+      channel: sanitized,
+      xDmVerified: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
+
+  return getCreatorNotificationSettings(senderId);
+}
+
+/**
+ * Marks X DM opt-in as verified once user confirms they initiated a conversation with the bot.
+ */
+export async function verifyBotOptin(senderId: string) {
+  const now = new Date();
+  const [existing] = await db
+    .select({ senderId: creatorNotificationSettings.senderId })
+    .from(creatorNotificationSettings)
+    .where(eq(creatorNotificationSettings.senderId, senderId))
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(creatorNotificationSettings)
+      .set({
+        xDmVerified: true,
+        xDmOptinAt: now,
+        updatedAt: now,
+      })
+      .where(eq(creatorNotificationSettings.senderId, senderId));
+  } else {
+    await db.insert(creatorNotificationSettings).values({
+      senderId,
+      channel: "x_dm",
+      xDmVerified: true,
+      xDmOptinAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  return getCreatorNotificationSettings(senderId);
 }
 
 export async function recordFollowerEvent(input: {

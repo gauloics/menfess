@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { env } from "../env.js";
+import { formatUnfollowMessage, sendXDirectMessage } from "./bot-notification.js";
+
+test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers", () => {
+  const mutualMsg = formatUnfollowMessage({
+    username: "alice",
+    name: "Alice in Wonderland",
+    isMutual: true,
+  });
+  assert.match(mutualMsg, /@alice/);
+  assert.match(mutualMsg, /Alice in Wonderland/);
+  assert.match(mutualMsg, /\[Mutual\]/);
+  assert.match(mutualMsg, /https:\/\/x\.com\/alice/);
+
+  const nonMutualMsg = formatUnfollowMessage({
+    username: "bob",
+    name: "Bob",
+    isMutual: false,
+  });
+  assert.match(nonMutualMsg, /@bob/);
+  assert.doesNotMatch(nonMutualMsg, /\[Mutual\]/);
+  assert.match(nonMutualMsg, /https:\/\/x\.com\/bob/);
+
+  const unknownMsg = formatUnfollowMessage({});
+  assert.match(unknownMsg, /Seseorang/);
+});
+
+test("sendXDirectMessage handles success and failure HTTP responses", async () => {
+  const originalToken = env.xBotToken;
+  try {
+    env.xBotToken = "fake-token";
+
+    let capturedUrl = "";
+    let capturedBody = "";
+
+    const mockSuccessFetch: typeof fetch = async (input, init) => {
+      capturedUrl = String(input);
+      capturedBody = String(init?.body);
+      return new Response(JSON.stringify({ data: { id: "dm-123" } }), { status: 201 });
+    };
+
+    const resSuccess = await sendXDirectMessage("target-user-123", "Hello from bot!", mockSuccessFetch);
+    assert.equal(resSuccess.ok, true);
+    assert.equal(capturedUrl, "https://api.x.com/2/dm_conversations/with/target-user-123/messages");
+    assert.deepEqual(JSON.parse(capturedBody), { text: "Hello from bot!" });
+
+    // Test error response
+    const mockErrorFetch: typeof fetch = async () => {
+      return new Response(JSON.stringify({ detail: "User has blocked the bot." }), { status: 403 });
+    };
+
+    const resError = await sendXDirectMessage("target-user-123", "Hello", mockErrorFetch);
+    assert.equal(resError.ok, false);
+    assert.match(resError.error ?? "", /User has blocked the bot/);
+
+    // Test network throw
+    const mockThrowFetch: typeof fetch = async () => {
+      throw new Error("DNS resolution failure");
+    };
+
+    const resThrow = await sendXDirectMessage("target-user-123", "Hello", mockThrowFetch);
+    assert.equal(resThrow.ok, false);
+    assert.match(resThrow.error ?? "", /DNS resolution failure/);
+  } finally {
+    env.xBotToken = originalToken;
+  }
+});
+
+test("sendXDirectMessage returns error if xBotToken is empty", async () => {
+  const originalToken = env.xBotToken;
+  try {
+    env.xBotToken = "";
+    const res = await sendXDirectMessage("target-user-123", "Hello");
+    assert.equal(res.ok, false);
+    assert.match(res.error ?? "", /belum dikonfigurasi/);
+  } finally {
+    env.xBotToken = originalToken;
+  }
+});

@@ -159,7 +159,7 @@
   }
 
   async function loadStudio() {
-    await loadUnfollows();
+    await Promise.all([loadUnfollows(), loadNotificationSettings()]);
   }
 
   async function loadUnfollows() {
@@ -256,6 +256,183 @@
       syncText.textContent = "Perbarui daftar";
     } finally {
       syncBtn.disabled = false;
+    }
+  });
+
+  // Notification Settings DOM Elements
+  const channelRadios = document.querySelectorAll('input[name="notif_channel"]');
+  const botOptinPanel = document.getElementById("bot-optin-panel");
+  const botFollowLink = document.getElementById("bot-follow-link");
+  const botDmLink = document.getElementById("bot-dm-link");
+  const botStatusBadge = document.getElementById("bot-status-badge");
+  const botOptinTime = document.getElementById("bot-optin-time");
+  const verifyOptinBtn = document.getElementById("verify-optin-btn");
+  const testNotifBtn = document.getElementById("test-notif-btn");
+  const tgNotConnectedHint = document.getElementById("tg-not-connected-hint");
+  const tgConnectBtn = document.getElementById("tg-connect-btn");
+
+  let botConfig = null;
+  let notificationSettings = null;
+
+  async function loadNotificationSettings() {
+    try {
+      const res = await fetch("/v1/analytics/notifications");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok) return;
+
+      notificationSettings = data.settings || {};
+      botConfig = data.botConfig || {};
+
+      // 1. Update radio button
+      const activeChannel = notificationSettings.channel || "none";
+      channelRadios.forEach((r) => {
+        r.checked = r.value === activeChannel;
+      });
+
+      // 2. Telegram status
+      if (data.telegramLinked) {
+        if (tgNotConnectedHint) tgNotConnectedHint.hidden = true;
+      } else {
+        if (tgNotConnectedHint) tgNotConnectedHint.hidden = false;
+        if (tgConnectBtn && currentUser?.telegram_bot_url) {
+          tgConnectBtn.href = currentUser.telegram_bot_url;
+        }
+      }
+
+      // 3. Configure bot links
+      const botUser = botConfig.botUsername || "menfess_bot";
+      const botId = botConfig.botUserId || "";
+      if (botFollowLink) {
+        botFollowLink.href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+        botFollowLink.textContent = `Follow @${botUser} ↗`;
+      }
+      if (botDmLink) {
+        const text = encodeURIComponent("Halo, saya menyetujui bot mengirimkan notifikasi unfollow ke akun saya.");
+        botDmLink.href = botId
+          ? `https://x.com/messages/compose?recipient_id=${encodeURIComponent(botId)}&text=${text}`
+          : `https://x.com/${encodeURIComponent(botUser)}`;
+      }
+
+      // 4. Update Bot Opt-in status
+      updateOptinUI(notificationSettings);
+
+      // 5. Show/hide panel based on selection
+      toggleBotOptinPanel(activeChannel);
+    } catch (err) {
+      console.error("Failed to load notification settings:", err);
+    }
+  }
+
+  function toggleBotOptinPanel(channel) {
+    if (!botOptinPanel) return;
+    botOptinPanel.hidden = !(channel === "x_dm" || channel === "both");
+  }
+
+  function updateOptinUI(settings) {
+    if (!botStatusBadge) return;
+    if (settings.xDmVerified) {
+      botStatusBadge.style.background = "rgba(74, 222, 128, 0.15)";
+      botStatusBadge.style.color = "#4ade80";
+      botStatusBadge.textContent = "● Sudah Terverifikasi (Siap)";
+      if (verifyOptinBtn) {
+        verifyOptinBtn.textContent = "Verifikasi Ulang";
+        verifyOptinBtn.classList.remove("btn-warn");
+        verifyOptinBtn.classList.add("btn-ghost");
+      }
+      if (botOptinTime && settings.xDmOptinAt) {
+        const d = new Date(settings.xDmOptinAt).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        botOptinTime.textContent = `Aktif sejak ${d}`;
+      }
+    } else {
+      botStatusBadge.style.background = "rgba(245, 158, 11, 0.15)";
+      botStatusBadge.style.color = "#fbbf24";
+      botStatusBadge.textContent = "● Belum Terverifikasi";
+      if (verifyOptinBtn) {
+        verifyOptinBtn.textContent = "Saya Sudah Kirim Pesan (Verifikasi)";
+        verifyOptinBtn.classList.remove("btn-ghost");
+        verifyOptinBtn.classList.add("btn-warn");
+      }
+      if (botOptinTime) botOptinTime.textContent = "";
+    }
+  }
+
+  // Handle radio channel change
+  channelRadios.forEach((radio) => {
+    radio.addEventListener("change", async (e) => {
+      const selected = e.target.value;
+      toggleBotOptinPanel(selected);
+
+      try {
+        const res = await fetch("/v1/analytics/notifications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: selected }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Gagal menyimpan pengaturan");
+        notificationSettings = data.settings || {};
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  });
+
+  // Handle verify optin button
+  verifyOptinBtn?.addEventListener("click", async () => {
+    verifyOptinBtn.disabled = true;
+    verifyOptinBtn.textContent = "Memverifikasi...";
+    try {
+      const res = await fetch("/v1/analytics/notifications/verify-bot", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Gagal memverifikasi");
+      notificationSettings = data.settings || {};
+      updateOptinUI(notificationSettings);
+      alert("Izin bot X berhasil dikonfirmasi! Bot sekarang siap mengirimkan DM notifikasi unfollow.");
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      verifyOptinBtn.disabled = false;
+    }
+  });
+
+  // Handle test notification send button
+  testNotifBtn?.addEventListener("click", async () => {
+    const selectedChannel = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
+    if (selectedChannel === "none") {
+      alert("Pilih salah satu saluran notifikasi aktif (Telegram, Bot X DM, atau Keduanya) sebelum melakukan tes.");
+      return;
+    }
+
+    testNotifBtn.disabled = true;
+    testNotifBtn.textContent = "Mengirim tes...";
+    try {
+      const res = await fetch("/v1/analytics/notifications/test-send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: selectedChannel }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Gagal mengirim tes");
+
+      let summary = [];
+      if (selectedChannel === "telegram" || selectedChannel === "both") {
+        summary.push(data.results?.telegram?.ok ? "✅ Telegram: Berhasil terkirim!" : `❌ Telegram: ${data.results?.telegram?.error || "Gagal"}`);
+      }
+      if (selectedChannel === "x_dm" || selectedChannel === "both") {
+        summary.push(data.results?.xDm?.ok ? "✅ X DM: Berhasil terkirim!" : `❌ X DM: ${data.results?.xDm?.error || "Gagal"}`);
+      }
+      alert("Hasil Pengiriman Tes:\n\n" + summary.join("\n"));
+    } catch (err) {
+      alert("Gagal: " + err.message);
+    } finally {
+      testNotifBtn.disabled = false;
+      testNotifBtn.textContent = "⚡ Tes Notifikasi";
     }
   });
 
