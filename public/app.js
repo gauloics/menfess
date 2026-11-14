@@ -237,10 +237,6 @@ function openPendingXAuth() {
   const tryBrowser = tg?.isVersionAtLeast?.("7.6") ? "chrome" : "";
   const options = { try_instant_view: false };
   if (tryBrowser) options.try_browser = tryBrowser;
-  // #region agent log
-  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A-B-E",location:"public/app.js:openPendingXAuth",message:"open x login",data:{hasOpenLink:Boolean(tg?.openLink),version:tg?.version||"",platform:tg?.platform||"",tryBrowser:tryBrowser||"none",sentToChat:xLinkSentToChat},timestamp:Date.now()})}).catch(()=>{});
-  fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A-B-E",location:"public/app.js:openPendingXAuth",message:"open x login",data:{hasOpenLink:Boolean(tg?.openLink),version:tg?.version||"",platform:tg?.platform||"",tryBrowser:tryBrowser||"none",sentToChat:xLinkSentToChat},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
   if (tg?.openLink) tg.openLink(url, options);
   else window.open(url, "_blank", "noopener");
 }
@@ -257,29 +253,15 @@ function showXLinkReady() {
   openX.textContent = "Buka di browser ↗";
   const dismiss = $("gate-dismiss");
   dismiss.textContent = "Nanti";
-  // #region agent log
-  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A",location:"public/app.js:showXLinkReady",message:"login dialog ready",data:{sentToChat:xLinkSentToChat,version:tg?.version||"",platform:tg?.platform||""},timestamp:Date.now()})}).catch(()=>{});
-  fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"A",location:"public/app.js:showXLinkReady",message:"login dialog ready",data:{sentToChat:xLinkSentToChat,version:tg?.version||"",platform:tg?.platform||""},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
   showModal("gate");
 }
 
 function watchXLink() {
   if (!tg?.initData || !me.data.needs_x_link) return;
   if (xLinkWatcherTimer) return;
-  let lastLog = 0;
   const tick = async () => {
     const next = await api("/v1/me");
-    const linked = Boolean(next.res.ok && !next.data.needs_x_link);
-    const now = Date.now();
-    if (linked || now - lastLog > 15000) {
-      lastLog = now;
-      // #region agent log
-      fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"f4d107"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"D",location:"public/app.js:watchXLink",message:"x link poll",data:{ok:next.res.ok,linked,status:next.res.status},timestamp:Date.now()})}).catch(()=>{});
-      fetch("/v1/debug/x-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:"f4d107",runId:"post-fix",hypothesisId:"D",location:"public/app.js:watchXLink",message:"x link poll",data:{ok:next.res.ok,linked,status:next.res.status},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-    }
-    if (linked) location.reload();
+    if (next.res.ok && !next.data.needs_x_link) location.reload();
   };
   xLinkWatcherTimer = setInterval(tick, 2000);
   document.addEventListener("visibilitychange", () => {
