@@ -142,7 +142,7 @@
     renderAuthProfile(null);
     paintTelegramWarn(null);
     warnTitle.textContent = "Login X Diperlukan";
-    warnDesc.textContent = "Masuk dengan akun X untuk melihat siapa yang berhenti mengikuti.";
+    warnDesc.textContent = "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
     warnActionBtn.textContent = "Masuk dengan X";
     warnActionBtn.href = "/v1/auth/x/start?return_to=/profil";
     studioAuthWarn.hidden = false;
@@ -151,7 +151,7 @@
 
   function showNeedXLink() {
     warnTitle.textContent = "Tautkan Akun X Anda";
-    warnDesc.textContent = "Anda sedang login lewat Telegram. Tautkan akun X Anda terlebih dahulu untuk melihat jejak unfollow.";
+    warnDesc.textContent = "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
     warnActionBtn.textContent = "Tautkan Akun X Sekarang";
     warnActionBtn.href = "/";
     studioAuthWarn.hidden = false;

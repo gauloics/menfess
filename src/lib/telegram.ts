@@ -92,7 +92,7 @@ export async function sendBotGuidance(
 export async function sendXLoginButton(token: string, chatId: number, authorizeUrl: string) {
   const json = await botCall(token, "sendMessage", {
     chat_id: chatId,
-    text: "Ketuk tombol di bawah untuk masuk akun X di browser. Setelah selesai, buka form lagi.",
+    text: "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.",
     reply_markup: {
       inline_keyboard: [[{ text: "Masuk dengan X", url: authorizeUrl }]],
     },

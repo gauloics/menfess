@@ -8,6 +8,9 @@ if (tg?.initData) {
   tg.expand();
 }
 
+const X_LOGIN_HINT =
+  "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
+
 const pathBase = location.pathname.startsWith("/b/")
   ? decodeURIComponent(location.pathname.slice(3).split("/")[0])
   : new URLSearchParams(location.search).get("base");
@@ -102,7 +105,7 @@ function paintAuth() {
     });
     if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
-    $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a>`;
+    $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a><p class="meta" style="margin-top:0.6rem">${esc(X_LOGIN_HINT)}</p>`;
   }
 }
 
@@ -162,9 +165,7 @@ function paintLinkCard() {
   if ($("link-card")) $("link-card").open = needsX;
   if (needsX) {
     setLinkActions("need");
-    $("link-status").textContent = tg?.initData
-      ? "Ketuk Buka login X. Telegram membuka browser; masuk dengan X, lalu kembali ke Mini App."
-      : "Kirim dari Telegram hanya setelah akun X tertaut. Buka login X di browser, atau masukkan kode taut.";
+    $("link-status").textContent = X_LOGIN_HINT;
     $("claim-label").textContent = "Atau kode dari web (setelah masuk X)";
   } else if (me.data.channel === "x" && !hasTelegram) {
     setLinkActions("optional");
@@ -247,8 +248,7 @@ function openPendingXAuth() {
 function showXLinkReady() {
   hideModal("settings-pop");
   $("gate-title").textContent = "Buka login X";
-  $("gate-body").textContent =
-    "Ketuk Buka di browser. Tombol Google di halaman X membuka browser lain dan tidak kembali sendiri. Setelah login selesai, kembali ke jendela Telegram ini. Kalau halaman Google berhenti, masuk dengan kata sandi X.";
+  $("gate-body").textContent = X_LOGIN_HINT;
   $("gate-claim-wrap").hidden = false;
   $("gate-login").hidden = true;
   const openX = $("gate-open-x");
@@ -331,7 +331,7 @@ async function startTelegramXLink() {
     }
     pendingXAuthUrl = data.authorize_url;
     xLinkSentToChat = Boolean(data.sent_to_chat);
-    showFeedback("Ketuk Buka di browser pada jendela yang muncul.", true);
+    showFeedback(X_LOGIN_HINT, true);
     showXLinkReady();
   } catch {
     showFeedback("Terjadi kesalahan koneksi.", false);
@@ -369,17 +369,13 @@ function openGate() {
   login.href = loginHref();
   if (!authed) {
     $("gate-title").textContent = "Perlu akun X";
-    $("gate-body").textContent =
-      "Untuk mengirim menfess kamu harus masuk dengan akun X. Identitas tidak dipublikasikan.";
+    $("gate-body").textContent = X_LOGIN_HINT;
     claimWrap.hidden = true;
     login.hidden = false;
     openX.hidden = true;
   } else {
     $("gate-title").textContent = "Wajib Tautkan Akun X";
-    const contextText = pathBase ? "Untuk mengirim ke base ini," : "Untuk mengirim menfess dari Telegram,";
-    $("gate-body").textContent = tg?.initData
-      ? `${contextText} akun Telegram Anda harus ditautkan ke akun X. Ketuk Buka login X untuk melanjutkan.`
-      : "Pengguna Telegram wajib menautkan X. Buka login X di browser, atau masukkan kode taut 6 digit.";
+    $("gate-body").textContent = X_LOGIN_HINT;
     claimWrap.hidden = false;
     login.hidden = Boolean(tg?.initData);
     openX.hidden = !tg?.initData;
