@@ -97,6 +97,7 @@
       currentUser = data;
       if (typeof data.credits === "number") {
         currentCredits = data.credits;
+        refreshCreditDisplay();
       }
       renderAuthProfile(data);
       paintTelegramWarn(data);
@@ -168,16 +169,23 @@
   let unfollowPricing = null;
   let currentCredits = 0;
 
+  function refreshCreditDisplay() {
+    const creditHint = document.getElementById("user-credits-hint");
+    if (creditHint) {
+      creditHint.textContent = `Saldo Anda: ${currentCredits} Kredit`;
+    }
+    const toolbarCredits = document.getElementById("toolbar-credits-text");
+    if (toolbarCredits) {
+      toolbarCredits.textContent = `💎 ${currentCredits} Kredit (Topup)`;
+    }
+  }
+
   function updateUnfollowBtn(subscribed, pricing) {
     const creditHint = document.getElementById("user-credits-hint");
     if (creditHint) {
-      if (subscribed) {
-        creditHint.hidden = true;
-      } else {
-        creditHint.hidden = false;
-        creditHint.textContent = `Saldo Anda: ${currentCredits} Kredit`;
-      }
+      creditHint.hidden = Boolean(subscribed);
     }
+    refreshCreditDisplay();
 
     if (!unfollowSubBtn) return;
     if (subscribed) {
@@ -202,16 +210,17 @@
       const res = await fetch("/v1/analytics/overview");
       if (!res.ok) return;
       const data = await res.json();
-        if (typeof data.userCredits === "number") {
-          currentCredits = data.userCredits;
-        }
-        unfollowPricing = data.pricing;
-        updateUnfollowBtn(data.unfollowSubscribed, data.pricing);
-        renderUnfollowList(data.unfollows || []);
-      } catch (err) {
-        console.error("Unfollow list error:", err);
+      if (typeof data.userCredits === "number") {
+        currentCredits = data.userCredits;
+        refreshCreditDisplay();
       }
+      unfollowPricing = data.pricing;
+      updateUnfollowBtn(data.unfollowSubscribed, data.pricing);
+      renderUnfollowList(data.unfollows || []);
+    } catch (err) {
+      console.error("Unfollow list error:", err);
     }
+  }
 
   function renderUnfollowList(events) {
       if (!events || events.length === 0) {
@@ -536,6 +545,126 @@
       } finally {
         testNotifBtn.disabled = false;
         testNotifBtn.textContent = "⚡ Tes Notifikasi";
+      }
+    });
+
+    // Topup Modal Setup
+    const topupPop = document.getElementById("topup-pop");
+    const topupCode = document.getElementById("topup-code");
+    const topupPageLink = document.getElementById("topup-page-link");
+    const topupCopyBtn = document.getElementById("topup-copy-btn");
+    const topupPopMsg = document.getElementById("topup-pop-msg");
+    const topupPopClose = document.getElementById("topup-pop-close");
+    const topupClaimEmail = document.getElementById("topup-claim-email");
+    const topupClaimBtn = document.getElementById("topup-claim-btn");
+    const topupClaimMsg = document.getElementById("topup-claim-msg");
+
+    async function openTopupModal() {
+      if (!topupPop) return;
+      topupPop.hidden = false;
+      topupPop.classList.add("is-open");
+      if (topupCode) topupCode.textContent = "Membuat kode...";
+      if (topupPopMsg) {
+        topupPopMsg.textContent = "";
+        topupPopMsg.className = "msg";
+      }
+
+      try {
+        const res = await fetch("/v1/me/pay-code", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (topupPopMsg) {
+            topupPopMsg.className = "msg err";
+            topupPopMsg.textContent = data.message || "Gagal membuat kode bayar.";
+          }
+          return;
+        }
+        if (topupCode) topupCode.textContent = data.code;
+        if (topupPageLink && data.page_url) {
+          topupPageLink.href = data.page_url;
+        }
+      } catch {
+        if (topupPopMsg) {
+          topupPopMsg.className = "msg err";
+          topupPopMsg.textContent = "Terjadi kesalahan jaringan.";
+        }
+      }
+    }
+
+    function closeTopupModal() {
+      if (!topupPop) return;
+      topupPop.classList.remove("is-open");
+      topupPop.hidden = true;
+    }
+
+    topupPopClose?.addEventListener("click", closeTopupModal);
+    topupPop?.addEventListener("click", (e) => {
+      if (e.target === topupPop) closeTopupModal();
+    });
+
+    document.getElementById("quick-topup-btn")?.addEventListener("click", openTopupModal);
+    document.getElementById("toolbar-topup-btn")?.addEventListener("click", openTopupModal);
+
+    topupCopyBtn?.addEventListener("click", async () => {
+      const code = topupCode?.textContent?.trim();
+      if (!code || code === "MF-..." || code.startsWith("Membuat")) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        if (topupPopMsg) {
+          topupPopMsg.className = "msg ok";
+          topupPopMsg.textContent = "Kode berhasil disalin! Tempel di pesan dukungan Trakteer.";
+        }
+      } catch {
+        if (topupPopMsg) {
+          topupPopMsg.className = "msg err";
+          topupPopMsg.textContent = "Salin manual kode di atas.";
+        }
+      }
+    });
+
+    topupClaimBtn?.addEventListener("click", async () => {
+      const email = topupClaimEmail?.value?.trim();
+      if (!email) {
+        if (topupClaimMsg) {
+          topupClaimMsg.className = "msg err";
+          topupClaimMsg.textContent = "Masukkan email akun Trakteer Anda.";
+        }
+        return;
+      }
+      topupClaimBtn.disabled = true;
+      topupClaimBtn.textContent = "Mengecek...";
+      if (topupClaimMsg) topupClaimMsg.textContent = "";
+
+      try {
+        const res = await fetch("/v1/me/pay-claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (topupClaimMsg) {
+          topupClaimMsg.className = `msg ${res.ok && data.matched ? "ok" : "err"}`;
+          topupClaimMsg.textContent = data.message || (res.ok ? "Berhasil klaim!" : "Gagal klaim.");
+        }
+        if (res.ok && data.matched) {
+          const meRes = await fetch("/v1/me");
+          if (meRes.ok) {
+            const meData = await meRes.json();
+            if (typeof meData.credits === "number") {
+              currentCredits = meData.credits;
+              refreshCreditDisplay();
+              updateUnfollowBtn(false, unfollowPricing);
+            }
+          }
+        }
+      } catch {
+        if (topupClaimMsg) {
+          topupClaimMsg.className = "msg err";
+          topupClaimMsg.textContent = "Gagal menghubungi server.";
+        }
+      } finally {
+        topupClaimBtn.disabled = false;
+        topupClaimBtn.textContent = "Klaim";
       }
     });
 

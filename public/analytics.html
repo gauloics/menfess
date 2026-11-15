@@ -311,12 +311,11 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem;
-      flex-wrap: wrap;
-      margin-bottom: 1rem;
+      margin-bottom: 0.85rem;
     }
 
     .notif-header-info {
-      flex: 1 1 220px;
+      flex: 1;
       min-width: 0;
     }
 
@@ -653,17 +652,17 @@
       gap: 0.25rem;
     }
 
-    /* Telegram Mini App & Mobile Responsiveness (< 480px) */
-    @media (max-width: 480px) {
+    /* Telegram Mini App & Mobile Responsiveness (< 680px) */
+    @media (max-width: 680px) {
       .notif-header {
         flex-direction: column;
-        align-items: stretch;
-        gap: 0.65rem;
+        align-items: flex-start;
+        gap: 0.5rem;
       }
 
       .notif-test-btn {
-        width: 100%;
-        justify-content: center;
+        align-self: flex-start;
+        margin-top: 0.15rem;
       }
 
       .channel-option {
@@ -738,6 +737,9 @@
       </a>
 
       <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <button type="button" class="btn-ghost btn-sm" id="toolbar-topup-btn" title="Isi kredit via Trakteer">
+          <span id="toolbar-credits-text">⚡ Topup Kredit</span>
+        </button>
         <button type="button" class="btn-ghost btn-sm" id="sync-btn" title="Perbarui data dari X">
           <span id="sync-icon">🔄</span>
           <span id="sync-text">Perbarui daftar</span>
@@ -908,22 +910,57 @@
       <div class="card">
         <div class="card-header-row">
           <div>
-            <h3 style="margin: 0; font-size: 1.05rem;">Berhenti mengikuti</h3>
-            <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim ke webhook aplikasi
-              ini. Tiap event ditagih ke aplikasi, bukan dari pembacaan daftar pengikut.</p>
-            <p class="meta" style="margin: 0.4rem 0 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
+            <h3 style="margin: 0; font-size: 1.05rem;">Unfoll Tracker</h3>
+            <p class="meta" style="margin: 0.2rem 0 0;">Daftar akun yang berhenti mengikuti Anda di X secara real-time via webhook.</p>
+            <p class="meta" style="margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
               🔒 <em>Penyanggahan: Informasi unfollow ini hanya untuk keperluan pribadi. Dilarang menyalahgunakan data ini untuk menyerang pengguna lain sesuai Peraturan X.</em>
             </p>
           </div>
-          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem;">
             <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>
-            <span id="user-credits-hint" class="meta" style="font-size: 0.75rem;" hidden></span>
+            <div style="display: flex; align-items: center; gap: 0.45rem;">
+              <span id="user-credits-hint" class="meta" style="font-size: 0.78rem;" hidden></span>
+              <button type="button" class="btn-ghost btn-sm" id="quick-topup-btn" style="padding: 0.15rem 0.5rem; font-size: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-pill);">+ Isi Kredit</button>
+            </div>
           </div>
         </div>
         <div id="unfollow-list" style="margin-top: 1rem;"></div>
       </div>
     </div>
   </main>
+
+  <!-- Quick Topup Modal Dialog -->
+  <div id="topup-pop" class="gate" hidden>
+    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="topup-pop-title" style="max-width: 440px; width: 95%;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+        <h2 id="topup-pop-title" style="margin: 0; font-size: 1.15rem;">Isi Kredit Menfess</h2>
+        <button type="button" class="btn-ghost btn-sm" id="topup-pop-close" style="padding: 0.2rem 0.5rem; font-size: 0.9rem;">✕</button>
+      </div>
+      <p class="meta" style="margin: 0.2rem 0 0.75rem; font-size: 0.82rem;">
+        Tempelkan kode bayar ini di <strong>pesan dukungan Trakteer</strong> sebelum membayar:
+      </p>
+      <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--surface-2); padding: 0.65rem 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--line); margin-bottom: 0.75rem;">
+        <code id="topup-code" style="font-family: var(--mono); font-size: 1.15rem; font-weight: 700; color: var(--accent); flex: 1;">MF-...</code>
+        <button type="button" class="btn btn-sm" id="topup-copy-btn">Salin</button>
+      </div>
+      <p id="topup-pop-msg" class="msg" style="margin-bottom: 0.75rem; font-size: 0.82rem;"></p>
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+        <a class="btn" id="topup-page-link" href="#" target="_blank" rel="noopener noreferrer" style="flex: 1; text-align: center;">Buka Trakteer ↗</a>
+      </div>
+
+      <details style="margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.65rem;">
+        <summary style="font-size: 0.82rem; cursor: pointer; color: var(--muted);">Lupa menempel kode? Klaim via email</summary>
+        <p class="meta" style="margin: 0.35rem 0 0.5rem; font-size: 0.76rem;">
+          Hanya donasi Trakteer yang login dan mencentang email yang dapat diklaim manual.
+        </p>
+        <div style="display: flex; gap: 0.4rem; margin-top: 0.4rem;">
+          <input id="topup-claim-email" type="email" placeholder="email@trakteer.id" style="flex: 1; padding: 0.4rem 0.65rem; font-size: 0.82rem;" />
+          <button type="button" class="btn btn-sm" id="topup-claim-btn">Klaim</button>
+        </div>
+        <p id="topup-claim-msg" class="msg" style="margin-top: 0.4rem; font-size: 0.8rem;"></p>
+      </details>
+    </div>
+  </div>
 
   <script src="/analytics.js"></script>
 </body>
