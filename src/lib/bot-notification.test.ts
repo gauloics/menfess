@@ -30,6 +30,8 @@ test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowe
 
   const unknownMsg = formatUnfollowMessage({});
   assert.match(unknownMsg, /Seseorang/);
+  assert.match(unknownMsg, /Catatan Privasi & Aturan X/);
+  assert.match(unknownMsg, /Dilarang keras/);
 });
 
 test("sendXDirectMessage handles success and failure HTTP responses", async () => {

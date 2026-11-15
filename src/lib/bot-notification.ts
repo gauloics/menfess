@@ -133,7 +133,7 @@ export async function checkUserFollowsBot(
 }
 
 /**
- * Formats a clean, readable unfollow alert message.
+ * Formats a clean, readable unfollow alert message with privacy & X rules disclaimer.
  */
 export function formatUnfollowMessage(unfollow: UnfollowNotificationTarget): string {
   const handle = unfollow.username ? `@${unfollow.username.replace(/^@/, "")}` : "";
@@ -141,7 +141,12 @@ export function formatUnfollowMessage(unfollow: UnfollowNotificationTarget): str
   const mutualBadge = unfollow.isMutual ? " [Mutual]" : "";
   const link = unfollow.username ? `\nhttps://x.com/${unfollow.username.replace(/^@/, "")}` : "";
 
-  return `🔔 Notifikasi Unfollower X\n\nAkun ${displayName}${mutualBadge} telah berhenti mengikuti akun Anda di X.${link}`;
+  return (
+    `🔔 Notifikasi Unfollower X\n\n` +
+    `Akun ${displayName}${mutualBadge} telah berhenti mengikuti akun Anda di X.${link}\n\n` +
+    `⚠️ Catatan Privasi & Aturan X:\n` +
+    `Informasi ini hanya untuk catatan pribadi Anda. Dilarang keras menggunakan informasi ini untuk menyerang, melecehkan, atau merundung pengguna tersebut karena menyalahi Peraturan X.`
+  );
 }
 
 /**

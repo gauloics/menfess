@@ -689,6 +689,39 @@
         display: block;
       }
     }
+
+    .unfollow-price-badge {
+      margin-left: 6px;
+      font-weight: 750;
+      background: #0b0f17;
+      color: #f8fafc;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 0.82em;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      vertical-align: middle;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .unfollow-price-badge .strike-price {
+      color: #94a3b8;
+      text-decoration: line-through;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+
+    .unfollow-price-badge .active-price {
+      color: #fbbf24;
+      font-weight: 750;
+    }
+
+    .unfollow-price-badge .free-price {
+      color: #34d399;
+      font-weight: 750;
+    }
   </style>
 </head>
 
@@ -878,6 +911,9 @@
             <h3 style="margin: 0; font-size: 1.05rem;">Berhenti mengikuti</h3>
             <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim ke webhook aplikasi
               ini. Tiap event ditagih ke aplikasi, bukan dari pembacaan daftar pengikut.</p>
+            <p class="meta" style="margin: 0.4rem 0 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
+              🔒 <em>Penyanggahan: Informasi unfollow ini hanya untuk keperluan pribadi. Dilarang menyalahgunakan data ini untuk menyerang pengguna lain sesuai Peraturan X.</em>
+            </p>
           </div>
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
             <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>

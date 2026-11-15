@@ -189,11 +189,11 @@
     if (!pricing || pricing.tier === "discount") {
       const cost = pricing ? pricing.cost : 10;
       const strike = pricing ? pricing.strikeCost : 24;
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span style="margin-left: 6px; font-weight: 700; background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 2px 7px; border-radius: 999px; font-size: 0.82em;"><s style="opacity: 0.65; margin-right: 3px;">${strike}</s> ${cost} Kredit</span>`;
+      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><s class="strike-price">${strike}</s><span class="active-price">${cost} Kredit</span></span>`;
     } else if (pricing.tier === "free") {
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span style="margin-left: 6px; font-weight: 700; background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 2px 7px; border-radius: 999px; font-size: 0.82em;">Gratis</span>`;
+      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><span class="free-price">Gratis</span></span>`;
     } else {
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span style="margin-left: 6px; font-weight: 700; background: rgba(255, 255, 255, 0.12); color: var(--ink); padding: 2px 7px; border-radius: 999px; font-size: 0.82em;">${pricing.cost} Kredit</span>`;
+      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><span class="active-price">${pricing.cost} Kredit</span></span>`;
     }
   }
 
