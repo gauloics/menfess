@@ -30,6 +30,7 @@ import { globalBotView } from "../lib/global-bot.js";
 import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
+import { getUnfollowPricingTier, setUnfollowPricingTier, type UnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
@@ -312,7 +313,7 @@ admin.post("/submissions/:id/notify", async (c) => {
   const message =
     result === "no_admin"
       ? "Chat Telegram admin belum tertaut. Buat kode chat, lalu kirim /chat KODE ke bot."
-        : result === "no_bot"
+      : result === "no_bot"
         ? "Bot Telegram global belum dipasang."
         : result === "auto"
           ? "Base ini masih posting otomatis."
@@ -367,9 +368,9 @@ admin.get("/filter-rules", async (c) => {
   const baseId = c.req.query("base_id");
   const rows = baseId
     ? await db
-        .select()
-        .from(filterRules)
-        .where(and(eq(filterRules.baseId, baseId)))
+      .select()
+      .from(filterRules)
+      .where(and(eq(filterRules.baseId, baseId)))
     : await db.select().from(filterRules);
   const global = await db.select().from(filterRules).where(eq(filterRules.scope, "global"));
   const combined = baseId ? [...global, ...rows.filter((r) => r.scope === "base")] : rows;
@@ -452,17 +453,17 @@ admin.get("/bases/:id/submissions", async (c) => {
   if (!base) throw new ApiError("BASE_NOT_FOUND");
   const rows = status
     ? await db
-        .select()
-        .from(submissions)
-        .where(and(eq(submissions.baseId, id), eq(submissions.status, status as never)))
-        .orderBy(desc(submissions.createdAt))
-        .limit(100)
+      .select()
+      .from(submissions)
+      .where(and(eq(submissions.baseId, id), eq(submissions.status, status as never)))
+      .orderBy(desc(submissions.createdAt))
+      .limit(100)
     : await db
-        .select()
-        .from(submissions)
-        .where(eq(submissions.baseId, id))
-        .orderBy(desc(submissions.createdAt))
-        .limit(100);
+      .select()
+      .from(submissions)
+      .where(eq(submissions.baseId, id))
+      .orderBy(desc(submissions.createdAt))
+      .limit(100);
   return c.json({
     ok: true,
     submissions: rows.map((s) => ({
@@ -553,6 +554,7 @@ admin.get("/settings", async (c) => {
     ok: true,
     unlink_grace_hours: await unlinkGraceHours(),
     follow_cache_days: await followCacheDays(),
+    unfollow_pricing_tier: await getUnfollowPricingTier(),
   });
 });
 
@@ -561,15 +563,25 @@ admin.put("/settings", async (c) => {
     .object({
       unlink_grace_hours: z.number().int().min(1).max(720).optional(),
       follow_cache_days: z.number().int().min(1).max(365).optional(),
+      unfollow_pricing_tier: z.enum(["free", "discount", "full"]).optional(),
     })
     .parse(await c.req.json());
-  if (body.unlink_grace_hours == null && body.follow_cache_days == null) {
-    throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
-  }
-  const hours = body.unlink_grace_hours == null ? await unlinkGraceHours() : await setUnlinkGraceHours(body.unlink_grace_hours);
-  const days = body.follow_cache_days == null ? await followCacheDays() : await setFollowCacheDays(body.follow_cache_days);
-  return c.json({ ok: true, unlink_grace_hours: hours, follow_cache_days: days });
-});
+    if (body.unlink_grace_hours == null && body.follow_cache_days == null && body.unfollow_pricing_tier == null) {
+      throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
+    }
+    const hours = body.unlink_grace_hours == null ? await unlinkGraceHours() : await setUnlinkGraceHours(body.unlink_grace_hours);
+    const days = body.follow_cache_days == null ? await followCacheDays() : await setFollowCacheDays(body.follow_cache_days);
+    const unfollowTier =
+      body.unfollow_pricing_tier == null
+        ? await getUnfollowPricingTier()
+        : await setUnfollowPricingTier(body.unfollow_pricing_tier);
+    return c.json({
+      ok: true,
+      unlink_grace_hours: hours,
+      follow_cache_days: days,
+      unfollow_pricing_tier: unfollowTier,
+    });
+  });
 
 admin.get("/trakteer/history", async (c) => {
   const rows = await listTrakteerHistory(25);

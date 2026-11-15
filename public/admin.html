@@ -95,6 +95,27 @@
           <p id="credit-msg" class="msg"></p>
         </details>
 
+        <details class="settings-item" id="unfollow-pricing-card">
+          <summary>Tarif Langganan Unfollow</summary>
+          <p class="meta" style="margin-top: 0.4rem">Atur skema biaya kredit bagi pengguna yang mendaftarkan webhook jejak unfollow di halaman profil.</p>
+          <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.45rem;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
+              <input type="radio" name="unfollow-tier" value="free" />
+              <span>Gratis (Terbatas) <strong style="color: #10b981; font-size: 0.8rem;">(0 Kredit)</strong></span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
+              <input type="radio" name="unfollow-tier" value="discount" />
+              <span>Diskon <strong style="color: #f59e0b; font-size: 0.8rem;">(<s>24</s> 10 Kredit)</strong></span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
+              <input type="radio" name="unfollow-tier" value="full" />
+              <span>Full Price <strong style="color: var(--ink); font-size: 0.8rem;">(24 Kredit)</strong></span>
+            </label>
+          </div>
+          <button type="button" id="unfollow-pricing-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan tarif</button>
+          <p id="unfollow-pricing-msg" class="msg"></p>
+        </details>
+
         <details class="settings-item" id="unlink-card">
           <summary>Jeda ganti tautan</summary>
           <p class="meta" style="margin-top: 0.4rem">Jam sampai akun yang dilepas benar-benar terpisah. Dalam jeda itu, pihak yang dilepas masih bisa membatalkan. Kredit tidak ikut pindah.</p>

@@ -611,9 +611,20 @@
     }
 
     @keyframes pulseAnimation {
-      0% { transform: scale(0.9); opacity: 0.6; }
-      50% { transform: scale(1.3); opacity: 1; }
-      100% { transform: scale(0.9); opacity: 0.6; }
+      0% {
+        transform: scale(0.9);
+        opacity: 0.6;
+      }
+
+      50% {
+        transform: scale(1.3);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(0.9);
+        opacity: 0.6;
+      }
     }
 
     .bot-verified-banner {
@@ -836,12 +847,14 @@
                 <p>Kirim 1 pesan pembuka ke bot di X. Status otomatis terverifikasi begitu Anda kembali.</p>
               </div>
             </div>
-            <a id="bot-dm-link" class="btn btn-sm bot-connect-btn" href="https://x.com" target="_blank" rel="noopener noreferrer">
+            <a id="bot-dm-link" class="btn btn-sm bot-connect-btn" href="https://x.com" target="_blank"
+              rel="noopener noreferrer">
               Hubungkan Bot X ↗
             </a>
           </div>
           <div class="bot-connect-footer">
-            <span class="bot-connect-sub">Belum follow bot? <a id="bot-follow-link" href="https://x.com" target="_blank" rel="noopener noreferrer">Follow @bot ↗</a></span>
+            <span class="bot-connect-sub">Belum follow bot? <a id="bot-follow-link" href="https://x.com" target="_blank"
+                rel="noopener noreferrer">Follow @bot ↗</a></span>
             <span id="bot-auto-check-hint" class="bot-auto-hint" hidden>
               <span class="pulse-dot"></span> Mengecek pesan otomatis...
             </span>
@@ -854,7 +867,8 @@
             <span class="chip-status-ok">● Bot X Terhubung (Siap)</span>
             <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
           </div>
-          <button type="button" class="btn-ghost btn-sm" id="recheck-optin-btn" style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Cek Ulang</button>
+          <button type="button" class="btn-ghost btn-sm" id="recheck-optin-btn"
+            style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Cek Ulang</button>
         </div>
       </div>
 
@@ -865,7 +879,10 @@
             <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim ke webhook aplikasi
               ini. Tiap event ditagih ke aplikasi, bukan dari pembacaan daftar pengikut.</p>
           </div>
-          <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+            <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>
+            <span id="user-credits-hint" class="meta" style="font-size: 0.75rem;" hidden></span>
+          </div>
         </div>
         <div id="unfollow-list" style="margin-top: 1rem;"></div>
       </div>

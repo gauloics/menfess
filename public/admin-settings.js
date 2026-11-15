@@ -80,6 +80,10 @@ export function initSettingsModule(onDataChanged) {
     const { res, data } = await api("/v1/admin/settings");
     if (res.ok && $("unlink-hours")) $("unlink-hours").value = String(data.unlink_grace_hours ?? 72);
     if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
+    if (res.ok && data.unfollow_pricing_tier) {
+      const radio = document.querySelector(`input[name="unfollow-tier"][value="${data.unfollow_pricing_tier}"]`);
+      if (radio) radio.checked = true;
+    }
   });
 
   $("admin-settings-close")?.addEventListener("click", () => {
@@ -114,6 +118,26 @@ export function initSettingsModule(onDataChanged) {
       $("unlink-msg").className = `msg ${res.ok ? "ok" : "err"}`;
       $("unlink-msg").textContent = res.ok
         ? `Jeda disimpan: ${data.unlink_grace_hours} jam.`
+        : data.message || "Gagal menyimpan.";
+    }
+  });
+
+  $("unfollow-pricing-save")?.addEventListener("click", async () => {
+    const selected = document.querySelector('input[name="unfollow-tier"]:checked')?.value;
+    if (!selected) return;
+    const { res, data } = await api("/v1/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ unfollow_pricing_tier: selected }),
+    });
+    if ($("unfollow-pricing-msg")) {
+      $("unfollow-pricing-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+      const labels = {
+        free: "Gratis (Terbatas) [0 Kredit]",
+        discount: "Diskon [10 Kredit (Coret 24)]",
+        full: "Full Price [24 Kredit]",
+      };
+      $("unfollow-pricing-msg").textContent = res.ok
+        ? `Tarif disimpan: ${labels[data.unfollow_pricing_tier] || data.unfollow_pricing_tier}.`
         : data.message || "Gagal menyimpan.";
     }
   });

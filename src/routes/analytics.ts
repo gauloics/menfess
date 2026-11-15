@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { accounts, senders } from "../db/schema.js";
 import { env } from "../env.js";
+import { ensureAccount } from "../lib/accounts.js";
 import { checkUserFollowsBot, checkUserSentDm, sendTestNotification } from "../lib/bot-notification.js";
 import { requireSender } from "../lib/auth.js";
 import {
@@ -15,6 +16,7 @@ import {
 } from "../lib/creator-analytics.js";
 import { ApiError } from "../lib/errors.js";
 import { liveSenderXAccess } from "../lib/sender-x.js";
+import { getUnfollowPricingDetails, getUnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
 
 export const analytics = new Hono();
@@ -27,9 +29,21 @@ analytics.get("/overview", requireSender, async (c) => {
   const resolved = await resolveCreatorXSender(actor.senderId);
   const subscriptionId = await unfollowSubscriptionId(resolved.credentials.xUserId);
 
+  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
+  let userCredits = 0;
+  if (sender) {
+    const { account } = await ensureAccount(sender);
+    userCredits = account.credits;
+  }
+
+  const tier = await getUnfollowPricingTier();
+  const pricing = getUnfollowPricingDetails(tier);
+
   return c.json({
     ok: true,
     unfollowSubscribed: Boolean(subscriptionId),
+    pricing,
+    userCredits,
     unfollows: followerEvents.events.filter((e) => e.eventType === "unfollow"),
     unfollowStats: {
       recentUnfollows: followerEvents.totalUnfollows,
@@ -57,11 +71,64 @@ analytics.get("/unfollows", requireSender, async (c) => {
 analytics.post("/unfollow-subscription", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
+  if (!sender) throw new ApiError("AUTH_INVALID");
+  const { account } = await ensureAccount(sender);
+
   const resolved = await resolveCreatorXSender(actor.senderId);
+  const existingSubId = await unfollowSubscriptionId(resolved.credentials.xUserId);
+  if (existingSubId) {
+    return c.json({
+      ok: true,
+      subscription_id: existingSubId,
+      already: true,
+      cost: 0,
+      credits: account.credits,
+    });
+  }
+
+  const tier = await getUnfollowPricingTier();
+  const { cost } = getUnfollowPricingDetails(tier);
+
+  let debited = false;
+  if (cost > 0) {
+    const [updated] = await db
+      .update(accounts)
+      .set({ credits: sql`${accounts.credits} - ${cost}` })
+      .where(and(eq(accounts.id, account.id), gte(accounts.credits, cost)))
+      .returning({ id: accounts.id, credits: accounts.credits });
+
+    if (!updated) {
+      throw new ApiError("INSUFFICIENT_CREDITS", {
+        message: `Kredit tidak cukup. Membutuhkan ${cost} kredit untuk mendaftarkan jejak unfollow. Saldo Anda: ${account.credits} kredit.`,
+      });
+    }
+    debited = true;
+  }
+
   const userToken = await liveSenderXAccess(resolved.senderId);
   const result = await subscribeUnfollow({ xUserId: resolved.credentials.xUserId, userToken });
-  if (!result.ok) throw new ApiError("UNAVAILABLE", { message: result.message });
-  return c.json({ ok: true, subscription_id: result.subscriptionId, already: result.already });
+
+  if (!result.ok) {
+    if (debited && cost > 0) {
+      await db
+        .update(accounts)
+        .set({ credits: sql`${accounts.credits} + ${cost}` })
+        .where(eq(accounts.id, account.id));
+    }
+    throw new ApiError("UNAVAILABLE", { message: result.message });
+  }
+
+  const [currentAcc] = await db.select({ credits: accounts.credits }).from(accounts).where(eq(accounts.id, account.id)).limit(1);
+
+  return c.json({
+    ok: true,
+    subscription_id: result.subscriptionId,
+    already: result.already,
+    cost,
+    credits: currentAcc?.credits ?? account.credits,
+  });
 });
 
 /**
