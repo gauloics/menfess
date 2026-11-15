@@ -169,6 +169,21 @@
   let unfollowPricing = null;
   let currentCredits = 0;
 
+  const channelLabels = {
+    none: "Nonaktif",
+    telegram: "Telegram Saja",
+    x_dm: "Bot X DM",
+    both: "Telegram & X DM",
+  };
+
+  function updateNotifSummary(channel) {
+    const summary = document.getElementById("notif-active-summary");
+    if (summary) {
+      summary.textContent = channelLabels[channel] || "Nonaktif";
+      summary.style.color = channel === "none" ? "var(--muted)" : "var(--accent)";
+    }
+  }
+
   function refreshCreditDisplay() {
     const creditHint = document.getElementById("user-credits-hint");
     if (creditHint) {
@@ -184,6 +199,13 @@
     const creditHint = document.getElementById("user-credits-hint");
     if (creditHint) {
       creditHint.hidden = Boolean(subscribed);
+    }
+    const notifDetails = document.getElementById("notif-settings-details");
+    if (notifDetails) {
+      notifDetails.hidden = !subscribed;
+      if (!subscribed) {
+        notifDetails.open = false;
+      }
     }
     refreshCreditDisplay();
 
@@ -354,6 +376,7 @@
         channelRadios.forEach((r) => {
           r.checked = r.value === activeChannel;
         });
+        updateNotifSummary(activeChannel);
 
         // 2. Telegram status
         if (data.telegramLinked) {
@@ -473,6 +496,7 @@
       radio.addEventListener("change", async (e) => {
         const selected = e.target.value;
         toggleBotOptinPanel(selected);
+        updateNotifSummary(selected);
 
         try {
           const res = await fetch("/v1/analytics/notifications", {

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db/index.js";
@@ -8,12 +8,15 @@ import {
   admins,
   baseCredentials,
   bases,
+  creatorNotificationSettings,
   filterRules,
   oauthStates,
   payCodes,
   senderBaseBans,
   senders,
+  senderXCredentials,
   submissions,
+  trakteerOrders,
 } from "../db/schema.js";
 import { lookupBaseProfile } from "../lib/admin-x.js";
 import { accountSenderIds, ensureAccount } from "../lib/accounts.js";
@@ -32,6 +35,7 @@ import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
 import { getUnfollowPricingTier, setUnfollowPricingTier, type UnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
+import { calculatePagination, formatUserCrmItem } from "../lib/admin-crm.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -539,13 +543,70 @@ admin.delete("/bases/:id/bans/:senderId", async (c) => {
 });
 
 admin.post("/bans/platform", async (c) => {
-  const body = z.object({ sender_id: z.string().uuid(), reason: z.string().optional() }).parse(await c.req.json());
-  const [target] = await db.select().from(senders).where(eq(senders.id, body.sender_id)).limit(1);
-  const ids = target ? await accountSenderIds((await ensureAccount(target)).account.id) : [body.sender_id];
-  await db
-    .update(senders)
-    .set({ bannedAt: new Date(), banReason: body.reason })
-    .where(inArray(senders.id, ids));
+  const body = z
+    .object({
+      sender_id: z.string().uuid().optional(),
+      account_id: z.string().uuid().optional(),
+      reason: z.string().optional(),
+    })
+    .parse(await c.req.json());
+
+  let ids: string[] = [];
+  if (body.account_id) {
+    ids = await accountSenderIds(body.account_id);
+  } else if (body.sender_id) {
+    const [target] = await db.select().from(senders).where(eq(senders.id, body.sender_id)).limit(1);
+    ids = target ? await accountSenderIds((await ensureAccount(target)).account.id) : [body.sender_id];
+  } else {
+    throw new ApiError("BODY_REQUIRED", { message: "Harus menyertakan sender_id atau account_id." });
+  }
+
+  if (ids.length > 0) {
+    await db
+      .update(senders)
+      .set({ bannedAt: new Date(), banReason: body.reason ?? null })
+      .where(inArray(senders.id, ids));
+  }
+  return c.json({ ok: true });
+});
+
+admin.post("/bans/platform/unban", async (c) => {
+  const body = z
+    .object({
+      sender_id: z.string().uuid().optional(),
+      account_id: z.string().uuid().optional(),
+    })
+    .parse(await c.req.json().catch(() => ({})));
+
+  let ids: string[] = [];
+  if (body.account_id) {
+    ids = await accountSenderIds(body.account_id);
+  } else if (body.sender_id) {
+    const [target] = await db.select().from(senders).where(eq(senders.id, body.sender_id)).limit(1);
+    ids = target ? await accountSenderIds((await ensureAccount(target)).account.id) : [body.sender_id];
+  } else {
+    throw new ApiError("BODY_REQUIRED", { message: "Harus menyertakan sender_id atau account_id." });
+  }
+
+  if (ids.length > 0) {
+    await db
+      .update(senders)
+      .set({ bannedAt: null, banReason: null })
+      .where(inArray(senders.id, ids));
+  }
+  return c.json({ ok: true });
+});
+
+admin.delete("/bans/platform/:senderId", async (c) => {
+  const senderId = c.req.param("senderId");
+  const [target] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  const ids = target ? await accountSenderIds((await ensureAccount(target)).account.id) : [senderId];
+  if (ids.length > 0) {
+    await db
+      .update(senders)
+      .set({ bannedAt: null, banReason: null })
+      .where(inArray(senders.id, ids));
+  }
   return c.json({ ok: true });
 });
 
@@ -694,6 +755,232 @@ admin.post("/accounts/credit", async (c) => {
   }
 
   return c.json({ ok: true, account_id: updated.id, credits: updated.credits });
+});
+
+admin.get("/users/stats", async (c) => {
+  const [totalAccountsRes] = await db.select({ val: count() }).from(accounts);
+  const [totalSendersRes] = await db.select({ val: count() }).from(senders);
+  const [totalCreditsRes] = await db
+    .select({ val: sql<number>`coalesce(sum(${accounts.credits}), 0)` })
+    .from(accounts);
+  const [totalSubmissionsRes] = await db.select({ val: count() }).from(submissions);
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [activeUsersRes] = await db
+    .select({
+      val: sql<number>`count(distinct coalesce(${senders.accountId}, ${senders.id}))`,
+    })
+    .from(senders)
+    .where(
+      or(
+        gte(senders.createdAt, sevenDaysAgo),
+        inArray(
+          senders.id,
+          db
+            .select({ senderId: submissions.senderId })
+            .from(submissions)
+            .where(gte(submissions.createdAt, sevenDaysAgo)),
+        ),
+      ),
+    );
+
+  const [unfollowSubsRes] = await db
+    .select({
+      val: sql<number>`count(distinct coalesce(${senders.accountId}, ${senders.id}))`,
+    })
+    .from(creatorNotificationSettings)
+    .innerJoin(senders, eq(senders.id, creatorNotificationSettings.senderId))
+    .where(ne(creatorNotificationSettings.channel, "none"));
+
+  return c.json({
+    ok: true,
+    stats: {
+      total_accounts: Number(totalAccountsRes?.val ?? 0),
+      total_senders: Number(totalSendersRes?.val ?? 0),
+      active_users_7d: Number(activeUsersRes?.val ?? 0),
+      unfollow_subscribers: Number(unfollowSubsRes?.val ?? 0),
+      circulating_credits: Number(totalCreditsRes?.val ?? 0),
+      total_submissions: Number(totalSubmissionsRes?.val ?? 0),
+    },
+  });
+});
+
+admin.get("/users", async (c) => {
+  const q = c.req.query("q")?.trim();
+  const channel = c.req.query("channel")?.trim().toLowerCase();
+  const unfollow = c.req.query("unfollow")?.trim().toLowerCase();
+  const pagination = calculatePagination(
+    0, // updated after total query
+    Number(c.req.query("page") || 1),
+    Number(c.req.query("limit") || 25),
+  );
+  const { page, limit, offset } = pagination;
+
+  const conditions = [];
+
+  if (q) {
+    const isUuid = UUID_REGEX.test(q);
+    const searchPattern = `%${q.replace(/^@/, "")}%`;
+
+    const matchingSendersSubquery = db
+      .select({ accountId: senders.accountId })
+      .from(senders)
+      .where(
+        or(
+          ilike(senders.handle, searchPattern),
+          ilike(senders.displayName, searchPattern),
+          eq(senders.platformSubject, q),
+          isUuid ? eq(senders.id, q) : undefined,
+        ),
+      );
+
+    if (isUuid) {
+      conditions.push(or(eq(accounts.id, q), inArray(accounts.id, matchingSendersSubquery)));
+    } else {
+      conditions.push(inArray(accounts.id, matchingSendersSubquery));
+    }
+  }
+
+  if (channel === "x") {
+    const xSenders = db
+      .select({ accountId: senders.accountId })
+      .from(senders)
+      .where(eq(senders.channel, "x"));
+    conditions.push(inArray(accounts.id, xSenders));
+  } else if (channel === "telegram") {
+    const tgSenders = db
+      .select({ accountId: senders.accountId })
+      .from(senders)
+      .where(eq(senders.channel, "telegram"));
+    conditions.push(or(inArray(accounts.id, tgSenders), sql`${accounts.profileTelegramChatId} IS NOT NULL`));
+  }
+
+  if (unfollow === "subscribed") {
+    const subscribedSenders = db
+      .select({ accountId: senders.accountId })
+      .from(senders)
+      .innerJoin(creatorNotificationSettings, eq(creatorNotificationSettings.senderId, senders.id))
+      .where(ne(creatorNotificationSettings.channel, "none"));
+    conditions.push(inArray(accounts.id, subscribedSenders));
+  } else if (unfollow === "unsubscribed") {
+    const subscribedSenders = db
+      .select({ accountId: senders.accountId })
+      .from(senders)
+      .innerJoin(creatorNotificationSettings, eq(creatorNotificationSettings.senderId, senders.id))
+      .where(ne(creatorNotificationSettings.channel, "none"));
+    conditions.push(sql`${accounts.id} NOT IN (${subscribedSenders})`);
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [totalRes] = await db
+    .select({ val: count() })
+    .from(accounts)
+    .where(whereClause);
+  const total = Number(totalRes?.val ?? 0);
+
+  const accountRows = await db
+    .select()
+    .from(accounts)
+    .where(whereClause)
+    .orderBy(desc(accounts.createdAt))
+    .limit(limit)
+    .offset(offset);
+
+  const accountIds = accountRows.map((a) => a.id);
+
+  if (accountIds.length === 0) {
+    return c.json({
+      ok: true,
+      users: [],
+      total,
+      page,
+      limit,
+      total_pages: Math.max(1, Math.ceil(total / limit)),
+    });
+  }
+
+  const senderRows = await db
+    .select()
+    .from(senders)
+    .where(inArray(senders.accountId, accountIds))
+    .orderBy(desc(senders.createdAt));
+
+  const senderIds = senderRows.map((s) => s.id);
+
+  const notifRows =
+    senderIds.length > 0
+      ? await db
+          .select()
+          .from(creatorNotificationSettings)
+          .where(inArray(creatorNotificationSettings.senderId, senderIds))
+      : [];
+  const notifMap = new Map(notifRows.map((n) => [n.senderId, n]));
+
+  const credRows =
+    senderIds.length > 0
+      ? await db
+          .select({ senderId: senderXCredentials.senderId, xUsername: senderXCredentials.xUsername })
+          .from(senderXCredentials)
+          .where(inArray(senderXCredentials.senderId, senderIds))
+      : [];
+  const credMap = new Map(credRows.map((cr) => [cr.senderId, cr]));
+
+  const subStats =
+    senderIds.length > 0
+      ? await db
+          .select({
+            senderId: submissions.senderId,
+            count: count(),
+            lastSubmission: sql<Date | null>`max(${submissions.createdAt})`,
+          })
+          .from(submissions)
+          .where(inArray(submissions.senderId, senderIds))
+          .groupBy(submissions.senderId)
+      : [];
+  const subMap = new Map(subStats.map((s) => [s.senderId, s]));
+
+  const tipStats = await db
+    .select({
+      accountId: trakteerOrders.accountId,
+      count: count(),
+      totalCredits: sql<number>`coalesce(sum(${trakteerOrders.credits}), 0)`,
+    })
+    .from(trakteerOrders)
+    .where(inArray(trakteerOrders.accountId, accountIds))
+    .groupBy(trakteerOrders.accountId);
+  const tipMap = new Map(tipStats.map((t) => [t.accountId, t]));
+
+  const sendersByAccount = new Map<string, typeof senderRows>();
+  for (const s of senderRows) {
+    if (!s.accountId) continue;
+    const list = sendersByAccount.get(s.accountId) || [];
+    list.push(s);
+    sendersByAccount.set(s.accountId, list);
+  }
+
+  const users = accountRows.map((acc) => {
+    const userSenders = sendersByAccount.get(acc.id) || [];
+    return formatUserCrmItem(
+      acc,
+      userSenders,
+      notifMap,
+      credMap,
+      subMap,
+      tipMap.get(acc.id),
+    );
+  });
+
+  const finalPagination = calculatePagination(total, page, limit);
+
+  return c.json({
+    ok: true,
+    users,
+    total,
+    page: finalPagination.page,
+    limit: finalPagination.limit,
+    total_pages: finalPagination.totalPages,
+  });
 });
 
 

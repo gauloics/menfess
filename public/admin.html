@@ -17,6 +17,7 @@
         </div>
         <div class="admin-actions-bar">
           <a class="btn-ghost btn-sm" href="/">🌐 Form Publik</a>
+          <button type="button" class="btn-ghost btn-sm" id="admin-users-btn" hidden title="Daftar Pengguna & CRM">👥 Pengguna (CRM)</button>
           <button type="button" class="btn-ghost btn-sm" id="admin-usage-btn" hidden title="Perkiraan biaya API">Biaya API</button>
           <button type="button" class="btn-ghost btn-sm" id="admin-events-btn" hidden title="Log Event Webhook">📡 Event Webhook</button>
           <button type="button" class="btn-ghost btn-sm" id="admin-settings-btn" hidden title="Pengaturan & Operasional">⚙️ Pengaturan</button>
@@ -297,6 +298,108 @@
         <pre id="event-detail-json" style="max-height: 380px; overflow: auto; background: #0d1117; color: #58a6ff; padding: 0.8rem; border-radius: 6px; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; border: 1px solid #30363d;"></pre>
       </div>
     </div>
+    <div id="admin-users-pop" class="gate" hidden>
+      <div class="gate-card settings-card" role="dialog" aria-modal="true" aria-labelledby="admin-users-title" style="max-width: 960px; width: 95%;">
+        <div class="row" style="margin-bottom: 0.8rem; align-items: center; justify-content: space-between;">
+          <div>
+            <h2 id="admin-users-title" style="margin: 0; font-size: 1.25rem;">👥 Direktori Pengguna (CRM)</h2>
+            <p class="meta" style="margin: 0.2rem 0 0;">Pantau seluruh pengguna terdaftar, status identitas X &amp; Telegram, langganan unfoll tracker, dan saldo kredit.</p>
+          </div>
+          <div class="row" style="gap: 0.4rem;">
+            <button type="button" class="btn-ghost btn-sm" id="users-refresh-btn">🔄 Segarkan</button>
+            <button type="button" class="btn-ghost btn-sm" id="admin-users-close">Tutup</button>
+          </div>
+        </div>
+
+        <!-- KPI Stats Cards -->
+        <div id="users-stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem;">
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
+            <div class="meta" style="font-size: 0.75rem;">Total Pengguna</div>
+            <div id="stat-total-users" style="font-size: 1.25rem; font-weight: 700; color: var(--ink);">-</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
+            <div class="meta" style="font-size: 0.75rem;">Aktif 7 Hari</div>
+            <div id="stat-active-users" style="font-size: 1.25rem; font-weight: 700; color: #38bdf8;">-</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
+            <div class="meta" style="font-size: 0.75rem;">Unfoll Tracker</div>
+            <div id="stat-unfoll-subs" style="font-size: 1.25rem; font-weight: 700; color: #10b981;">-</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
+            <div class="meta" style="font-size: 0.75rem;">Kredit Beredar</div>
+            <div id="stat-circulating-credits" style="font-size: 1.25rem; font-weight: 700; color: #fbbf24;">-</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
+            <div class="meta" style="font-size: 0.75rem;">Total Menfess</div>
+            <div id="stat-total-submissions" style="font-size: 1.25rem; font-weight: 700; color: #a855f7;">-</div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="row" style="gap: 0.5rem; margin-bottom: 0.8rem; flex-wrap: wrap;">
+          <select id="users-channel-filter" style="padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.85rem;">
+            <option value="all">Semua Saluran</option>
+            <option value="x">𝕏 Twitter / X</option>
+            <option value="telegram">✈️ Telegram</option>
+          </select>
+          <select id="users-unfollow-filter" style="padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.85rem;">
+            <option value="all">Semua Status Unfoll</option>
+            <option value="subscribed">Langganan Aktif</option>
+            <option value="unsubscribed">Belum Langganan</option>
+          </select>
+          <input type="search" id="users-search" placeholder="Cari @handle, nama, ID profil, atau UUID…" style="flex: 1; min-width: 200px; padding: 0.35rem 0.6rem; font-size: 0.85rem;" />
+        </div>
+
+        <!-- User Table Wrap -->
+        <div id="users-table-wrap" style="max-height: 440px; overflow-y: auto; border: 1px solid var(--border, #333); border-radius: 8px; background: rgba(0,0,0,0.2);">
+          <div id="users-empty" class="meta" style="text-align: center; padding: 2.5rem 1rem;">Memuat data pengguna…</div>
+          <table id="users-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;" hidden>
+            <thead>
+              <tr style="border-bottom: 1px solid var(--border, #333); text-align: left; background: rgba(255,255,255,0.03);">
+                <th style="padding: 0.5rem 0.75rem;">Pengguna &amp; Identitas</th>
+                <th style="padding: 0.5rem 0.75rem;">Saldo Kredit</th>
+                <th style="padding: 0.5rem 0.75rem;">Unfoll Tracker</th>
+                <th style="padding: 0.5rem 0.75rem;">Aktivitas</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="row" style="margin-top: 0.75rem; justify-content: space-between; align-items: center; font-size: 0.85rem;">
+          <span id="users-meta" class="meta">Menampilkan 0 pengguna</span>
+          <div class="row" style="gap: 0.4rem;">
+            <button type="button" class="btn-ghost btn-sm" id="users-prev-btn" disabled>← Sebelumnya</button>
+            <button type="button" class="btn-ghost btn-sm" id="users-next-btn" disabled>Berikutnya →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Credit Modal -->
+    <div id="quick-credit-pop" class="gate" hidden style="z-index: 10006;">
+      <div class="gate-card" role="dialog" style="max-width: 420px; width: 90%;">
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+          <h3 style="margin: 0; font-size: 1.1rem;">⚡ Ubah Saldo Kredit</h3>
+          <button type="button" class="btn-ghost btn-sm" id="quick-credit-close">Batal</button>
+        </div>
+        <div id="quick-credit-target-info" class="meta" style="margin-bottom: 0.8rem;"></div>
+        <label for="quick-credit-delta">Delta Kredit (positif menambah, negatif mengurangi)</label>
+        <div class="row" style="gap: 0.5rem; margin-top: 0.4rem;">
+          <button type="button" class="btn-ghost btn-sm quick-delta-btn" data-delta="-5">-5</button>
+          <button type="button" class="btn-ghost btn-sm quick-delta-btn" data-delta="-1">-1</button>
+          <button type="button" class="btn-ghost btn-sm quick-delta-btn" data-delta="5">+5</button>
+          <button type="button" class="btn-ghost btn-sm quick-delta-btn" data-delta="10">+10</button>
+          <button type="button" class="btn-ghost btn-sm quick-delta-btn" data-delta="25">+25</button>
+        </div>
+        <input id="quick-credit-delta" type="number" value="10" style="margin-top: 0.6rem;" />
+        <button type="button" id="quick-credit-submit" class="btn btn-sm" style="margin-top: 0.8rem; width: 100%;">Terapkan Kredit</button>
+        <p id="quick-credit-msg" class="msg"></p>
+      </div>
+    </div>
+
     <script type="module" src="/admin.js"></script>
   </body>
 </html>

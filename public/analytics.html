@@ -794,119 +794,6 @@
 
     <!-- Main Studio View -->
     <div id="studio-content" hidden>
-      <!-- Card Pengaturan Notifikasi Unfollower -->
-      <div class="card notif-card" id="notif-settings-card">
-        <div class="notif-header">
-          <div class="notif-header-info">
-            <h3 class="notif-header-title">🔔 Notifikasi Unfollower Otomatis</h3>
-            <p class="notif-header-desc">
-              Pilih kemana bot harus memberi tahu Anda ketika ada akun yang berhenti mengikuti Anda di X.
-            </p>
-          </div>
-          <button type="button" class="btn-ghost btn-sm notif-test-btn" id="test-notif-btn"
-            title="Kirim notifikasi percobaan ke saluran terpilih">
-            ⚡ Tes Notifikasi
-          </button>
-        </div>
-
-        <!-- Channel Selection Radios -->
-        <div class="notif-channels">
-          <!-- Nonaktif Option -->
-          <label class="channel-option">
-            <input type="radio" class="channel-radio" name="notif_channel" value="none" checked />
-            <div class="channel-body">
-              <div class="channel-title-row">
-                <span class="channel-title">Nonaktif</span>
-              </div>
-              <p class="channel-desc">
-                Tidak mengirim notifikasi keluar. Daftar nama unfollower hanya dilihat manual di halaman ini.
-              </p>
-            </div>
-          </label>
-
-          <!-- Telegram Channel Option -->
-          <label class="channel-option" id="opt-telegram-label">
-            <input type="radio" class="channel-radio" name="notif_channel" value="telegram" />
-            <div class="channel-body">
-              <div class="channel-title-row">
-                <span class="channel-title">Telegram Saja</span>
-                <span class="channel-chip channel-chip-rec">Rekomendasi • Instan &amp; Gratis</span>
-              </div>
-              <p class="channel-desc" id="opt-telegram-desc">
-                Notifikasi dikirim langsung ke obrolan bot Telegram Anda.
-              </p>
-              <div class="tg-hint-box" id="tg-not-connected-hint" hidden>
-                <span class="tg-hint-chip">Telegram belum tersambung</span>
-                <a class="tg-hint-link" id="tg-connect-btn" href="#" target="_blank"
-                  rel="noopener noreferrer">Sambungkan Sekarang ↗</a>
-              </div>
-            </div>
-          </label>
-
-          <!-- X DM Channel Option -->
-          <label class="channel-option">
-            <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" />
-            <div class="channel-body">
-              <div class="channel-title-row">
-                <span class="channel-title">Bot X (Direct Message)</span>
-                <span class="channel-chip channel-chip-dm">DM Privat di X</span>
-              </div>
-              <p class="channel-desc">
-                Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang
-                unfollow.
-              </p>
-            </div>
-          </label>
-
-          <!-- Both Channel Option -->
-          <label class="channel-option" id="opt-both-label">
-            <input type="radio" class="channel-radio" name="notif_channel" value="both" />
-            <div class="channel-body">
-              <div class="channel-title-row">
-                <span class="channel-title">Keduanya (Telegram &amp; Bot X DM)</span>
-              </div>
-              <p class="channel-desc">
-                Menerima peringatan serentak di chat Telegram dan pesan langsung (DM) akun X Anda.
-              </p>
-            </div>
-          </label>
-        </div>
-
-        <!-- Compact Bot X Connect Strip (shown when x_dm or both is chosen and not verified) -->
-        <div id="bot-connect-strip" class="bot-connect-strip" hidden>
-          <div class="bot-connect-row">
-            <div class="bot-connect-info">
-              <span class="bot-connect-icon" aria-hidden="true">🤖</span>
-              <div class="bot-connect-text">
-                <strong>Verifikasi Bot X Otomatis</strong>
-                <p>Kirim 1 pesan pembuka ke bot di X. Status otomatis terverifikasi begitu Anda kembali.</p>
-              </div>
-            </div>
-            <a id="bot-dm-link" class="btn btn-sm bot-connect-btn" href="https://x.com" target="_blank"
-              rel="noopener noreferrer">
-              Hubungkan Bot X ↗
-            </a>
-          </div>
-          <div class="bot-connect-footer">
-            <span class="bot-connect-sub">Belum follow bot? <a id="bot-follow-link" href="https://x.com" target="_blank"
-                rel="noopener noreferrer">Follow @bot ↗</a></span>
-            <span id="bot-auto-check-hint" class="bot-auto-hint" hidden>
-              <span class="pulse-dot"></span> Mengecek pesan otomatis...
-            </span>
-          </div>
-        </div>
-
-        <!-- Verified Status Banner (shown when verified) -->
-        <div id="bot-verified-banner" class="bot-verified-banner" hidden>
-          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-            <span class="chip-status-ok">● Bot X Terhubung (Siap)</span>
-            <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
-          </div>
-          <button type="button" class="btn-ghost btn-sm" id="recheck-optin-btn"
-            style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Cek Ulang</button>
-        </div>
-      </div>
-
       <div class="card">
         <div class="card-header-row">
           <div>
@@ -924,6 +811,128 @@
             </div>
           </div>
         </div>
+
+        <!-- Collapsible Notification Settings inside Unfoll Tracker Card -->
+        <details class="settings-item notif-collapse" id="notif-settings-details" style="margin-top: 0.85rem; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; background: var(--surface-2);" hidden>
+          <summary style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 0.92rem; font-weight: 650; user-select: none;">
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <span>🔔 Pengaturan Saluran Notifikasi</span>
+            </div>
+            <span class="meta" id="notif-active-summary" style="font-size: 0.78rem; color: var(--accent);">Nonaktif</span>
+          </summary>
+
+          <div style="margin-top: 0.85rem; border-top: 1px solid var(--line); padding-top: 0.85rem;">
+            <div class="notif-header" style="margin-bottom: 0.75rem;">
+              <div class="notif-header-info">
+                <p class="notif-header-desc" style="margin: 0; font-size: 0.82rem; color: var(--muted);">
+                  Pilih kemana bot harus memberi tahu Anda ketika ada akun yang berhenti mengikuti Anda di X.
+                </p>
+              </div>
+              <button type="button" class="btn-ghost btn-sm notif-test-btn" id="test-notif-btn"
+                title="Kirim notifikasi percobaan ke saluran terpilih">
+                ⚡ Tes Notifikasi
+              </button>
+            </div>
+
+            <!-- Channel Selection Radios -->
+            <div class="notif-channels">
+              <!-- Nonaktif Option -->
+              <label class="channel-option">
+                <input type="radio" class="channel-radio" name="notif_channel" value="none" checked />
+                <div class="channel-body">
+                  <div class="channel-title-row">
+                    <span class="channel-title">Nonaktif</span>
+                  </div>
+                  <p class="channel-desc">
+                    Tidak mengirim notifikasi keluar. Daftar nama unfollower hanya dilihat manual di halaman ini.
+                  </p>
+                </div>
+              </label>
+
+              <!-- Telegram Channel Option -->
+              <label class="channel-option" id="opt-telegram-label">
+                <input type="radio" class="channel-radio" name="notif_channel" value="telegram" />
+                <div class="channel-body">
+                  <div class="channel-title-row">
+                    <span class="channel-title">Telegram Saja</span>
+                    <span class="channel-chip channel-chip-rec">Rekomendasi • Instan &amp; Gratis</span>
+                  </div>
+                  <p class="channel-desc" id="opt-telegram-desc">
+                    Notifikasi dikirim langsung ke obrolan bot Telegram Anda.
+                  </p>
+                  <div class="tg-hint-box" id="tg-not-connected-hint" hidden>
+                    <span class="tg-hint-chip">Telegram belum tersambung</span>
+                    <a class="tg-hint-link" id="tg-connect-btn" href="#" target="_blank"
+                      rel="noopener noreferrer">Sambungkan Sekarang ↗</a>
+                  </div>
+                </div>
+              </label>
+
+              <!-- X DM Channel Option -->
+              <label class="channel-option">
+                <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" />
+                <div class="channel-body">
+                  <div class="channel-title-row">
+                    <span class="channel-title">Bot X (Direct Message)</span>
+                    <span class="channel-chip channel-chip-dm">DM Privat di X</span>
+                  </div>
+                  <p class="channel-desc">
+                    Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang
+                    unfollow.
+                  </p>
+                </div>
+              </label>
+
+              <!-- Both Channel Option -->
+              <label class="channel-option" id="opt-both-label">
+                <input type="radio" class="channel-radio" name="notif_channel" value="both" />
+                <div class="channel-body">
+                  <div class="channel-title-row">
+                    <span class="channel-title">Keduanya (Telegram &amp; Bot X DM)</span>
+                  </div>
+                  <p class="channel-desc">
+                    Menerima peringatan serentak di chat Telegram dan pesan langsung (DM) akun X Anda.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            <!-- Compact Bot X Connect Strip (shown when x_dm or both is chosen and not verified) -->
+            <div id="bot-connect-strip" class="bot-connect-strip" hidden>
+              <div class="bot-connect-row">
+                <div class="bot-connect-info">
+                  <span class="bot-connect-icon" aria-hidden="true">🤖</span>
+                  <div class="bot-connect-text">
+                    <strong>Verifikasi Bot X Otomatis</strong>
+                    <p>Kirim 1 pesan pembuka ke bot di X. Status otomatis terverifikasi begitu Anda kembali.</p>
+                  </div>
+                </div>
+                <a id="bot-dm-link" class="btn btn-sm bot-connect-btn" href="https://x.com" target="_blank"
+                  rel="noopener noreferrer">
+                  Hubungkan Bot X ↗
+                </a>
+              </div>
+              <div class="bot-connect-footer">
+                <span class="bot-connect-sub">Belum follow bot? <a id="bot-follow-link" href="https://x.com" target="_blank"
+                    rel="noopener noreferrer">Follow @bot ↗</a></span>
+                <span id="bot-auto-check-hint" class="bot-auto-hint" hidden>
+                  <span class="pulse-dot"></span> Mengecek pesan otomatis...
+                </span>
+              </div>
+            </div>
+
+            <!-- Verified Status Banner (shown when verified) -->
+            <div id="bot-verified-banner" class="bot-verified-banner" hidden>
+              <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                <span class="chip-status-ok">● Bot X Terhubung (Siap)</span>
+                <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
+              </div>
+              <button type="button" class="btn-ghost btn-sm" id="recheck-optin-btn"
+                style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Cek Ulang</button>
+            </div>
+          </div>
+        </details>
+
         <div id="unfollow-list" style="margin-top: 1rem;"></div>
       </div>
     </div>

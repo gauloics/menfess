@@ -1,6 +1,7 @@
 import { $, esc, api, formatTime, adminStatusLabel, showToast, showModal, hideModal } from "./admin-common.js";
 import { initEventsModule } from "./admin-events.js";
 import { initUsageModule } from "./admin-usage.js";
+import { initUsersModule } from "./admin-users.js";
 import { initSettingsModule, updateBaseFilterSelect, openSettingsWithBaseFilter, openSettingsWithCredit } from "./admin-settings.js";
 
 let lastPaint = "";
@@ -63,6 +64,8 @@ async function paint() {
   if (!me.res.ok) {
     if ($("desk")) $("desk").hidden = true;
     if ($("list-card")) $("list-card").hidden = true;
+    if ($("admin-users-btn")) $("admin-users-btn").hidden = true;
+    if ($("admin-users-pop")) $("admin-users-pop").hidden = true;
     if ($("admin-events-btn")) $("admin-events-btn").hidden = true;
     if ($("admin-usage-btn")) $("admin-usage-btn").hidden = true;
     if ($("admin-usage-pop")) $("admin-usage-pop").hidden = true;
@@ -79,6 +82,7 @@ async function paint() {
   }
   $("login-card").hidden = true;
   if ($("list-card")) $("list-card").hidden = false;
+  if ($("admin-users-btn")) $("admin-users-btn").hidden = false;
   if ($("admin-events-btn")) $("admin-events-btn").hidden = false;
   if ($("admin-usage-btn")) $("admin-usage-btn").hidden = false;
   if ($("admin-settings-btn")) $("admin-settings-btn").hidden = false;
@@ -394,6 +398,7 @@ $("list").addEventListener("click", async (e) => {
 });
 
 // Initialize sub-modules
+initUsersModule();
 initEventsModule();
 initUsageModule();
 initSettingsModule(refresh);
