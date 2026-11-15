@@ -1,801 +1,900 @@
 <!doctype html>
 <html lang="id">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Profil | Menfess</title>
-    <link rel="stylesheet" href="/app.css" />
-    <style>
-      /* Creator Studio Custom Accents */
-      .creator-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        background: rgba(56, 189, 248, 0.12);
-        color: #38bdf8;
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        border-radius: var(--radius-pill);
-        padding: 0.25rem 0.65rem;
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-      }
-      .nav-switch-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        padding: 0.4rem 0.85rem;
-        border-radius: var(--radius-pill);
-        background: var(--panel-elevated);
-        border: 1px solid var(--line);
-        color: var(--ink);
-        text-decoration: none;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: all 0.2s ease;
-      }
-      .nav-switch-btn:hover {
-        background: var(--panel-card);
-        border-color: var(--line-hover);
-        color: var(--accent);
-      }
-      .header-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.25rem;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-      }
-      .creator-kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 0.85rem;
-        margin-bottom: 1.25rem;
-      }
-      .kpi-card {
-        background: var(--panel-card);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-        padding: 0.95rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        position: relative;
-        overflow: hidden;
-      }
-      .kpi-label {
-        font-size: 0.78rem;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        font-weight: 600;
-      }
-      .kpi-val {
-        font-size: 1.55rem;
-        font-weight: 700;
-        font-family: var(--mono);
-        color: var(--ink);
-        line-height: 1.1;
-      }
-      .kpi-delta {
-        font-size: 0.75rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.2rem;
-        font-weight: 600;
-      }
-      .delta-up { color: var(--ok); }
-      .delta-down { color: var(--danger); }
-      .delta-neutral { color: var(--muted); }
 
-      /* Tabs */
-      .studio-tabs {
-        display: flex;
-        gap: 0.5rem;
-        border-bottom: 1px solid var(--line);
-        margin-bottom: 1.25rem;
-        overflow-x: auto;
-        padding-bottom: 2px;
-      }
-      .studio-tab-btn {
-        background: transparent;
-        border: none;
-        border-bottom: 2px solid transparent;
-        color: var(--muted);
-        padding: 0.6rem 0.95rem;
-        font-size: 0.88rem;
-        font-weight: 600;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        white-space: nowrap;
-        transition: all 0.2s ease;
-      }
-      .studio-tab-btn:hover {
-        color: var(--ink);
-      }
-      .studio-tab-btn.active {
-        color: var(--accent);
-        border-bottom-color: var(--accent);
-      }
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profil | Menfess</title>
+  <link rel="stylesheet" href="/app.css" />
+  <style>
+    /* Creator Studio Custom Accents */
+    .creator-badge {
+      ? display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: var(--radius-pill);
+      padding: 0.25rem 0.65rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
 
-      /* Unfollow items */
-      .event-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.75rem 0.85rem;
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-        margin-bottom: 0.6rem;
-        gap: 0.75rem;
-      }
-      .event-user {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        min-width: 0;
-      }
-      .event-avatar {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        object-fit: cover;
-        background: var(--panel-elevated);
-        flex-shrink: 0;
-      }
-      .event-meta {
-        min-width: 0;
-      }
-      .event-name {
-        font-weight: 600;
-        font-size: 0.9rem;
-        color: var(--ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .event-handle {
-        font-size: 0.78rem;
-        color: var(--muted);
-        font-family: var(--mono);
-      }
+    .nav-switch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: var(--radius-pill);
+      background: var(--panel-elevated);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
 
-      /* Tweet Performance Cards */
-      .tweet-perf-card {
-        background: var(--panel-card);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-        padding: 1rem;
-        margin-bottom: 0.85rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.65rem;
-      }
-      .tweet-perf-text {
-        font-size: 0.92rem;
-        line-height: 1.45;
-        color: var(--ink);
-        word-break: break-word;
-      }
-      .tweet-metrics-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        padding-top: 0.5rem;
-        border-top: 1px dashed var(--line);
-        font-size: 0.8rem;
-        color: var(--muted);
-      }
-      .tweet-metric-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        background: rgba(255, 255, 255, 0.04);
-        padding: 0.2rem 0.5rem;
-        border-radius: var(--radius-sm);
-      }
-      .score-badge {
-        background: rgba(245, 158, 11, 0.15);
-        color: var(--accent);
-        border: 1px solid rgba(245, 158, 11, 0.3);
-        font-weight: 700;
-        font-family: var(--mono);
-        padding: 0.15rem 0.45rem;
-        border-radius: var(--radius-sm);
-        font-size: 0.75rem;
-      }
+    .nav-switch-btn:hover {
+      background: var(--panel-card);
+      border-color: var(--line-hover);
+      color: var(--accent);
+    }
 
-      /* Timing Box */
-      .best-time-box {
-        background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(19, 25, 36, 0.8));
-        border: 1px solid rgba(56, 189, 248, 0.25);
-        border-radius: var(--radius-md);
-        padding: 1rem;
-        margin-bottom: 1.25rem;
-      }
-      .x-banner {
-        height: 132px;
-        background:
-          radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.45), transparent 42%),
-          linear-gradient(135deg, #0f2744, #123524 55%, #1a1a2e);
-      }
-      .x-profile {
-        background: var(--panel-card);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-        overflow: hidden;
-        margin-bottom: 1rem;
-      }
-      .x-profile-body {
-        padding: 0 1rem 1rem;
-      }
-      .x-profile-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        gap: 0.75rem;
-        margin-top: -46px;
-      }
-      .x-avatar {
-        width: 92px;
-        height: 92px;
-        border-radius: 50%;
-        border: 4px solid var(--panel-card);
-        object-fit: cover;
-        background: #111;
-      }
-      .x-name {
-        margin: 0.7rem 0 0;
-        font-size: 1.25rem;
-        line-height: 1.2;
-      }
-      .x-handle {
-        color: var(--muted);
-        margin-top: 0.1rem;
-      }
-      .x-bio {
-        margin: 0.75rem 0 0;
-        white-space: pre-wrap;
-        line-height: 1.45;
-      }
+    .header-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
 
-      /* Notification Channels & Options */
-      .notif-card {
-        margin-bottom: 1.25rem;
-      }
+    .creator-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .kpi-card {
+      background: var(--panel-card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .kpi-val {
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .kpi-delta {
+      font-size: 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-weight: 600;
+    }
+
+    .delta-up {
+      color: var(--ok);
+    }
+
+    .delta-down {
+      color: var(--danger);
+    }
+
+    .delta-neutral {
+      color: var(--muted);
+    }
+
+    /* Tabs */
+    .studio-tabs {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 1.25rem;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .studio-tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 0.6rem 0.95rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .studio-tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .studio-tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Unfollow items */
+    .event-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0.85rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      margin-bottom: 0.6rem;
+      gap: 0.75rem;
+    }
+
+    .event-user {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .event-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--panel-elevated);
+      flex-shrink: 0;
+    }
+
+    .event-meta {
+      min-width: 0;
+    }
+
+    .event-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .event-handle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* Tweet Performance Cards */
+    .tweet-perf-card {
+      background: var(--panel-card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .tweet-perf-text {
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .tweet-metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding-top: 0.5rem;
+      border-top: 1px dashed var(--line);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .tweet-metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .score-badge {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      font-weight: 700;
+      font-family: var(--mono);
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+    }
+
+    /* Timing Box */
+    .best-time-box {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(19, 25, 36, 0.8));
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .x-banner {
+      height: 132px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.45), transparent 42%),
+        linear-gradient(135deg, #0f2744, #123524 55%, #1a1a2e);
+    }
+
+    .x-profile {
+      background: var(--panel-card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .x-profile-body {
+      padding: 0 1rem 1rem;
+    }
+
+    .x-profile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.75rem;
+      margin-top: -46px;
+    }
+
+    .x-avatar {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      border: 4px solid var(--panel-card);
+      object-fit: cover;
+      background: #111;
+    }
+
+    .x-name {
+      margin: 0.7rem 0 0;
+      font-size: 1.25rem;
+      line-height: 1.2;
+    }
+
+    .x-handle {
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .x-bio {
+      margin: 0.75rem 0 0;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    /* Notification Channels & Options */
+    .notif-card {
+      margin-bottom: 1.25rem;
+    }
+
+    .notif-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .notif-header-info {
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .notif-header-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--ink);
+    }
+
+    .notif-header-desc {
+      margin: 0.25rem 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .notif-test-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .notif-channels {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .channel-option {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: flex-start !important;
+      gap: 0.75rem !important;
+      padding: 0.85rem 1rem !important;
+      background: var(--panel) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: var(--radius-md) !important;
+      cursor: pointer !important;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease !important;
+      user-select: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      margin: 0 !important;
+    }
+
+    .channel-option:hover {
+      border-color: var(--line-hover) !important;
+      background: var(--panel-elevated) !important;
+    }
+
+    .channel-option:has(input[type="radio"]:checked) {
+      border-color: rgba(56, 189, 248, 0.5) !important;
+      background: rgba(56, 189, 248, 0.05) !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2) !important;
+    }
+
+    /* Custom bullet radio to guarantee bulletproof rendering in Mini App & webviews */
+    .channel-radio {
+      appearance: none !important;
+      -webkit-appearance: none !important;
+      width: 1.25rem !important;
+      height: 1.25rem !important;
+      min-width: 1.25rem !important;
+      max-width: 1.25rem !important;
+      margin: 0.12rem 0 0 0 !important;
+      padding: 0 !important;
+      flex: 0 0 1.25rem !important;
+      border-radius: 50% !important;
+      border: 2px solid var(--muted) !important;
+      background: #080b10 !important;
+      box-shadow: none !important;
+      cursor: pointer !important;
+      display: inline-grid !important;
+      place-content: center !important;
+      outline: none !important;
+      transition: border-color 0.15s ease, background 0.15s ease !important;
+    }
+
+    .channel-radio::before {
+      content: "" !important;
+      width: 0.55rem !important;
+      height: 0.55rem !important;
+      border-radius: 50% !important;
+      transform: scale(0) !important;
+      transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      background: #38bdf8 !important;
+      display: block !important;
+    }
+
+    .channel-radio:checked {
+      border-color: #38bdf8 !important;
+      background: #0d2238 !important;
+    }
+
+    .channel-radio:checked::before {
+      transform: scale(1) !important;
+    }
+
+    .channel-body {
+      flex: 1 1 0% !important;
+      min-width: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0.2rem !important;
+    }
+
+    .channel-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .channel-title {
+      font-size: 0.92rem;
+      font-weight: 650;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .channel-chip {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .channel-chip-rec {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .channel-chip-dm {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+
+    .channel-desc {
+      font-size: 0.81rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .tg-hint-box {
+      margin-top: 0.45rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .tg-hint-chip {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .tg-hint-link {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-weight: 600;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+      background: rgba(56, 189, 248, 0.08);
+      transition: background 0.15s ease;
+    }
+
+    .tg-hint-link:hover {
+      background: rgba(56, 189, 248, 0.18);
+    }
+
+    /* Bot Opt-In Panel */
+    .bot-optin-box {
+      margin-top: 0.85rem;
+      padding: 0.95rem;
+      background: var(--panel-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+
+    .bot-optin-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .bot-optin-icon {
+      font-size: 1.25rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .bot-optin-title {
+      color: #38bdf8;
+      font-size: 0.92rem;
+      display: block;
+      font-weight: 650;
+    }
+
+    .bot-optin-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0.25rem 0 0;
+      line-height: 1.45;
+    }
+
+    .optin-steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .optin-step-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--panel);
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .optin-step-info {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.84rem;
+      font-weight: 550;
+      color: var(--ink);
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
+    .optin-step-num {
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .optin-step-btn {
+      font-size: 0.8rem !important;
+      padding: 0.35rem 0.75rem !important;
+      text-decoration: none !important;
+      white-space: nowrap !important;
+    }
+
+    .optin-verify-row {
+      margin-top: 0.35rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .optin-verify-status {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .optin-verify-btn {
+      font-size: 0.82rem !important;
+      padding: 0.45rem 0.95rem !important;
+    }
+
+    .optin-disclaimer {
+      font-size: 0.72rem;
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Telegram Mini App & Mobile Responsiveness (< 480px) */
+    @media (max-width: 480px) {
       .notif-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
-      }
-      .notif-header-info {
-        flex: 1 1 220px;
-        min-width: 0;
-      }
-      .notif-header-title {
-        margin: 0;
-        font-size: 1.05rem;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        color: var(--ink);
-      }
-      .notif-header-desc {
-        margin: 0.25rem 0 0;
-        font-size: 0.82rem;
-        color: var(--muted);
-        line-height: 1.4;
-      }
-      .notif-test-btn {
-        flex-shrink: 0;
-        white-space: nowrap;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-      }
-
-      .notif-channels {
-        display: flex;
         flex-direction: column;
+        align-items: stretch;
         gap: 0.65rem;
       }
-      .channel-option {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: flex-start !important;
-        gap: 0.75rem !important;
-        padding: 0.85rem 1rem !important;
-        background: var(--panel) !important;
-        border: 1px solid var(--line) !important;
-        border-radius: var(--radius-md) !important;
-        cursor: pointer !important;
-        transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease !important;
-        user-select: none !important;
-        -webkit-tap-highlight-color: transparent !important;
-        width: 100% !important;
-        box-sizing: border-box !important;
-        margin: 0 !important;
-      }
-      .channel-option:hover {
-        border-color: var(--line-hover) !important;
-        background: var(--panel-elevated) !important;
-      }
-      .channel-option:has(input[type="radio"]:checked) {
-        border-color: rgba(56, 189, 248, 0.5) !important;
-        background: rgba(56, 189, 248, 0.05) !important;
-        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2) !important;
-      }
 
-      /* Custom bullet radio to guarantee bulletproof rendering in Mini App & webviews */
-      .channel-radio {
-        appearance: none !important;
-        -webkit-appearance: none !important;
-        width: 1.25rem !important;
-        height: 1.25rem !important;
-        min-width: 1.25rem !important;
-        max-width: 1.25rem !important;
-        margin: 0.12rem 0 0 0 !important;
-        padding: 0 !important;
-        flex: 0 0 1.25rem !important;
-        border-radius: 50% !important;
-        border: 2px solid var(--muted) !important;
-        background: #080b10 !important;
-        box-shadow: none !important;
-        cursor: pointer !important;
-        display: inline-grid !important;
-        place-content: center !important;
-        outline: none !important;
-        transition: border-color 0.15s ease, background 0.15s ease !important;
-      }
-      .channel-radio::before {
-        content: "" !important;
-        width: 0.55rem !important;
-        height: 0.55rem !important;
-        border-radius: 50% !important;
-        transform: scale(0) !important;
-        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
-        background: #38bdf8 !important;
-        display: block !important;
-      }
-      .channel-radio:checked {
-        border-color: #38bdf8 !important;
-        background: #0d2238 !important;
-      }
-      .channel-radio:checked::before {
-        transform: scale(1) !important;
-      }
-
-      .channel-body {
-        flex: 1 1 0% !important;
-        min-width: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        gap: 0.2rem !important;
-      }
-      .channel-title-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.45rem;
-        flex-wrap: wrap;
-      }
-      .channel-title {
-        font-size: 0.92rem;
-        font-weight: 650;
-        color: var(--ink);
-        line-height: 1.3;
-      }
-      .channel-chip {
-        font-size: 0.7rem;
-        font-weight: 600;
-        padding: 0.15rem 0.5rem;
-        border-radius: var(--radius-pill);
-        white-space: nowrap;
-      }
-      .channel-chip-rec {
-        background: rgba(56, 189, 248, 0.15);
-        color: #38bdf8;
-        border: 1px solid rgba(56, 189, 248, 0.3);
-      }
-      .channel-chip-dm {
-        background: rgba(255, 255, 255, 0.08);
-        color: var(--muted);
-        border: 1px solid var(--line);
-      }
-      .channel-desc {
-        font-size: 0.81rem;
-        color: var(--muted);
-        line-height: 1.45;
-        margin: 0;
-        word-break: break-word;
-      }
-
-      .tg-hint-box {
-        margin-top: 0.45rem;
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        flex-wrap: wrap;
-      }
-      .tg-hint-chip {
-        background: rgba(245, 158, 11, 0.15);
-        color: #fbbf24;
-        border: 1px solid rgba(245, 158, 11, 0.3);
-        font-size: 0.72rem;
-        font-weight: 600;
-        padding: 0.15rem 0.45rem;
-        border-radius: var(--radius-pill);
-      }
-      .tg-hint-link {
-        font-size: 0.75rem;
-        color: #38bdf8;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.2rem;
-        font-weight: 600;
-        padding: 0.2rem 0.5rem;
-        border-radius: var(--radius-sm);
-        background: rgba(56, 189, 248, 0.08);
-        transition: background 0.15s ease;
-      }
-      .tg-hint-link:hover {
-        background: rgba(56, 189, 248, 0.18);
-      }
-
-      /* Bot Opt-In Panel */
-      .bot-optin-box {
-        margin-top: 0.85rem;
-        padding: 0.95rem;
-        background: var(--panel-elevated);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-      }
-      .bot-optin-header {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.6rem;
-        margin-bottom: 0.85rem;
-      }
-      .bot-optin-icon {
-        font-size: 1.25rem;
-        line-height: 1;
-        flex-shrink: 0;
-      }
-      .bot-optin-title {
-        color: #38bdf8;
-        font-size: 0.92rem;
-        display: block;
-        font-weight: 650;
-      }
-      .bot-optin-desc {
-        font-size: 0.8rem;
-        color: var(--muted);
-        margin: 0.25rem 0 0;
-        line-height: 1.45;
-      }
-      .optin-steps-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-      }
-      .optin-step-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        background: var(--panel);
-        padding: 0.65rem 0.85rem;
-        border-radius: var(--radius-sm);
-        border: 1px solid var(--line);
-        flex-wrap: wrap;
-      }
-      .optin-step-info {
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-        font-size: 0.84rem;
-        font-weight: 550;
-        color: var(--ink);
-        min-width: 0;
-        flex: 1 1 180px;
-      }
-      .optin-step-num {
-        width: 1.35rem;
-        height: 1.35rem;
-        border-radius: 50%;
-        background: rgba(56, 189, 248, 0.15);
-        color: #38bdf8;
-        font-size: 0.75rem;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
+      .notif-test-btn {
+        width: 100%;
         justify-content: center;
-        flex-shrink: 0;
       }
+
+      .channel-option {
+        padding: 0.75rem 0.8rem !important;
+        gap: 0.65rem !important;
+      }
+
+      .channel-title-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+      }
+
+      .optin-step-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+
       .optin-step-btn {
-        font-size: 0.8rem !important;
-        padding: 0.35rem 0.75rem !important;
-        text-decoration: none !important;
-        white-space: nowrap !important;
+        text-align: center;
+        width: 100%;
+        display: block;
       }
+
       .optin-verify-row {
-        margin-top: 0.35rem;
-        padding-top: 0.75rem;
-        border-top: 1px dashed var(--line);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 0.75rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.6rem;
       }
-      .optin-verify-status {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
+
       .optin-verify-btn {
-        font-size: 0.82rem !important;
-        padding: 0.45rem 0.95rem !important;
+        width: 100%;
+        text-align: center;
       }
-      .optin-disclaimer {
-        font-size: 0.72rem;
-        margin: 0.4rem 0 0;
-        color: var(--muted);
-        line-height: 1.4;
-      }
+    }
+  </style>
+</head>
 
-      /* Telegram Mini App & Mobile Responsiveness (< 480px) */
-      @media (max-width: 480px) {
-        .notif-header {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.65rem;
-        }
-        .notif-test-btn {
-          width: 100%;
-          justify-content: center;
-        }
-        .channel-option {
-          padding: 0.75rem 0.8rem !important;
-          gap: 0.65rem !important;
-        }
-        .channel-title-row {
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 0.25rem;
-        }
-        .optin-step-card {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.5rem;
-        }
-        .optin-step-btn {
-          text-align: center;
-          width: 100%;
-          display: block;
-        }
-        .optin-verify-row {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.6rem;
-        }
-        .optin-verify-btn {
-          width: 100%;
-          text-align: center;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <main class="wrap">
-      <!-- Header Toolbar -->
-      <div class="header-toolbar">
-        <a class="nav-switch-btn" href="/">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          <span>Kembali ke Kirim Menfess</span>
-        </a>
+<body>
+  <main class="wrap">
+    <!-- Header Toolbar -->
+    <div class="header-toolbar">
+      <a class="nav-switch-btn" href="/">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Kembali ke Kirim Menfess</span>
+      </a>
 
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <button type="button" class="btn-ghost btn-sm" id="sync-btn" title="Perbarui data dari X">
-            <span id="sync-icon">🔄</span>
-            <span id="sync-text">Perbarui daftar</span>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <button type="button" class="btn-ghost btn-sm" id="sync-btn" title="Perbarui data dari X">
+          <span id="sync-icon">🔄</span>
+          <span id="sync-text">Perbarui daftar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- App Header -->
+    <section id="profile-card" class="x-profile" hidden>
+      <div class="x-banner" aria-hidden="true"></div>
+      <div class="x-profile-body">
+        <div class="x-profile-top">
+          <img id="profile-avatar" class="x-avatar" alt="" width="92" height="92"
+            src="https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png"
+            onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png'" />
+          <div style="display: flex; gap: 0.4rem; margin-bottom: 0.35rem;">
+            <a id="profile-x-link" class="btn-ghost btn-sm" href="https://x.com" target="_blank"
+              rel="noopener noreferrer">Buka di X</a>
+            <button type="button" class="btn-ghost btn-sm" id="logout-btn">Keluar</button>
+          </div>
+        </div>
+        <h1 class="x-name" id="profile-name"></h1>
+        <div class="x-handle" id="profile-handle"></div>
+        <p class="x-bio" id="profile-bio" hidden></p>
+      </div>
+    </section>
+
+    <div id="auth-slot"></div>
+
+    <!-- Warning Banner for Guests / Telegram unlinked -->
+    <section class="banner banner-warn" id="studio-auth-warn" hidden>
+      <div class="banner-icon" aria-hidden="true">🔒</div>
+      <div class="banner-content">
+        <strong id="warn-title">Login X Diperlukan</strong>
+        <p class="banner-desc" id="warn-desc">Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App
+          Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.</p>
+      </div>
+      <a class="btn btn-sm btn-warn" id="warn-action-btn" href="/v1/auth/x/start?return_to=/profil"
+        style="text-decoration:none;">Masuk dengan X</a>
+    </section>
+
+    <section class="banner banner-warn" id="profile-tg-warn" hidden>
+      <div class="banner-icon" aria-hidden="true">💬</div>
+      <div class="banner-content">
+        <strong>Sambungkan Telegram</strong>
+        <p class="banner-desc" id="profile-tg-desc">Buka bot, mulai chat, lalu kembali. Nama yang berhenti mengikuti
+          tetap tampil di daftar ini.</p>
+      </div>
+      <a class="btn btn-sm btn-warn" id="profile-tg-link" href="#" target="_blank" rel="noopener noreferrer" hidden
+        style="text-decoration:none;">Buka bot</a>
+    </section>
+
+    <!-- Main Studio View -->
+    <div id="studio-content" hidden>
+      <!-- Card Pengaturan Notifikasi Unfollower -->
+      <div class="card notif-card" id="notif-settings-card">
+        <div class="notif-header">
+          <div class="notif-header-info">
+            <h3 class="notif-header-title">🔔 Notifikasi Unfollower Otomatis</h3>
+            <p class="notif-header-desc">
+              Pilih kemana bot harus memberi tahu Anda ketika ada akun yang berhenti mengikuti Anda di X.
+            </p>
+          </div>
+          <button type="button" class="btn-ghost btn-sm notif-test-btn" id="test-notif-btn"
+            title="Kirim notifikasi percobaan ke saluran terpilih">
+            ⚡ Tes Notifikasi
           </button>
         </div>
-      </div>
 
-      <!-- App Header -->
-      <section id="profile-card" class="x-profile" hidden>
-        <div class="x-banner" aria-hidden="true"></div>
-        <div class="x-profile-body">
-          <div class="x-profile-top">
-            <img id="profile-avatar" class="x-avatar" alt="" width="92" height="92" src="https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_bigger.png'" />
-            <div style="display: flex; gap: 0.4rem; margin-bottom: 0.35rem;">
-              <a id="profile-x-link" class="btn-ghost btn-sm" href="https://x.com" target="_blank" rel="noopener noreferrer">Buka di X</a>
-              <button type="button" class="btn-ghost btn-sm" id="logout-btn">Keluar</button>
-            </div>
-          </div>
-          <h1 class="x-name" id="profile-name"></h1>
-          <div class="x-handle" id="profile-handle"></div>
-          <p class="x-bio" id="profile-bio" hidden></p>
-        </div>
-      </section>
-
-      <div id="auth-slot"></div>
-
-      <!-- Warning Banner for Guests / Telegram unlinked -->
-      <section class="banner banner-warn" id="studio-auth-warn" hidden>
-        <div class="banner-icon" aria-hidden="true">🔒</div>
-        <div class="banner-content">
-          <strong id="warn-title">Login X Diperlukan</strong>
-          <p class="banner-desc" id="warn-desc">Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.</p>
-        </div>
-        <a class="btn btn-sm btn-warn" id="warn-action-btn" href="/v1/auth/x/start?return_to=/profil" style="text-decoration:none;">Masuk dengan X</a>
-      </section>
-
-      <section class="banner banner-warn" id="profile-tg-warn" hidden>
-        <div class="banner-icon" aria-hidden="true">💬</div>
-        <div class="banner-content">
-          <strong>Sambungkan Telegram</strong>
-          <p class="banner-desc" id="profile-tg-desc">Buka bot, mulai chat, lalu kembali. Nama yang berhenti mengikuti tetap tampil di daftar ini.</p>
-        </div>
-        <a class="btn btn-sm btn-warn" id="profile-tg-link" href="#" target="_blank" rel="noopener noreferrer" hidden style="text-decoration:none;">Buka bot</a>
-      </section>
-
-      <!-- Main Studio View -->
-      <div id="studio-content" hidden>
-        <!-- Card Pengaturan Notifikasi Unfollower -->
-        <div class="card notif-card" id="notif-settings-card">
-          <div class="notif-header">
-            <div class="notif-header-info">
-              <h3 class="notif-header-title">🔔 Notifikasi Unfollower Otomatis</h3>
-              <p class="notif-header-desc">
-                Pilih kemana bot harus memberi tahu Anda ketika ada akun yang berhenti mengikuti Anda di X.
+        <!-- Channel Selection Radios -->
+        <div class="notif-channels">
+          <!-- Nonaktif Option -->
+          <label class="channel-option">
+            <input type="radio" class="channel-radio" name="notif_channel" value="none" checked />
+            <div class="channel-body">
+              <div class="channel-title-row">
+                <span class="channel-title">Nonaktif</span>
+              </div>
+              <p class="channel-desc">
+                Tidak mengirim notifikasi keluar. Daftar nama unfollower hanya dilihat manual di halaman ini.
               </p>
             </div>
-            <button type="button" class="btn-ghost btn-sm notif-test-btn" id="test-notif-btn" title="Kirim notifikasi percobaan ke saluran terpilih">
-              ⚡ Tes Notifikasi
-            </button>
-          </div>
+          </label>
 
-          <!-- Channel Selection Radios -->
-          <div class="notif-channels">
-            <!-- Nonaktif Option -->
-            <label class="channel-option">
-              <input type="radio" class="channel-radio" name="notif_channel" value="none" checked />
-              <div class="channel-body">
-                <div class="channel-title-row">
-                  <span class="channel-title">Nonaktif</span>
-                </div>
-                <p class="channel-desc">
-                  Tidak mengirim notifikasi keluar. Daftar nama unfollower hanya dilihat manual di halaman ini.
-                </p>
+          <!-- Telegram Channel Option -->
+          <label class="channel-option" id="opt-telegram-label">
+            <input type="radio" class="channel-radio" name="notif_channel" value="telegram" />
+            <div class="channel-body">
+              <div class="channel-title-row">
+                <span class="channel-title">Telegram Saja</span>
+                <span class="channel-chip channel-chip-rec">Rekomendasi • Instan &amp; Gratis</span>
               </div>
-            </label>
-
-            <!-- Telegram Channel Option -->
-            <label class="channel-option" id="opt-telegram-label">
-              <input type="radio" class="channel-radio" name="notif_channel" value="telegram" />
-              <div class="channel-body">
-                <div class="channel-title-row">
-                  <span class="channel-title">Telegram Saja</span>
-                  <span class="channel-chip channel-chip-rec">Rekomendasi • Instan &amp; Gratis</span>
-                </div>
-                <p class="channel-desc" id="opt-telegram-desc">
-                  Notifikasi dikirim langsung ke obrolan bot Telegram Anda.
-                </p>
-                <div class="tg-hint-box" id="tg-not-connected-hint" hidden>
-                  <span class="tg-hint-chip">Telegram belum tersambung</span>
-                  <a class="tg-hint-link" id="tg-connect-btn" href="#" target="_blank" rel="noopener noreferrer">Sambungkan Sekarang ↗</a>
-                </div>
-              </div>
-            </label>
-
-            <!-- X DM Channel Option -->
-            <label class="channel-option">
-              <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" />
-              <div class="channel-body">
-                <div class="channel-title-row">
-                  <span class="channel-title">Bot X (Direct Message)</span>
-                  <span class="channel-chip channel-chip-dm">DM Privat di X</span>
-                </div>
-                <p class="channel-desc">
-                  Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang unfollow.
-                </p>
-              </div>
-            </label>
-
-            <!-- Both Channel Option -->
-            <label class="channel-option" id="opt-both-label">
-              <input type="radio" class="channel-radio" name="notif_channel" value="both" />
-              <div class="channel-body">
-                <div class="channel-title-row">
-                  <span class="channel-title">Keduanya (Telegram &amp; Bot X DM)</span>
-                </div>
-                <p class="channel-desc">
-                  Menerima peringatan serentak di chat Telegram dan pesan langsung (DM) akun X Anda.
-                </p>
-              </div>
-            </label>
-          </div>
-
-          <!-- Bot X Consent & Opt-In Verification Panel (shown when x_dm or both is chosen) -->
-          <div id="bot-optin-panel" class="bot-optin-box" hidden>
-            <div class="bot-optin-header">
-              <span class="bot-optin-icon" aria-hidden="true">🤖</span>
-              <div>
-                <strong class="bot-optin-title">Konfirmasi Persetujuan &amp; Verifikasi Bot X</strong>
-                <p class="bot-optin-desc">
-                  Sesuai aturan resmi X (<em>Anti-Spam Policy</em>), bot dilarang mengirim DM ke akun Anda sebelum Anda mem-follow bot dan memulai obrolan terlebih dahulu (<em>user-initiated</em>). Ikuti 2 langkah cepat berikut:
-                </p>
+              <p class="channel-desc" id="opt-telegram-desc">
+                Notifikasi dikirim langsung ke obrolan bot Telegram Anda.
+              </p>
+              <div class="tg-hint-box" id="tg-not-connected-hint" hidden>
+                <span class="tg-hint-chip">Telegram belum tersambung</span>
+                <a class="tg-hint-link" id="tg-connect-btn" href="#" target="_blank"
+                  rel="noopener noreferrer">Sambungkan Sekarang ↗</a>
               </div>
             </div>
+          </label>
 
-            <div class="optin-steps-list">
-              <!-- Step 1 -->
-              <div class="optin-step-card">
-                <div class="optin-step-info">
-                  <span class="optin-step-num">1</span>
-                  <span>Follow akun bot resmi kami di X</span>
-                </div>
-                <a id="bot-follow-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank" rel="noopener noreferrer">
-                  Follow Bot ↗
-                </a>
+          <!-- X DM Channel Option -->
+          <label class="channel-option">
+            <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" />
+            <div class="channel-body">
+              <div class="channel-title-row">
+                <span class="channel-title">Bot X (Direct Message)</span>
+                <span class="channel-chip channel-chip-dm">DM Privat di X</span>
               </div>
-
-              <!-- Step 2 -->
-              <div class="optin-step-card">
-                <div class="optin-step-info">
-                  <span class="optin-step-num">2</span>
-                  <span>Kirim satu pesan pembuka ke DM bot</span>
-                </div>
-                <a id="bot-dm-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank" rel="noopener noreferrer">
-                  Buka DM Bot 💬
-                </a>
-              </div>
-
-              <!-- Step 3: Consent Checkbox & Verification Button -->
-              <div class="optin-verify-row">
-                <div class="optin-verify-status">
-                  <span id="bot-status-badge" class="chip" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; font-size: 0.75rem;">
-                    Belum Terverifikasi
-                  </span>
-                  <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
-                </div>
-                <button type="button" class="btn btn-sm btn-warn optin-verify-btn" id="verify-optin-btn">
-                  Saya Sudah Kirim Pesan (Verifikasi)
-                </button>
-              </div>
-              <p class="optin-disclaimer">
-                Pernyataan: Dengan menyelesaikan langkah di atas, Anda secara sadar menyetujui bot menghubungi dan mengirimkan notifikasi unfollower privat ke akun X Anda. Anda dapat menonaktifkan ini kapan saja.
+              <p class="channel-desc">
+                Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang
+                unfollow.
               </p>
             </div>
-          </div>
+          </label>
+
+          <!-- Both Channel Option -->
+          <label class="channel-option" id="opt-both-label">
+            <input type="radio" class="channel-radio" name="notif_channel" value="both" />
+            <div class="channel-body">
+              <div class="channel-title-row">
+                <span class="channel-title">Keduanya (Telegram &amp; Bot X DM)</span>
+              </div>
+              <p class="channel-desc">
+                Menerima peringatan serentak di chat Telegram dan pesan langsung (DM) akun X Anda.
+              </p>
+            </div>
+          </label>
         </div>
 
-        <div class="card">
-          <div class="card-header-row">
+        <!-- Bot X Consent & Opt-In Verification Panel (shown when x_dm or both is chosen) -->
+        <div id="bot-optin-panel" class="bot-optin-box" hidden>
+          <div class="bot-optin-header">
+            <span class="bot-optin-icon" aria-hidden="true">🤖</span>
             <div>
-              <h3 style="margin: 0; font-size: 1.05rem;">Berhenti mengikuti</h3>
-              <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim ke webhook aplikasi ini. Tiap event ditagih ke aplikasi, bukan dari pembacaan daftar pengikut.</p>
+              <strong class="bot-optin-title">Konfirmasi Persetujuan &amp; Verifikasi Bot X</strong>
+              <p class="bot-optin-desc">
+                Sesuai aturan resmi X (<em>Anti-Spam Policy</em>), bot dilarang mengirim DM ke akun Anda sebelum Anda
+                mem-follow bot dan memulai obrolan terlebih dahulu (<em>user-initiated</em>). Ikuti 2 langkah cepat
+                berikut:
+              </p>
             </div>
-            <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>
           </div>
-          <div id="unfollow-list" style="margin-top: 1rem;"></div>
+
+          <div class="optin-steps-list">
+            <!-- Step 1 -->
+            <div class="optin-step-card">
+              <div class="optin-step-info">
+                <span class="optin-step-num">1</span>
+                <span>Follow akun bot resmi kami di X</span>
+              </div>
+              <a id="bot-follow-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank"
+                rel="noopener noreferrer">
+                Follow Bot ↗
+              </a>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="optin-step-card">
+              <div class="optin-step-info">
+                <span class="optin-step-num">2</span>
+                <span>Kirim satu pesan pembuka ke DM bot</span>
+              </div>
+              <a id="bot-dm-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank"
+                rel="noopener noreferrer">
+                Buka DM Bot 💬
+              </a>
+            </div>
+
+            <!-- Step 3: Consent Checkbox & Verification Button -->
+            <div class="optin-verify-row">
+              <div class="optin-verify-status">
+                <span id="bot-status-badge" class="chip"
+                  style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; font-size: 0.75rem;">
+                  Belum Terverifikasi
+                </span>
+                <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
+              </div>
+              <button type="button" class="btn btn-sm btn-warn optin-verify-btn" id="verify-optin-btn">
+                Saya Sudah Kirim Pesan (Verifikasi)
+              </button>
+            </div>
+            <p class="optin-disclaimer">
+              Pernyataan: Dengan menyelesaikan langkah di atas, Anda secara sadar menyetujui bot menghubungi dan
+              mengirimkan notifikasi unfollower privat ke akun X Anda. Anda dapat menonaktifkan ini kapan saja.
+            </p>
+          </div>
         </div>
       </div>
-    </main>
 
-    <script src="/analytics.js"></script>
-  </body>
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem;">Berhenti mengikuti</h3>
+            <p class="meta" style="margin: 0.2rem 0 0;">Hanya nama dari event unfollow yang X kirim ke webhook aplikasi
+              ini. Tiap event ditagih ke aplikasi, bukan dari pembacaan daftar pengikut.</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="unfollow-sub-btn">Daftarkan jejak unfollow</button>
+        </div>
+        <div id="unfollow-list" style="margin-top: 1rem;"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/analytics.js"></script>
+</body>
+
 </html>
-
