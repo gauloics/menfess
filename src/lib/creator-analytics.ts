@@ -202,6 +202,23 @@ export async function verifyBotOptin(senderId: string) {
   return getCreatorNotificationSettings(senderId);
 }
 
+/**
+ * Automatically verifies a creator's bot opt-in when an inbound DM is detected from their X user ID.
+ */
+export async function autoVerifyBotOptinByXUserId(xUserId: string): Promise<boolean> {
+  const [cred] = await db
+    .select({ senderId: senderXCredentials.senderId })
+    .from(senderXCredentials)
+    .where(eq(senderXCredentials.xUserId, xUserId))
+    .limit(1);
+
+  if (cred?.senderId) {
+    await verifyBotOptin(cred.senderId);
+    return true;
+  }
+  return false;
+}
+
 export async function recordFollowerEvent(input: {
   senderId: string;
   xUserId: string;

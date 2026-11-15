@@ -52,6 +52,87 @@ export async function sendXDirectMessage(
 }
 
 /**
+ * Checks if a specific user has sent a Direct Message to the bot.
+ * Queries GET /2/dm_conversations/with/:participant_id/dm_events using the bot token.
+ */
+export async function checkUserSentDm(
+  userXId: string,
+  customFetch?: typeof fetch,
+): Promise<{ hasSent: boolean; error?: string }> {
+  if (!env.xBotToken) {
+    return { hasSent: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi." };
+  }
+
+  const fetcher = customFetch ?? fetch;
+  const url = `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(userXId)}/dm_events?max_results=10`;
+
+  try {
+    const res = await fetcher(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${env.xBotToken}`,
+      },
+    });
+
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
+      const errMsg = errJson.detail || errJson.title || `X API error ${res.status}`;
+      return { hasSent: false, error: errMsg };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      data?: Array<{ sender_id?: string; event_type?: string }>;
+    };
+
+    const hasSent = Boolean(data.data?.some((evt) => evt.sender_id === userXId));
+    return { hasSent };
+  } catch (err) {
+    console.error("Network error checking user DM:", err);
+    return { hasSent: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Checks if the authenticated user follows the bot using connection_status field.
+ */
+export async function checkUserFollowsBot(
+  userAccessToken: string,
+  botUserId: string,
+  customFetch?: typeof fetch,
+): Promise<{ isFollowing: boolean; error?: string }> {
+  if (!userAccessToken || !botUserId) {
+    return { isFollowing: false };
+  }
+
+  const fetcher = customFetch ?? fetch;
+  const url = `https://api.x.com/2/users/${encodeURIComponent(botUserId)}?user.fields=connection_status`;
+
+  try {
+    const res = await fetcher(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${userAccessToken}`,
+      },
+    });
+
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
+      return { isFollowing: false, error: errJson.detail || errJson.title || `Status ${res.status}` };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      data?: { connection_status?: string[] };
+    };
+
+    const isFollowing = Boolean(data.data?.connection_status?.includes("following"));
+    return { isFollowing };
+  } catch (err) {
+    console.error("Network error checking follow status:", err);
+    return { isFollowing: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
  * Formats a clean, readable unfollow alert message.
  */
 export function formatUnfollowMessage(unfollow: UnfollowNotificationTarget): string {

@@ -261,18 +261,21 @@
 
   // Notification Settings DOM Elements
   const channelRadios = document.querySelectorAll('input[name="notif_channel"]');
-  const botOptinPanel = document.getElementById("bot-optin-panel");
+  const botConnectStrip = document.getElementById("bot-connect-strip");
+  const botVerifiedBanner = document.getElementById("bot-verified-banner");
   const botFollowLink = document.getElementById("bot-follow-link");
   const botDmLink = document.getElementById("bot-dm-link");
-  const botStatusBadge = document.getElementById("bot-status-badge");
   const botOptinTime = document.getElementById("bot-optin-time");
-  const verifyOptinBtn = document.getElementById("verify-optin-btn");
+  const botAutoCheckHint = document.getElementById("bot-auto-check-hint");
+  const recheckOptinBtn = document.getElementById("recheck-optin-btn");
   const testNotifBtn = document.getElementById("test-notif-btn");
   const tgNotConnectedHint = document.getElementById("tg-not-connected-hint");
   const tgConnectBtn = document.getElementById("tg-connect-btn");
 
   let botConfig = null;
   let notificationSettings = null;
+  let autoCheckTimer = null;
+  let autoCheckAttempts = 0;
 
   async function loadNotificationSettings() {
     try {
@@ -325,40 +328,81 @@
   }
 
   function toggleBotOptinPanel(channel) {
-    if (!botOptinPanel) return;
-    botOptinPanel.hidden = !(channel === "x_dm" || channel === "both");
+    const isBotChannel = channel === "x_dm" || channel === "both";
+    if (!isBotChannel) {
+      if (botConnectStrip) botConnectStrip.hidden = true;
+      if (botVerifiedBanner) botVerifiedBanner.hidden = true;
+      stopAutoCheck();
+      return;
+    }
+
+    const isVerified = Boolean(notificationSettings?.xDmVerified);
+    if (botConnectStrip) botConnectStrip.hidden = isVerified;
+    if (botVerifiedBanner) botVerifiedBanner.hidden = !isVerified;
   }
 
   function updateOptinUI(settings) {
-    if (!botStatusBadge) return;
-    if (settings.xDmVerified) {
-      botStatusBadge.style.background = "rgba(74, 222, 128, 0.15)";
-      botStatusBadge.style.color = "#4ade80";
-      botStatusBadge.textContent = "● Sudah Terverifikasi (Siap)";
-      if (verifyOptinBtn) {
-        verifyOptinBtn.textContent = "Verifikasi Ulang";
-        verifyOptinBtn.classList.remove("btn-warn");
-        verifyOptinBtn.classList.add("btn-ghost");
+    const isVerified = Boolean(settings?.xDmVerified);
+    if (botConnectStrip) botConnectStrip.hidden = isVerified;
+    if (botVerifiedBanner) botVerifiedBanner.hidden = !isVerified;
+
+    if (isVerified && botOptinTime && settings?.xDmOptinAt) {
+      const d = new Date(settings.xDmOptinAt).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      botOptinTime.textContent = `Aktif sejak ${d}`;
+    }
+  }
+
+  async function checkBotVerification(silent = false) {
+    const activeChannel = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
+    if (activeChannel !== "x_dm" && activeChannel !== "both") return;
+    if (notificationSettings?.xDmVerified) return;
+
+    try {
+      const res = await fetch("/v1/analytics/notifications/verify-status");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.verified) {
+        notificationSettings = data.settings || {
+          ...notificationSettings,
+          xDmVerified: true,
+          xDmOptinAt: data.optinAt || new Date().toISOString(),
+        };
+        updateOptinUI(notificationSettings);
+        stopAutoCheck();
+        if (data.autoVerified && !silent) {
+          alert("✅ Bot X berhasil terverifikasi otomatis! Bot sekarang siap mengirimkan notifikasi.");
+        }
       }
-      if (botOptinTime && settings.xDmOptinAt) {
-        const d = new Date(settings.xDmOptinAt).toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        botOptinTime.textContent = `Aktif sejak ${d}`;
+    } catch (err) {
+      if (!silent) console.error("checkBotVerification error:", err);
+    }
+  }
+
+  function startAutoCheck() {
+    if (botAutoCheckHint) botAutoCheckHint.hidden = false;
+    stopAutoCheck();
+    autoCheckAttempts = 0;
+    autoCheckTimer = setInterval(async () => {
+      autoCheckAttempts++;
+      await checkBotVerification(true);
+      if (notificationSettings?.xDmVerified || autoCheckAttempts >= 25) {
+        stopAutoCheck();
       }
-    } else {
-      botStatusBadge.style.background = "rgba(245, 158, 11, 0.15)";
-      botStatusBadge.style.color = "#fbbf24";
-      botStatusBadge.textContent = "● Belum Terverifikasi";
-      if (verifyOptinBtn) {
-        verifyOptinBtn.textContent = "Saya Sudah Kirim Pesan (Verifikasi)";
-        verifyOptinBtn.classList.remove("btn-ghost");
-        verifyOptinBtn.classList.add("btn-warn");
-      }
-      if (botOptinTime) botOptinTime.textContent = "";
+    }, 2500);
+  }
+
+  function stopAutoCheck() {
+    if (autoCheckTimer) {
+      clearInterval(autoCheckTimer);
+      autoCheckTimer = null;
+    }
+    if (botAutoCheckHint && notificationSettings?.xDmVerified) {
+      botAutoCheckHint.hidden = true;
     }
   }
 
@@ -383,21 +427,27 @@
     });
   });
 
-  // Handle verify optin button
-  verifyOptinBtn?.addEventListener("click", async () => {
-    verifyOptinBtn.disabled = true;
-    verifyOptinBtn.textContent = "Memverifikasi...";
-    try {
-      const res = await fetch("/v1/analytics/notifications/verify-bot", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || "Gagal memverifikasi");
-      notificationSettings = data.settings || {};
-      updateOptinUI(notificationSettings);
-      alert("Izin bot X berhasil dikonfirmasi! Bot sekarang siap mengirimkan DM notifikasi unfollow.");
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      verifyOptinBtn.disabled = false;
+  // When user clicks Hubungkan Bot X, start auto-check polling
+  botDmLink?.addEventListener("click", () => {
+    startAutoCheck();
+  });
+
+  // Re-check button on verified banner
+  recheckOptinBtn?.addEventListener("click", async () => {
+    recheckOptinBtn.textContent = "Mengecek...";
+    recheckOptinBtn.disabled = true;
+    await checkBotVerification(false);
+    recheckOptinBtn.disabled = false;
+    recheckOptinBtn.textContent = "Cek Ulang";
+  });
+
+  // Window focus & visibility detection: automatically verify when user returns from X / Mini App
+  window.addEventListener("focus", () => {
+    checkBotVerification(true);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      checkBotVerification(true);
     }
   });
 

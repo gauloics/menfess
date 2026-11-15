@@ -509,120 +509,137 @@
       background: rgba(56, 189, 248, 0.18);
     }
 
-    /* Bot Opt-In Panel */
-    .bot-optin-box {
+    /* Compact Bot X Connect Strip */
+    .bot-connect-strip {
       margin-top: 0.85rem;
-      padding: 0.95rem;
-      background: var(--panel-elevated);
-      border: 1px solid var(--line);
+      padding: 0.85rem 1rem;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(15, 39, 68, 0.4));
+      border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: var(--radius-md);
-    }
-
-    .bot-optin-header {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .bot-optin-icon {
-      font-size: 1.25rem;
-      line-height: 1;
-      flex-shrink: 0;
-    }
-
-    .bot-optin-title {
-      color: #38bdf8;
-      font-size: 0.92rem;
-      display: block;
-      font-weight: 650;
-    }
-
-    .bot-optin-desc {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin: 0.25rem 0 0;
-      line-height: 1.45;
-    }
-
-    .optin-steps-list {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      gap: 0.45rem;
     }
 
-    .optin-step-card {
+    .bot-connect-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      background: var(--panel);
-      padding: 0.65rem 0.85rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--line);
       flex-wrap: wrap;
     }
 
-    .optin-step-info {
+    .bot-connect-info {
       display: flex;
       align-items: center;
-      gap: 0.55rem;
-      font-size: 0.84rem;
-      font-weight: 550;
-      color: var(--ink);
+      gap: 0.65rem;
+      flex: 1 1 200px;
       min-width: 0;
-      flex: 1 1 180px;
     }
 
-    .optin-step-num {
-      width: 1.35rem;
-      height: 1.35rem;
-      border-radius: 50%;
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-      font-size: 0.75rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+    .bot-connect-icon {
+      font-size: 1.35rem;
       flex-shrink: 0;
     }
 
-    .optin-step-btn {
-      font-size: 0.8rem !important;
-      padding: 0.35rem 0.75rem !important;
-      text-decoration: none !important;
-      white-space: nowrap !important;
+    .bot-connect-text {
+      font-size: 0.82rem;
+      line-height: 1.35;
     }
 
-    .optin-verify-row {
-      margin-top: 0.35rem;
-      padding-top: 0.75rem;
-      border-top: 1px dashed var(--line);
+    .bot-connect-text strong {
+      color: #38bdf8;
+      display: block;
+      font-size: 0.86rem;
+      margin-bottom: 0.1rem;
+    }
+
+    .bot-connect-text p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .bot-connect-btn {
+      background: #38bdf8 !important;
+      color: #0b0f17 !important;
+      font-weight: 700 !important;
+      padding: 0.42rem 0.95rem !important;
+      font-size: 0.82rem !important;
+      white-space: nowrap !important;
+      text-decoration: none !important;
+      border-radius: var(--radius-pill) !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+      transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    }
+
+    .bot-connect-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+    }
+
+    .bot-connect-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      gap: 0.75rem;
+      padding-top: 0.35rem;
+      border-top: 1px dashed rgba(56, 189, 248, 0.2);
+      font-size: 0.75rem;
     }
 
-    .optin-verify-status {
+    .bot-connect-sub a {
+      color: #38bdf8;
+      text-decoration: underline;
+    }
+
+    .bot-auto-hint {
+      color: #38bdf8;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      display: inline-block;
+      animation: pulseAnimation 1.5s infinite;
+    }
+
+    @keyframes pulseAnimation {
+      0% { transform: scale(0.9); opacity: 0.6; }
+      50% { transform: scale(1.3); opacity: 1; }
+      100% { transform: scale(0.9); opacity: 0.6; }
+    }
+
+    .bot-verified-banner {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.85rem;
+      background: rgba(74, 222, 128, 0.08);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      border-radius: var(--radius-md);
       display: flex;
       align-items: center;
-      gap: 0.4rem;
+      justify-content: space-between;
+      gap: 0.5rem;
       flex-wrap: wrap;
     }
 
-    .optin-verify-btn {
-      font-size: 0.82rem !important;
-      padding: 0.45rem 0.95rem !important;
-    }
-
-    .optin-disclaimer {
-      font-size: 0.72rem;
-      margin: 0.4rem 0 0;
-      color: var(--muted);
-      line-height: 1.4;
+    .chip-status-ok {
+      background: rgba(74, 222, 128, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+      font-size: 0.75rem;
+      font-weight: 650;
+      padding: 0.18rem 0.55rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
     }
 
     /* Telegram Mini App & Mobile Responsiveness (< 480px) */
@@ -649,27 +666,16 @@
         gap: 0.25rem;
       }
 
-      .optin-step-card {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0.5rem;
-      }
-
-      .optin-step-btn {
-        text-align: center;
-        width: 100%;
-        display: block;
-      }
-
-      .optin-verify-row {
+      .bot-connect-row {
         flex-direction: column;
         align-items: stretch;
         gap: 0.6rem;
       }
 
-      .optin-verify-btn {
-        width: 100%;
+      .bot-connect-btn {
         text-align: center;
+        width: 100%;
+        display: block;
       }
     }
   </style>
@@ -820,63 +826,35 @@
           </label>
         </div>
 
-        <!-- Bot X Consent & Opt-In Verification Panel (shown when x_dm or both is chosen) -->
-        <div id="bot-optin-panel" class="bot-optin-box" hidden>
-          <div class="bot-optin-header">
-            <span class="bot-optin-icon" aria-hidden="true">🤖</span>
-            <div>
-              <strong class="bot-optin-title">Konfirmasi Persetujuan &amp; Verifikasi Bot X</strong>
-              <p class="bot-optin-desc">
-                Sesuai aturan resmi X (<em>Anti-Spam Policy</em>), bot dilarang mengirim DM ke akun Anda sebelum Anda
-                mem-follow bot dan memulai obrolan terlebih dahulu (<em>user-initiated</em>). Ikuti 2 langkah cepat
-                berikut:
-              </p>
+        <!-- Compact Bot X Connect Strip (shown when x_dm or both is chosen and not verified) -->
+        <div id="bot-connect-strip" class="bot-connect-strip" hidden>
+          <div class="bot-connect-row">
+            <div class="bot-connect-info">
+              <span class="bot-connect-icon" aria-hidden="true">🤖</span>
+              <div class="bot-connect-text">
+                <strong>Verifikasi Bot X Otomatis</strong>
+                <p>Kirim 1 pesan pembuka ke bot di X. Status otomatis terverifikasi begitu Anda kembali.</p>
+              </div>
             </div>
+            <a id="bot-dm-link" class="btn btn-sm bot-connect-btn" href="https://x.com" target="_blank" rel="noopener noreferrer">
+              Hubungkan Bot X ↗
+            </a>
           </div>
-
-          <div class="optin-steps-list">
-            <!-- Step 1 -->
-            <div class="optin-step-card">
-              <div class="optin-step-info">
-                <span class="optin-step-num">1</span>
-                <span>Follow akun bot resmi kami di X</span>
-              </div>
-              <a id="bot-follow-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank"
-                rel="noopener noreferrer">
-                Follow Bot ↗
-              </a>
-            </div>
-
-            <!-- Step 2 -->
-            <div class="optin-step-card">
-              <div class="optin-step-info">
-                <span class="optin-step-num">2</span>
-                <span>Kirim satu pesan pembuka ke DM bot</span>
-              </div>
-              <a id="bot-dm-link" class="btn btn-sm optin-step-btn" href="https://x.com" target="_blank"
-                rel="noopener noreferrer">
-                Buka DM Bot 💬
-              </a>
-            </div>
-
-            <!-- Step 3: Consent Checkbox & Verification Button -->
-            <div class="optin-verify-row">
-              <div class="optin-verify-status">
-                <span id="bot-status-badge" class="chip"
-                  style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; font-size: 0.75rem;">
-                  Belum Terverifikasi
-                </span>
-                <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
-              </div>
-              <button type="button" class="btn btn-sm btn-warn optin-verify-btn" id="verify-optin-btn">
-                Saya Sudah Kirim Pesan (Verifikasi)
-              </button>
-            </div>
-            <p class="optin-disclaimer">
-              Pernyataan: Dengan menyelesaikan langkah di atas, Anda secara sadar menyetujui bot menghubungi dan
-              mengirimkan notifikasi unfollower privat ke akun X Anda. Anda dapat menonaktifkan ini kapan saja.
-            </p>
+          <div class="bot-connect-footer">
+            <span class="bot-connect-sub">Belum follow bot? <a id="bot-follow-link" href="https://x.com" target="_blank" rel="noopener noreferrer">Follow @bot ↗</a></span>
+            <span id="bot-auto-check-hint" class="bot-auto-hint" hidden>
+              <span class="pulse-dot"></span> Mengecek pesan otomatis...
+            </span>
           </div>
+        </div>
+
+        <!-- Verified Status Banner (shown when verified) -->
+        <div id="bot-verified-banner" class="bot-verified-banner" hidden>
+          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+            <span class="chip-status-ok">● Bot X Terhubung (Siap)</span>
+            <span class="meta" id="bot-optin-time" style="font-size: 0.75rem;"></span>
+          </div>
+          <button type="button" class="btn-ghost btn-sm" id="recheck-optin-btn" style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Cek Ulang</button>
         </div>
       </div>
 

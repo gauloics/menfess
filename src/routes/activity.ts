@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
-import { recordInboundUnfollow } from "../lib/creator-analytics.js";
+import { recordInboundUnfollow, autoVerifyBotOptinByXUserId } from "../lib/creator-analytics.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
 import { activityEventMicros, recordApiUsage } from "../lib/api-usage.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
@@ -54,6 +54,28 @@ activityRoutes.post("/x/activity", async (c) => {
   try {
     await confirmActivityPost(event as { data?: { event_type?: string; payload?: { text?: string } } });
     await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
+
+    // Inbound Direct Message detection (auto-verify bot consent)
+    const dmEvents = (event as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
+    if (dmEvents && Array.isArray(dmEvents)) {
+      for (const dm of dmEvents) {
+        const senderXId = dm.message_create?.sender_id;
+        if (senderXId && senderXId !== env.xBotUserId) {
+          await autoVerifyBotOptinByXUserId(senderXId).catch((err) =>
+            console.error("autoVerifyBotOptinByXUserId error:", err),
+          );
+        }
+      }
+    }
+    if (eventType === "dm.create" || eventType === "direct_message") {
+      const senderXId = (data?.payload as { sender_id?: string })?.sender_id;
+      if (senderXId && senderXId !== env.xBotUserId) {
+        await autoVerifyBotOptinByXUserId(senderXId).catch((err) =>
+          console.error("autoVerifyBotOptinByXUserId v2 error:", err),
+        );
+      }
+    }
+
     if (recorded?.id) {
       await updateWebhookEventStatus(recorded.id, "processed");
     }

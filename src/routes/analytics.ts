@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { accounts, senders } from "../db/schema.js";
 import { env } from "../env.js";
-import { sendTestNotification } from "../lib/bot-notification.js";
+import { checkUserFollowsBot, checkUserSentDm, sendTestNotification } from "../lib/bot-notification.js";
 import { requireSender } from "../lib/auth.js";
 import {
   getCreatorFollowerEvents,
@@ -110,6 +110,70 @@ analytics.post("/notifications", requireSender, async (c) => {
     ok: true,
     settings: updated,
   });
+});
+
+/**
+ * Automatically check and verify user Bot X opt-in status (DM & follow)
+ */
+analytics.get("/notifications/verify-status", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const settings = await getCreatorNotificationSettings(actor.senderId);
+  if (settings.xDmVerified) {
+    return c.json({
+      ok: true,
+      verified: true,
+      optinAt: settings.xDmOptinAt,
+      settings,
+    });
+  }
+
+  // Not verified yet: query X API to check if user has initiated a DM or follows bot
+  try {
+    const resolved = await resolveCreatorXSender(actor.senderId);
+    let isFollowing = false;
+
+    // 1. Follow check (best-effort)
+    if (env.xBotUserId) {
+      try {
+        const userAccess = await liveSenderXAccess(resolved.senderId);
+        const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId);
+        isFollowing = followCheck.isFollowing;
+      } catch {
+        // Non-blocking if follow check fails
+      }
+    }
+
+    // 2. DM check (crucial for anti-spam consent)
+    const dmCheck = await checkUserSentDm(resolved.credentials.xUserId);
+    if (dmCheck.hasSent) {
+      const verifiedSettings = await verifyBotOptin(actor.senderId);
+      return c.json({
+        ok: true,
+        verified: true,
+        autoVerified: true,
+        isFollowing,
+        hasSentDm: true,
+        settings: verifiedSettings,
+      });
+    }
+
+    return c.json({
+      ok: true,
+      verified: false,
+      isFollowing,
+      hasSentDm: false,
+      settings,
+    });
+  } catch (err) {
+    return c.json({
+      ok: true,
+      verified: false,
+      error: err instanceof Error ? err.message : String(err),
+      settings,
+    });
+  }
 });
 
 /**

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { env } from "../env.js";
-import { formatUnfollowMessage, sendXDirectMessage } from "./bot-notification.js";
+import {
+  checkUserFollowsBot,
+  checkUserSentDm,
+  formatUnfollowMessage,
+  sendXDirectMessage,
+} from "./bot-notification.js";
 
 test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers", () => {
   const mutualMsg = formatUnfollowMessage({
@@ -79,3 +84,89 @@ test("sendXDirectMessage returns error if xBotToken is empty", async () => {
     env.xBotToken = originalToken;
   }
 });
+
+test("checkUserSentDm returns true when DM events contain sender messages", async () => {
+  const originalToken = env.xBotToken;
+  try {
+    env.xBotToken = "fake-token";
+
+    // 1. User has sent message
+    const mockFoundFetch: typeof fetch = async () => {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: "1", sender_id: "other-user", event_type: "MessageCreate" },
+            { id: "2", sender_id: "target-user-456", event_type: "MessageCreate" },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const resFound = await checkUserSentDm("target-user-456", mockFoundFetch);
+    assert.equal(resFound.hasSent, true);
+
+    // 2. User has not sent message (empty or only bot sent)
+    const mockNotFoundFetch: typeof fetch = async () => {
+      return new Response(
+        JSON.stringify({
+          data: [{ id: "1", sender_id: "bot-user", event_type: "MessageCreate" }],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const resNotFound = await checkUserSentDm("target-user-456", mockNotFoundFetch);
+    assert.equal(resNotFound.hasSent, false);
+
+    // 3. API Error
+    const mockErrFetch: typeof fetch = async () => {
+      return new Response(JSON.stringify({ detail: "Rate limit exceeded" }), { status: 429 });
+    };
+
+    const resErr = await checkUserSentDm("target-user-456", mockErrFetch);
+    assert.equal(resErr.hasSent, false);
+    assert.match(resErr.error ?? "", /Rate limit/);
+  } finally {
+    env.xBotToken = originalToken;
+  }
+});
+
+test("checkUserFollowsBot verifies connection_status following", async () => {
+  // 1. Is following
+  const mockFollowFetch: typeof fetch = async () => {
+    return new Response(
+      JSON.stringify({
+        data: {
+          id: "bot-123",
+          connection_status: ["following"],
+        },
+      }),
+      { status: 200 },
+    );
+  };
+
+  const resFollow = await checkUserFollowsBot("user-token", "bot-123", mockFollowFetch);
+  assert.equal(resFollow.isFollowing, true);
+
+  // 2. Not following
+  const mockNotFollowFetch: typeof fetch = async () => {
+    return new Response(
+      JSON.stringify({
+        data: {
+          id: "bot-123",
+          connection_status: [],
+        },
+      }),
+      { status: 200 },
+    );
+  };
+
+  const resNotFollow = await checkUserFollowsBot("user-token", "bot-123", mockNotFollowFetch);
+  assert.equal(resNotFollow.isFollowing, false);
+
+  // 3. Empty input
+  const resEmpty = await checkUserFollowsBot("", "");
+  assert.equal(resEmpty.isFollowing, false);
+});
+
