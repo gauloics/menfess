@@ -379,6 +379,7 @@
     const botDmLink = document.getElementById("bot-dm-link");
     const botOptinTime = document.getElementById("bot-optin-time");
     const botAutoCheckHint = document.getElementById("bot-auto-check-hint");
+    const xdmAutoCheckHint = document.getElementById("xdm-auto-check-hint");
     const recheckOptinBtn = document.getElementById("recheck-optin-btn");
     const testNotifBtn = document.getElementById("test-notif-btn");
 
@@ -495,10 +496,19 @@
 
         const botUser = botConfig.botUsername || "menfess_bot";
         const botId = botConfig.botUserId || "";
+        const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
         if (botFollowLink) {
-          botFollowLink.href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+          botFollowLink.href = followUrl;
           botFollowLink.textContent = `Follow @${botUser} ↗`;
         }
+
+        const xdmFollowBtn = document.getElementById("xdm-follow-btn");
+        if (xdmFollowBtn) {
+          xdmFollowBtn.href = followUrl;
+          xdmFollowBtn.textContent = `👤 1. Follow @${botUser} ↗`;
+          xdmFollowBtn.onclick = () => startAutoCheck();
+        }
+
         const text = encodeURIComponent("Halo, saya menyetujui bot mengirimkan notifikasi unfollow ke akun saya.");
         const dmComposeUrl = botId
           ? `https://x.com/messages/compose?recipient_id=${encodeURIComponent(botId)}&text=${text}`
@@ -509,7 +519,7 @@
         const xdmConnectBtn = document.getElementById("xdm-connect-btn");
         if (xdmConnectBtn) {
           xdmConnectBtn.href = dmComposeUrl;
-          xdmConnectBtn.addEventListener("click", () => startAutoCheck());
+          xdmConnectBtn.onclick = () => startAutoCheck();
         }
 
         // 2. Apply Lock state to radios
@@ -589,10 +599,16 @@
         if (!wasTgReady && currentTelegramLinked && !silent) {
           alert("✅ Akun Telegram berhasil tersambung! Opsi 'Telegram Saja' sekarang terbuka dan siap dipilih.");
         }
+
         if (!wasXDmReady && notificationSettings?.xDmVerified) {
           stopAutoCheck();
-          if (!silent) {
-            alert("✅ Bot X berhasil terverifikasi otomatis! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
+          alert("✅ Bot X berhasil terverifikasi otomatis! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
+        } else if (!silent) {
+          if (notificationSettings?.xDmVerified) {
+            alert("✅ Bot X sudah terverifikasi dan siap digunakan.");
+          } else {
+            const botName = botConfig?.botUsername || "menfess_bot";
+            alert(`ℹ️ Pesan belum terdeteksi. Pastikan Anda sudah follow @${botName} dan mengirim minimal 1 pesan DM di X. Jika akun X Anda digembok (private), Anda dapat menggunakan tombol 'Konfirmasi Manual'.`);
           }
         }
       } catch (err) {
@@ -602,6 +618,7 @@
 
     function startAutoCheck() {
       if (botAutoCheckHint) botAutoCheckHint.hidden = false;
+      if (xdmAutoCheckHint) xdmAutoCheckHint.hidden = false;
       stopAutoCheck();
       autoCheckAttempts = 0;
       autoCheckTimer = setInterval(async () => {
@@ -620,6 +637,9 @@
       }
       if (botAutoCheckHint && notificationSettings?.xDmVerified) {
         botAutoCheckHint.hidden = true;
+      }
+      if (xdmAutoCheckHint && notificationSettings?.xDmVerified) {
+        xdmAutoCheckHint.hidden = true;
       }
     }
 
@@ -666,13 +686,65 @@
       recheckOptinBtn.textContent = "Cek Ulang";
     });
 
+    // Manual instant check in Bot X action box
+    const xdmManualCheckBtn = document.getElementById("xdm-manual-check-btn");
+    xdmManualCheckBtn?.addEventListener("click", async () => {
+      xdmManualCheckBtn.disabled = true;
+      xdmManualCheckBtn.textContent = "🔄 Mengecek...";
+      await checkBotVerification(false);
+      xdmManualCheckBtn.disabled = false;
+      xdmManualCheckBtn.textContent = "🔄 Cek Status Sekarang";
+    });
+
+    // Manual confirm fallback button in Bot X action box
+    const xdmManualConfirmBtn = document.getElementById("xdm-manual-confirm-btn");
+    xdmManualConfirmBtn?.addEventListener("click", async () => {
+      const botName = botConfig?.botUsername || "bot";
+      if (!confirm(`Apakah Anda yakin sudah mem-follow @${botName} dan mengirim minimal 1 pesan DM di X?`)) {
+        return;
+      }
+      xdmManualConfirmBtn.disabled = true;
+      xdmManualConfirmBtn.textContent = "Mengonfirmasi...";
+      try {
+        const res = await fetch("/v1/analytics/notifications/verify-bot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Gagal mengonfirmasi verifikasi");
+
+        notificationSettings = {
+          ...notificationSettings,
+          xDmVerified: true,
+          xDmOptinAt: data.optinAt || new Date().toISOString(),
+        };
+        applyChannelLockState(currentTelegramLinked, true);
+        updateOptinUI(notificationSettings);
+        const currentActive = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
+        updateNotifSummary(currentActive);
+        stopAutoCheck();
+        alert("✅ Status Bot X berhasil dikonfirmasi! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
+      } catch (err) {
+        alert("Gagal: " + err.message);
+      } finally {
+        xdmManualConfirmBtn.disabled = false;
+        xdmManualConfirmBtn.textContent = "Konfirmasi Manual";
+      }
+    });
+
     // Window focus & visibility detection: automatically verify when user returns from Telegram or X
     window.addEventListener("focus", () => {
       checkBotVerification(true);
+      if (!notificationSettings?.xDmVerified) {
+        startAutoCheck();
+      }
     });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         checkBotVerification(true);
+        if (!notificationSettings?.xDmVerified) {
+          startAutoCheck();
+        }
       }
     });
 

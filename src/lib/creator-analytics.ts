@@ -1,6 +1,7 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accounts, creatorFollowerEvents, creatorNotificationSettings, senderXCredentials, senders } from "../db/schema.js";
+import { accountSenderIds } from "./accounts.js";
 import { dispatchUnfollowNotification } from "./bot-notification.js";
 import { ApiError } from "./errors.js";
 import { sendGlobalText } from "./global-bot.js";
@@ -119,18 +120,39 @@ export async function getCreatorNotificationSettings(senderId: string) {
     .where(eq(creatorNotificationSettings.senderId, senderId))
     .limit(1);
 
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  let linkedVerified = false;
+  let linkedOptinAt: Date | null = null;
+
+  if (sender?.accountId) {
+    const siblingIds = await accountSenderIds(sender.accountId);
+    if (siblingIds.length > 1) {
+      const siblings = await db
+        .select()
+        .from(creatorNotificationSettings)
+        .where(inArray(creatorNotificationSettings.senderId, siblingIds));
+      for (const sib of siblings) {
+        if (sib.xDmVerified) {
+          linkedVerified = true;
+          linkedOptinAt = sib.xDmOptinAt;
+          break;
+        }
+      }
+    }
+  }
+
   if (!row) {
     return {
       channel: "none",
-      xDmOptinAt: null,
-      xDmVerified: false,
+      xDmOptinAt: linkedOptinAt,
+      xDmVerified: linkedVerified,
     };
   }
 
   return {
     channel: row.channel,
-    xDmOptinAt: row.xDmOptinAt,
-    xDmVerified: row.xDmVerified,
+    xDmOptinAt: row.xDmOptinAt || linkedOptinAt,
+    xDmVerified: row.xDmVerified || linkedVerified,
   };
 }
 
@@ -173,30 +195,35 @@ export async function updateCreatorNotificationSettings(senderId: string, channe
  */
 export async function verifyBotOptin(senderId: string) {
   const now = new Date();
-  const [existing] = await db
-    .select({ senderId: creatorNotificationSettings.senderId })
-    .from(creatorNotificationSettings)
-    .where(eq(creatorNotificationSettings.senderId, senderId))
-    .limit(1);
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  const targetSenderIds = sender?.accountId ? await accountSenderIds(sender.accountId) : [senderId];
 
-  if (existing) {
-    await db
-      .update(creatorNotificationSettings)
-      .set({
+  for (const sId of targetSenderIds) {
+    const [existing] = await db
+      .select({ senderId: creatorNotificationSettings.senderId, channel: creatorNotificationSettings.channel })
+      .from(creatorNotificationSettings)
+      .where(eq(creatorNotificationSettings.senderId, sId))
+      .limit(1);
+
+    if (existing) {
+      await db
+        .update(creatorNotificationSettings)
+        .set({
+          xDmVerified: true,
+          xDmOptinAt: now,
+          updatedAt: now,
+        })
+        .where(eq(creatorNotificationSettings.senderId, sId));
+    } else {
+      await db.insert(creatorNotificationSettings).values({
+        senderId: sId,
+        channel: "none",
         xDmVerified: true,
         xDmOptinAt: now,
+        createdAt: now,
         updatedAt: now,
-      })
-      .where(eq(creatorNotificationSettings.senderId, senderId));
-  } else {
-    await db.insert(creatorNotificationSettings).values({
-      senderId,
-      channel: "x_dm",
-      xDmVerified: true,
-      xDmOptinAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
+      });
+    }
   }
 
   return getCreatorNotificationSettings(senderId);
@@ -206,6 +233,7 @@ export async function verifyBotOptin(senderId: string) {
  * Automatically verifies a creator's bot opt-in when an inbound DM is detected from their X user ID.
  */
 export async function autoVerifyBotOptinByXUserId(xUserId: string): Promise<boolean> {
+  // 1. Direct check senderXCredentials
   const [cred] = await db
     .select({ senderId: senderXCredentials.senderId })
     .from(senderXCredentials)
@@ -216,6 +244,19 @@ export async function autoVerifyBotOptinByXUserId(xUserId: string): Promise<bool
     await verifyBotOptin(cred.senderId);
     return true;
   }
+
+  // 2. Fallback check senders platformSubject
+  const [sender] = await db
+    .select({ id: senders.id })
+    .from(senders)
+    .where(and(eq(senders.channel, "x"), eq(senders.platformSubject, xUserId)))
+    .limit(1);
+
+  if (sender?.id) {
+    await verifyBotOptin(sender.id);
+    return true;
+  }
+
   return false;
 }
 
