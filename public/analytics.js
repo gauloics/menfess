@@ -169,19 +169,47 @@
   let unfollowPricing = null;
   let currentCredits = 0;
 
+  let currentTelegramLinked = false;
+  let notificationSettings = null;
+
   const channelLabels = {
     none: "Nonaktif",
     telegram: "Telegram Saja",
     x_dm: "Bot X DM",
-    both: "Telegram & X DM",
+    both: "Telegram & Bot X DM",
   };
 
   function updateNotifSummary(channel) {
     const summary = document.getElementById("notif-active-summary");
-    if (summary) {
-      summary.textContent = channelLabels[channel] || "Nonaktif";
-      summary.style.color = channel === "none" ? "var(--muted)" : "var(--accent)";
+    if (!summary) return;
+
+    if (channel === "none" || !channel) {
+      summary.textContent = "Nonaktif";
+      summary.style.color = "var(--muted)";
+      return;
     }
+
+    const isTgReady = Boolean(currentTelegramLinked);
+    const isXDmReady = Boolean(notificationSettings?.xDmVerified);
+
+    let isOperational = true;
+    let label = channelLabels[channel] || channel;
+
+    if (channel === "telegram" && !isTgReady) {
+      isOperational = false;
+      label = "⚠️ Telegram Saja (Belum Tertaut)";
+    } else if (channel === "x_dm" && !isXDmReady) {
+      isOperational = false;
+      label = "⚠️ Bot X DM (Belum Izin DM)";
+    } else if (channel === "both" && (!isTgReady || !isXDmReady)) {
+      isOperational = false;
+      label = "⚠️ Keduanya (Syarat Belum Lengkap)";
+    } else {
+      label = "🟢 " + label + " (Siap)";
+    }
+
+    summary.textContent = label;
+    summary.style.color = isOperational ? "#34d399" : "#f87171";
   }
 
   function refreshCreditDisplay() {
@@ -353,13 +381,101 @@
     const botAutoCheckHint = document.getElementById("bot-auto-check-hint");
     const recheckOptinBtn = document.getElementById("recheck-optin-btn");
     const testNotifBtn = document.getElementById("test-notif-btn");
-    const tgNotConnectedHint = document.getElementById("tg-not-connected-hint");
-    const tgConnectBtn = document.getElementById("tg-connect-btn");
 
     let botConfig = null;
-    let notificationSettings = null;
     let autoCheckTimer = null;
     let autoCheckAttempts = 0;
+
+    function applyChannelLockState(telegramLinked, xDmVerified) {
+      const isTgReady = Boolean(telegramLinked);
+      const isXDmReady = Boolean(xDmVerified);
+      const isBothReady = isTgReady && isXDmReady;
+
+      const radioTg = document.getElementById("radio-channel-telegram");
+      const radioXDm = document.getElementById("radio-channel-xdm");
+      const radioBoth = document.getElementById("radio-channel-both");
+
+      const labelTg = document.getElementById("opt-telegram-label");
+      const labelXDm = document.getElementById("opt-xdm-label");
+      const labelBoth = document.getElementById("opt-both-label");
+
+      const badgeTg = document.getElementById("tg-lock-badge");
+      const badgeXDm = document.getElementById("xdm-lock-badge");
+      const badgeBoth = document.getElementById("both-lock-badge");
+
+      const actionTg = document.getElementById("tg-action-box");
+      const actionXDm = document.getElementById("xdm-action-box");
+      const actionBoth = document.getElementById("both-action-box");
+      const textBoth = document.getElementById("both-lock-text");
+
+      // 1. Telegram
+      if (radioTg) radioTg.disabled = !isTgReady;
+      if (labelTg) labelTg.classList.toggle("is-locked", !isTgReady);
+      if (actionTg) actionTg.hidden = isTgReady;
+      if (badgeTg) {
+        if (isTgReady) {
+          badgeTg.className = "channel-lock-badge ready";
+          badgeTg.textContent = "🟢 Siap Dipilih";
+        } else {
+          badgeTg.className = "channel-lock-badge locked";
+          badgeTg.textContent = "🔒 Belum Tertaut";
+        }
+      }
+
+      // 2. Bot X DM
+      if (radioXDm) radioXDm.disabled = !isXDmReady;
+      if (labelXDm) labelXDm.classList.toggle("is-locked", !isXDmReady);
+      if (actionXDm) actionXDm.hidden = isXDmReady;
+      if (badgeXDm) {
+        if (isXDmReady) {
+          badgeXDm.className = "channel-lock-badge ready";
+          badgeXDm.textContent = "🟢 Siap Dipilih";
+        } else {
+          badgeXDm.className = "channel-lock-badge locked";
+          badgeXDm.textContent = "🔒 Perlu Izin DM";
+        }
+      }
+
+      // 3. Both
+      if (radioBoth) radioBoth.disabled = !isBothReady;
+      if (labelBoth) labelBoth.classList.toggle("is-locked", !isBothReady);
+      if (actionBoth) actionBoth.hidden = isBothReady;
+      if (badgeBoth) {
+        if (isBothReady) {
+          badgeBoth.className = "channel-lock-badge ready";
+          badgeBoth.textContent = "🟢 Siap Dipilih";
+        } else {
+          badgeBoth.className = "channel-lock-badge locked";
+          badgeBoth.textContent = "🔒 Syarat Belum Lengkap";
+        }
+      }
+      if (textBoth) {
+        if (!isTgReady && !isXDmReady) {
+          textBoth.textContent = "⚠️ Kedua syarat (Telegram & Bot X) belum terpenuhi. Hubungkan kedua saluran di atas.";
+        } else if (!isTgReady) {
+          textBoth.textContent = "⚠️ Syarat Telegram belum tersambung. Sambungkan akun Telegram pada opsi di atas.";
+        } else if (!isXDmReady) {
+          textBoth.textContent = "⚠️ Izin DM Bot X belum selesai. Kirim 1 pesan ke Bot X pada opsi di atas.";
+        }
+      }
+    }
+
+    // Intercept clicks on locked options to inform user
+    [
+      { labelId: "opt-telegram-label", radioId: "radio-channel-telegram", msg: "Akun Telegram belum tersambung. Silakan klik tombol [Sambungkan Telegram ↗] di dalam kartu ini terlebih dahulu." },
+      { labelId: "opt-xdm-label", radioId: "radio-channel-xdm", msg: "Bot X belum mendapatkan izin DM. Silakan klik tombol [Kirim Pesan ke Bot X ↗] di dalam kartu ini terlebih dahulu." },
+      { labelId: "opt-both-label", radioId: "radio-channel-both", msg: "Syarat belum lengkap. Anda harus menyambungkan Telegram dan mengizinkan DM Bot X terlebih dahulu." },
+    ].forEach(({ labelId, radioId, msg }) => {
+      const labelEl = document.getElementById(labelId);
+      const radioEl = document.getElementById(radioId);
+      labelEl?.addEventListener("click", (e) => {
+        if (e.target.closest("a") || e.target.closest("button")) return;
+        if (radioEl && radioEl.disabled) {
+          e.preventDefault();
+          alert(msg);
+        }
+      });
+    });
 
     async function loadNotificationSettings() {
       try {
@@ -368,39 +484,43 @@
         const data = await res.json();
         if (!data.ok) return;
 
+        currentTelegramLinked = Boolean(data.telegramLinked);
         notificationSettings = data.settings || {};
         botConfig = data.botConfig || {};
 
-        // 1. Update radio button
-        const activeChannel = notificationSettings.channel || "none";
-        channelRadios.forEach((r) => {
-          r.checked = r.value === activeChannel;
-        });
-        updateNotifSummary(activeChannel);
+        // 1. Configure bot and connect links
+        const tgUrl = data.telegramBotUrl || currentUser?.telegram_bot_url || "https://t.me/";
+        const tgConnectBtn = document.getElementById("tg-connect-btn");
+        if (tgConnectBtn) tgConnectBtn.href = tgUrl;
 
-        // 2. Telegram status
-        if (data.telegramLinked) {
-          if (tgNotConnectedHint) tgNotConnectedHint.hidden = true;
-        } else {
-          if (tgNotConnectedHint) tgNotConnectedHint.hidden = false;
-          if (tgConnectBtn && currentUser?.telegram_bot_url) {
-            tgConnectBtn.href = currentUser.telegram_bot_url;
-          }
-        }
-
-        // 3. Configure bot links
         const botUser = botConfig.botUsername || "menfess_bot";
         const botId = botConfig.botUserId || "";
         if (botFollowLink) {
           botFollowLink.href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
           botFollowLink.textContent = `Follow @${botUser} ↗`;
         }
-        if (botDmLink) {
-          const text = encodeURIComponent("Halo, saya menyetujui bot mengirimkan notifikasi unfollow ke akun saya.");
-          botDmLink.href = botId
-            ? `https://x.com/messages/compose?recipient_id=${encodeURIComponent(botId)}&text=${text}`
-            : `https://x.com/${encodeURIComponent(botUser)}`;
+        const text = encodeURIComponent("Halo, saya menyetujui bot mengirimkan notifikasi unfollow ke akun saya.");
+        const dmComposeUrl = botId
+          ? `https://x.com/messages/compose?recipient_id=${encodeURIComponent(botId)}&text=${text}`
+          : `https://x.com/${encodeURIComponent(botUser)}`;
+
+        if (botDmLink) botDmLink.href = dmComposeUrl;
+
+        const xdmConnectBtn = document.getElementById("xdm-connect-btn");
+        if (xdmConnectBtn) {
+          xdmConnectBtn.href = dmComposeUrl;
+          xdmConnectBtn.addEventListener("click", () => startAutoCheck());
         }
+
+        // 2. Apply Lock state to radios
+        applyChannelLockState(currentTelegramLinked, notificationSettings?.xDmVerified);
+
+        // 3. Update radio button
+        const activeChannel = notificationSettings.channel || "none";
+        channelRadios.forEach((r) => {
+          r.checked = r.value === activeChannel;
+        });
+        updateNotifSummary(activeChannel);
 
         // 4. Update Bot Opt-in status
         updateOptinUI(notificationSettings);
@@ -443,24 +563,36 @@
     }
 
     async function checkBotVerification(silent = false) {
-      const activeChannel = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
-      if (activeChannel !== "x_dm" && activeChannel !== "both") return;
-      if (notificationSettings?.xDmVerified) return;
-
       try {
         const res = await fetch("/v1/analytics/notifications/verify-status");
         if (!res.ok) return;
         const data = await res.json();
-        if (data.verified) {
-          notificationSettings = data.settings || {
+
+        const wasTgReady = currentTelegramLinked;
+        const wasXDmReady = Boolean(notificationSettings?.xDmVerified);
+
+        currentTelegramLinked = Boolean(data.telegramLinked);
+        if (data.verified || data.settings?.xDmVerified) {
+          notificationSettings = {
             ...notificationSettings,
             xDmVerified: true,
-            xDmOptinAt: data.optinAt || new Date().toISOString(),
+            xDmOptinAt: data.optinAt || data.settings?.xDmOptinAt || new Date().toISOString(),
           };
-          updateOptinUI(notificationSettings);
+        }
+
+        applyChannelLockState(currentTelegramLinked, notificationSettings?.xDmVerified);
+        updateOptinUI(notificationSettings);
+
+        const currentActive = document.querySelector('input[name="notif_channel"]:checked')?.value || notificationSettings?.channel || "none";
+        updateNotifSummary(currentActive);
+
+        if (!wasTgReady && currentTelegramLinked && !silent) {
+          alert("✅ Akun Telegram berhasil tersambung! Opsi 'Telegram Saja' sekarang terbuka dan siap dipilih.");
+        }
+        if (!wasXDmReady && notificationSettings?.xDmVerified) {
           stopAutoCheck();
-          if (data.autoVerified && !silent) {
-            alert("✅ Bot X berhasil terverifikasi otomatis! Bot sekarang siap mengirimkan notifikasi.");
+          if (!silent) {
+            alert("✅ Bot X berhasil terverifikasi otomatis! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
           }
         }
       } catch (err) {
@@ -509,6 +641,13 @@
           notificationSettings = data.settings || {};
         } catch (err) {
           alert(err.message);
+          // Revert to previously saved channel
+          const prev = notificationSettings?.channel || "none";
+          channelRadios.forEach((r) => {
+            r.checked = r.value === prev;
+          });
+          updateNotifSummary(prev);
+          toggleBotOptinPanel(prev);
         }
       });
     });
@@ -527,7 +666,7 @@
       recheckOptinBtn.textContent = "Cek Ulang";
     });
 
-    // Window focus & visibility detection: automatically verify when user returns from X / Mini App
+    // Window focus & visibility detection: automatically verify when user returns from Telegram or X
     window.addEventListener("focus", () => {
       checkBotVerification(true);
     });
@@ -542,6 +681,19 @@
       const selectedChannel = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
       if (selectedChannel === "none") {
         alert("Pilih salah satu saluran notifikasi aktif (Telegram, Bot X DM, atau Keduanya) sebelum melakukan tes.");
+        return;
+      }
+
+      if (selectedChannel === "telegram" && !currentTelegramLinked) {
+        alert("⚠️ Akun Telegram belum tersambung. Tekan tombol [Sambungkan Telegram ↗] terlebih dahulu sebelum melakukan tes.");
+        return;
+      }
+      if (selectedChannel === "x_dm" && !notificationSettings?.xDmVerified) {
+        alert("⚠️ Bot X belum terverifikasi. Tekan tombol [Kirim Pesan ke Bot X ↗] terlebih dahulu sebelum melakukan tes.");
+        return;
+      }
+      if (selectedChannel === "both" && (!currentTelegramLinked || !notificationSettings?.xDmVerified)) {
+        alert("⚠️ Syarat saluran belum lengkap. Pastikan Telegram tersambung dan Bot X terverifikasi sebelum melakukan tes.");
         return;
       }
 

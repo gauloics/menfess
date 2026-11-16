@@ -472,6 +472,83 @@
       word-break: break-word;
     }
 
+    .channel-option.is-locked {
+      opacity: 0.88;
+      border-color: rgba(245, 158, 11, 0.22) !important;
+      background: rgba(245, 158, 11, 0.02) !important;
+    }
+
+    .channel-option.is-locked .channel-radio {
+      cursor: not-allowed !important;
+      opacity: 0.45 !important;
+      border-color: rgba(255, 255, 255, 0.15) !important;
+    }
+
+    .channel-lock-badge {
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      white-space: nowrap;
+    }
+
+    .channel-lock-badge.locked {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .channel-lock-badge.ready {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .channel-action-box {
+      margin-top: 0.45rem;
+      padding: 0.55rem 0.7rem;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px dashed var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    .channel-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      margin-top: 0.35rem;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .channel-action-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .channel-action-btn.btn-connect-tg {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+    }
+
+    .channel-action-btn.btn-connect-tg:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8;
+    }
+
     .tg-hint-box {
       margin-top: 0.45rem;
       display: flex;
@@ -837,11 +914,12 @@
             <!-- Channel Selection Radios -->
             <div class="notif-channels">
               <!-- Nonaktif Option -->
-              <label class="channel-option">
-                <input type="radio" class="channel-radio" name="notif_channel" value="none" checked />
+              <label class="channel-option" id="opt-none-label">
+                <input type="radio" class="channel-radio" name="notif_channel" value="none" id="radio-channel-none" checked />
                 <div class="channel-body">
                   <div class="channel-title-row">
                     <span class="channel-title">Nonaktif</span>
+                    <span class="channel-lock-badge ready">🟢 Siap Dipilih</span>
                   </div>
                   <p class="channel-desc">
                     Tidak mengirim notifikasi keluar. Daftar nama unfollower hanya dilihat manual di halaman ini.
@@ -851,48 +929,64 @@
 
               <!-- Telegram Channel Option -->
               <label class="channel-option" id="opt-telegram-label">
-                <input type="radio" class="channel-radio" name="notif_channel" value="telegram" />
+                <input type="radio" class="channel-radio" name="notif_channel" value="telegram" id="radio-channel-telegram" />
                 <div class="channel-body">
                   <div class="channel-title-row">
                     <span class="channel-title">Telegram Saja</span>
-                    <span class="channel-chip channel-chip-rec">Rekomendasi • Instan &amp; Gratis</span>
+                    <span class="channel-lock-badge locked" id="tg-lock-badge">Memeriksa…</span>
                   </div>
                   <p class="channel-desc" id="opt-telegram-desc">
                     Notifikasi dikirim langsung ke obrolan bot Telegram Anda.
                   </p>
-                  <div class="tg-hint-box" id="tg-not-connected-hint" hidden>
-                    <span class="tg-hint-chip">Telegram belum tersambung</span>
-                    <a class="tg-hint-link" id="tg-connect-btn" href="#" target="_blank"
-                      rel="noopener noreferrer">Sambungkan Sekarang ↗</a>
+                  <div class="channel-action-box" id="tg-action-box" hidden>
+                    <p class="meta" style="margin: 0.2rem 0 0.35rem; font-size: 0.78rem; color: #fbbf24;">
+                      ⚠️ Akun Telegram belum tersambung. Sambungkan akun dulu agar radio ini terbuka:
+                    </p>
+                    <a class="channel-action-btn btn-connect-tg" id="tg-connect-btn" href="#" target="_blank" rel="noopener noreferrer">
+                      ✈️ Sambungkan Telegram ↗
+                    </a>
                   </div>
                 </div>
               </label>
 
               <!-- X DM Channel Option -->
-              <label class="channel-option">
-                <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" />
+              <label class="channel-option" id="opt-xdm-label">
+                <input type="radio" class="channel-radio" name="notif_channel" value="x_dm" id="radio-channel-xdm" />
                 <div class="channel-body">
                   <div class="channel-title-row">
                     <span class="channel-title">Bot X (Direct Message)</span>
-                    <span class="channel-chip channel-chip-dm">DM Privat di X</span>
+                    <span class="channel-lock-badge locked" id="xdm-lock-badge">Memeriksa…</span>
                   </div>
                   <p class="channel-desc">
-                    Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang
-                    unfollow.
+                    Bot resmi kami akan mengirimkan pesan pribadi (DM) langsung ke akun X Anda saat terdeteksi ada yang unfollow.
                   </p>
+                  <div class="channel-action-box" id="xdm-action-box" hidden>
+                    <p class="meta" style="margin: 0.2rem 0 0.35rem; font-size: 0.78rem; color: #fbbf24;">
+                      ⚠️ Aturan X mewajibkan pengguna mengirim pesan pembuka dulu. Kirim 1 pesan ke Bot X agar radio ini terbuka:
+                    </p>
+                    <a class="channel-action-btn" id="xdm-connect-btn" href="https://x.com" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1);">
+                      💬 Kirim Pesan ke Bot X ↗
+                    </a>
+                  </div>
                 </div>
               </label>
 
               <!-- Both Channel Option -->
               <label class="channel-option" id="opt-both-label">
-                <input type="radio" class="channel-radio" name="notif_channel" value="both" />
+                <input type="radio" class="channel-radio" name="notif_channel" value="both" id="radio-channel-both" />
                 <div class="channel-body">
                   <div class="channel-title-row">
                     <span class="channel-title">Keduanya (Telegram &amp; Bot X DM)</span>
+                    <span class="channel-lock-badge locked" id="both-lock-badge">Memeriksa…</span>
                   </div>
                   <p class="channel-desc">
                     Menerima peringatan serentak di chat Telegram dan pesan langsung (DM) akun X Anda.
                   </p>
+                  <div class="channel-action-box" id="both-action-box" hidden>
+                    <p class="meta" id="both-lock-text" style="margin: 0.2rem 0 0.35rem; font-size: 0.78rem; color: #fbbf24;">
+                      ⚠️ Opsi ini membutuhkan kedua syarat (Telegram dan izin DM Bot X) terpenuhi.
+                    </p>
+                  </div>
                 </div>
               </label>
             </div>

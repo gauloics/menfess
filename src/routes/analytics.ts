@@ -5,7 +5,8 @@ import { db } from "../db/index.js";
 import { accounts, senders } from "../db/schema.js";
 import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
-import { checkUserFollowsBot, checkUserSentDm, sendTestNotification } from "../lib/bot-notification.js";
+import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, sendTestNotification } from "../lib/bot-notification.js";
+import { globalBotLink } from "../lib/global-bot.js";
 import { requireSender } from "../lib/auth.js";
 import {
   getCreatorFollowerEvents,
@@ -131,6 +132,13 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
   });
 });
 
+async function checkTelegramLinked(senderId: string): Promise<boolean> {
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  if (!sender?.accountId) return false;
+  const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
+  return Boolean(account?.profileTelegramChatId);
+}
+
 /**
  * Get notification preferences & status for creator
  */
@@ -139,18 +147,18 @@ analytics.get("/notifications", requireSender, async (c) => {
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
 
   const settings = await getCreatorNotificationSettings(actor.senderId);
-  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
-
-  let telegramLinked = false;
-  if (sender?.accountId) {
-    const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
-    telegramLinked = Boolean(account?.profileTelegramChatId);
-  }
+  const telegramLinked = await checkTelegramLinked(actor.senderId);
 
   return c.json({
     ok: true,
     settings,
     telegramLinked,
+    telegramBotUrl: globalBotLink(),
+    readiness: {
+      telegram: telegramLinked,
+      xDm: settings.xDmVerified,
+      both: telegramLinked && settings.xDmVerified,
+    },
     botConfig: {
       hasBotToken: Boolean(env.xBotToken),
       botUsername: env.xBotUsername,
@@ -171,28 +179,54 @@ analytics.post("/notifications", requireSender, async (c) => {
   });
 
   const body = schema.parse(await c.req.json().catch(() => ({})));
+  const telegramLinked = await checkTelegramLinked(actor.senderId);
+  const settings = await getCreatorNotificationSettings(actor.senderId);
+
+  // Validation guards: reject locked / unfulfilled channels
+  const check = isChannelOperational(body.channel, telegramLinked, settings.xDmVerified);
+  if (!check.operational) {
+    throw new ApiError("BODY_REQUIRED", {
+      field: "channel",
+      message: check.reason,
+    });
+  }
+
   const updated = await updateCreatorNotificationSettings(actor.senderId, body.channel);
 
   return c.json({
     ok: true,
     settings: updated,
+    telegramLinked,
+    readiness: {
+      telegram: telegramLinked,
+      xDm: updated.xDmVerified,
+      both: telegramLinked && updated.xDmVerified,
+    },
   });
 });
 
 /**
- * Automatically check and verify user Bot X opt-in status (DM & follow)
+ * Automatically check and verify user Bot X opt-in status (DM & follow) & Telegram link
  */
 analytics.get("/notifications/verify-status", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
 
+  const telegramLinked = await checkTelegramLinked(actor.senderId);
   const settings = await getCreatorNotificationSettings(actor.senderId);
+
   if (settings.xDmVerified) {
     return c.json({
       ok: true,
       verified: true,
+      telegramLinked,
       optinAt: settings.xDmOptinAt,
       settings,
+      readiness: {
+        telegram: telegramLinked,
+        xDm: true,
+        both: telegramLinked,
+      },
     });
   }
 
@@ -220,25 +254,43 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
         ok: true,
         verified: true,
         autoVerified: true,
+        telegramLinked,
         isFollowing,
         hasSentDm: true,
         settings: verifiedSettings,
+        readiness: {
+          telegram: telegramLinked,
+          xDm: true,
+          both: telegramLinked,
+        },
       });
     }
 
     return c.json({
       ok: true,
       verified: false,
+      telegramLinked,
       isFollowing,
       hasSentDm: false,
       settings,
+      readiness: {
+        telegram: telegramLinked,
+        xDm: false,
+        both: false,
+      },
     });
   } catch (err) {
     return c.json({
       ok: true,
       verified: false,
+      telegramLinked,
       error: err instanceof Error ? err.message : String(err),
       settings,
+      readiness: {
+        telegram: telegramLinked,
+        xDm: false,
+        both: false,
+      },
     });
   }
 });

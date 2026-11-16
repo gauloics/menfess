@@ -5,6 +5,7 @@ import {
   checkUserFollowsBot,
   checkUserSentDm,
   formatUnfollowMessage,
+  isChannelOperational,
   sendXDirectMessage,
 } from "./bot-notification.js";
 
@@ -170,5 +171,27 @@ test("checkUserFollowsBot verifies connection_status following", async () => {
   // 3. Empty input
   const resEmpty = await checkUserFollowsBot("", "");
   assert.equal(resEmpty.isFollowing, false);
+});
+
+test("isChannelOperational enforces strict readiness prerequisites for notification channels", () => {
+  // 'none' is always operational
+  assert.equal(isChannelOperational("none", false, false).operational, true);
+  assert.equal(isChannelOperational("none", true, true).operational, true);
+
+  // 'telegram' requires telegramLinked
+  assert.equal(isChannelOperational("telegram", false, false).operational, false);
+  assert.match(isChannelOperational("telegram", false, false).reason ?? "", /Telegram/);
+  assert.equal(isChannelOperational("telegram", true, false).operational, true);
+
+  // 'x_dm' requires xDmVerified
+  assert.equal(isChannelOperational("x_dm", false, false).operational, false);
+  assert.match(isChannelOperational("x_dm", false, false).reason ?? "", /Bot X/);
+  assert.equal(isChannelOperational("x_dm", false, true).operational, true);
+
+  // 'both' requires both
+  assert.equal(isChannelOperational("both", false, false).operational, false);
+  assert.equal(isChannelOperational("both", true, false).operational, false);
+  assert.equal(isChannelOperational("both", false, true).operational, false);
+  assert.equal(isChannelOperational("both", true, true).operational, true);
 });
 

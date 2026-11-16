@@ -254,3 +254,42 @@ export async function sendTestNotification(
 
   return { telegram: telegramResult, xDm: xResult };
 }
+
+/**
+ * Validates whether a notification channel has its prerequisites fulfilled.
+ */
+export function isChannelOperational(
+  channel: "none" | "telegram" | "x_dm" | "both",
+  telegramLinked: boolean,
+  xDmVerified: boolean,
+): { operational: boolean; reason?: string } {
+  if (channel === "none") {
+    return { operational: true };
+  }
+  if (channel === "telegram") {
+    return telegramLinked
+      ? { operational: true }
+      : { operational: false, reason: "Akun Telegram belum tersambung. Sambungkan akun Telegram terlebih dahulu." };
+  }
+  if (channel === "x_dm") {
+    return xDmVerified
+      ? { operational: true }
+      : { operational: false, reason: "Bot X belum terverifikasi. Kirim 1 pesan pembuka ke Bot X terlebih dahulu." };
+  }
+  if (channel === "both") {
+    if (!telegramLinked && !xDmVerified) {
+      return {
+        operational: false,
+        reason: "Akun Telegram dan izin Bot X belum siap. Selesaikan kedua syarat terlebih dahulu.",
+      };
+    }
+    if (!telegramLinked) {
+      return { operational: false, reason: "Akun Telegram belum tersambung. Sambungkan akun Telegram terlebih dahulu." };
+    }
+    if (!xDmVerified) {
+      return { operational: false, reason: "Bot X belum terverifikasi. Kirim 1 pesan pembuka ke Bot X terlebih dahulu." };
+    }
+    return { operational: true };
+  }
+  return { operational: false, reason: "Saluran tidak valid." };
+}
