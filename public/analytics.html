@@ -501,6 +501,13 @@
       border: 1px solid rgba(239, 68, 68, 0.35);
     }
 
+    .channel-lock-badge.action-needed {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      cursor: pointer;
+    }
+
     .channel-lock-badge.ready {
       background: rgba(16, 185, 129, 0.15);
       color: #34d399;
@@ -1079,6 +1086,33 @@
         </div>
         <p id="topup-claim-msg" class="msg" style="margin-top: 0.4rem; font-size: 0.8rem;"></p>
       </details>
+    </div>
+  </div>
+
+  <!-- Notification Channel Activation Modal Dialog -->
+  <div id="notif-activation-modal" class="gate" hidden>
+    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="notif-modal-title" style="max-width: 480px; width: 95%;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem;">
+        <h2 id="notif-modal-title" style="margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 0.4rem;">
+          <span id="notif-modal-icon">⚡</span> <span id="notif-modal-heading">Aktivasi Saluran Notifikasi</span>
+        </h2>
+        <button type="button" class="btn-ghost btn-sm" id="notif-modal-close" style="padding: 0.2rem 0.5rem; font-size: 0.9rem;">✕</button>
+      </div>
+
+      <p id="notif-modal-desc" class="meta" style="margin: 0.2rem 0 0.85rem; font-size: 0.85rem; line-height: 1.45;">
+        Deskripsi aktivasi saluran...
+      </p>
+
+      <div id="notif-modal-body" style="margin-bottom: 1rem;">
+        <!-- Dynamic content for Bot X, Telegram, or Both -->
+      </div>
+
+      <div style="display: flex; gap: 0.55rem; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 0.85rem; flex-wrap: wrap;">
+        <button type="button" class="btn-ghost btn-sm" id="notif-modal-cancel" style="padding: 0.45rem 0.85rem;">Batal</button>
+        <button type="button" class="btn btn-sm" id="notif-modal-confirm" style="padding: 0.45rem 1rem; font-weight: 600;">
+          ✅ Sudah, Verifikasi &amp; Aktifkan Sekarang
+        </button>
+      </div>
     </div>
   </div>
 

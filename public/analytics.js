@@ -387,6 +387,30 @@
     let autoCheckTimer = null;
     let autoCheckAttempts = 0;
 
+    // Activation Modal DOM Elements
+    const notifModal = document.getElementById("notif-activation-modal");
+    const notifModalIcon = document.getElementById("notif-modal-icon");
+    const notifModalHeading = document.getElementById("notif-modal-heading");
+    const notifModalDesc = document.getElementById("notif-modal-desc");
+    const notifModalBody = document.getElementById("notif-modal-body");
+    const notifModalClose = document.getElementById("notif-modal-close");
+    const notifModalCancel = document.getElementById("notif-modal-cancel");
+    const notifModalConfirm = document.getElementById("notif-modal-confirm");
+
+    function closeActivationModal() {
+      if (!notifModal) return;
+      notifModal.hidden = true;
+      notifModal.classList.remove("is-open");
+      // Ensure the radio visually reflects the active saved channel
+      const cur = notificationSettings?.channel || "none";
+      channelRadios.forEach((r) => {
+        r.checked = r.value === cur;
+      });
+    }
+
+    notifModalClose?.addEventListener("click", closeActivationModal);
+    notifModalCancel?.addEventListener("click", closeActivationModal);
+
     function applyChannelLockState(telegramLinked, xDmVerified) {
       const isTgReady = Boolean(telegramLinked);
       const isXDmReady = Boolean(xDmVerified);
@@ -409,71 +433,65 @@
       const actionBoth = document.getElementById("both-action-box");
       const textBoth = document.getElementById("both-lock-text");
 
+      // Keep radios enabled so clicking them triggers direct activation!
+      if (radioTg) radioTg.disabled = false;
+      if (radioXDm) radioXDm.disabled = false;
+      if (radioBoth) radioBoth.disabled = false;
+
       // 1. Telegram
-      if (radioTg) radioTg.disabled = !isTgReady;
       if (labelTg) labelTg.classList.toggle("is-locked", !isTgReady);
       if (actionTg) actionTg.hidden = isTgReady;
       if (badgeTg) {
         if (isTgReady) {
           badgeTg.className = "channel-lock-badge ready";
-          badgeTg.textContent = "🟢 Siap Dipilih";
+          badgeTg.textContent = "🟢 Aktif & Siap";
         } else {
-          badgeTg.className = "channel-lock-badge locked";
-          badgeTg.textContent = "🔒 Belum Tertaut";
+          badgeTg.className = "channel-lock-badge action-needed";
+          badgeTg.textContent = "⚡ Perlu Aktivasi";
         }
       }
 
       // 2. Bot X DM
-      if (radioXDm) radioXDm.disabled = !isXDmReady;
       if (labelXDm) labelXDm.classList.toggle("is-locked", !isXDmReady);
       if (actionXDm) actionXDm.hidden = isXDmReady;
       if (badgeXDm) {
         if (isXDmReady) {
           badgeXDm.className = "channel-lock-badge ready";
-          badgeXDm.textContent = "🟢 Siap Dipilih";
+          badgeXDm.textContent = "🟢 Aktif & Siap";
         } else {
-          badgeXDm.className = "channel-lock-badge locked";
-          badgeXDm.textContent = "🔒 Perlu Izin DM";
+          badgeXDm.className = "channel-lock-badge action-needed";
+          badgeXDm.textContent = "⚡ Perlu Aktivasi";
         }
       }
 
       // 3. Both
-      if (radioBoth) radioBoth.disabled = !isBothReady;
       if (labelBoth) labelBoth.classList.toggle("is-locked", !isBothReady);
       if (actionBoth) actionBoth.hidden = isBothReady;
       if (badgeBoth) {
         if (isBothReady) {
           badgeBoth.className = "channel-lock-badge ready";
-          badgeBoth.textContent = "🟢 Siap Dipilih";
+          badgeBoth.textContent = "🟢 Aktif & Siap";
         } else {
-          badgeBoth.className = "channel-lock-badge locked";
-          badgeBoth.textContent = "🔒 Syarat Belum Lengkap";
+          badgeBoth.className = "channel-lock-badge action-needed";
+          badgeBoth.textContent = "⚡ Perlu Aktivasi";
         }
       }
       if (textBoth) {
         if (!isTgReady && !isXDmReady) {
-          textBoth.textContent = "⚠️ Kedua syarat (Telegram & Bot X) belum terpenuhi. Hubungkan kedua saluran di atas.";
+          textBoth.textContent = "⚠️ Kedua syarat (Telegram & Bot X) belum terpenuhi. Klik opsi ini untuk panduan aktivasi.";
         } else if (!isTgReady) {
-          textBoth.textContent = "⚠️ Syarat Telegram belum tersambung. Sambungkan akun Telegram pada opsi di atas.";
+          textBoth.textContent = "⚠️ Syarat Telegram belum tersambung. Klik opsi ini untuk menyambungkan Telegram.";
         } else if (!isXDmReady) {
-          textBoth.textContent = "⚠️ Izin DM Bot X belum selesai. Kirim 1 pesan ke Bot X pada opsi di atas.";
+          textBoth.textContent = "⚠️ Izin DM Bot X belum selesai. Klik opsi ini untuk aktivasi Bot X.";
         }
       }
     }
 
-    // Intercept clicks on locked options to inform user
-    [
-      { labelId: "opt-telegram-label", radioId: "radio-channel-telegram", msg: "Akun Telegram belum tersambung. Silakan klik tombol [Sambungkan Telegram ↗] di dalam kartu ini terlebih dahulu." },
-      { labelId: "opt-xdm-label", radioId: "radio-channel-xdm", msg: "Bot X belum mendapatkan izin DM. Silakan klik tombol [Kirim Pesan ke Bot X ↗] di dalam kartu ini terlebih dahulu." },
-      { labelId: "opt-both-label", radioId: "radio-channel-both", msg: "Syarat belum lengkap. Anda harus menyambungkan Telegram dan mengizinkan DM Bot X terlebih dahulu." },
-    ].forEach(({ labelId, radioId, msg }) => {
-      const labelEl = document.getElementById(labelId);
-      const radioEl = document.getElementById(radioId);
-      labelEl?.addEventListener("click", (e) => {
-        if (e.target.closest("a") || e.target.closest("button")) return;
-        if (radioEl && radioEl.disabled) {
-          e.preventDefault();
-          alert(msg);
+    // Stop propagation on action links/buttons inside cards
+    document.querySelectorAll(".channel-option").forEach((label) => {
+      label.addEventListener("click", (e) => {
+        if (e.target.closest("a") || e.target.closest("button")) {
+          e.stopPropagation();
         }
       });
     });
@@ -643,8 +661,302 @@
       }
     }
 
-    // Handle radio channel change
+    function openActivationModal(targetChannel) {
+      if (!notifModal) return;
+
+      const botUser = botConfig?.botUsername || "menfess_bot";
+      const botId = botConfig?.botUserId || "";
+      const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+      const dmText = encodeURIComponent("Halo, saya menyetujui bot mengirimkan notifikasi unfollow ke akun saya.");
+      const dmUrl = botId
+        ? `https://x.com/messages/compose?recipient_id=${encodeURIComponent(botId)}&text=${dmText}`
+        : `https://x.com/${encodeURIComponent(botUser)}`;
+      const tgUrl = botConfig?.telegramBotUrl || currentUser?.telegram_bot_url || "https://t.me/";
+
+      if (targetChannel === "x_dm") {
+        if (notifModalIcon) notifModalIcon.textContent = "🤖";
+        if (notifModalHeading) notifModalHeading.textContent = "Aktivasi Bot X (Direct Message)";
+        if (notifModalDesc) {
+          notifModalDesc.textContent =
+            "Aturan X mewajibkan 2 langkah ini agar bot diizinkan mengirim notifikasi unfollow ke DM Anda tanpa terfilter spam:";
+        }
+        if (notifModalBody) {
+          notifModalBody.innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 0.65rem; background: var(--surface-2); padding: 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--line);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                <div>
+                  <strong style="font-size: 0.85rem; display: block; color: var(--ink);">Langkah 1: Follow Bot</strong>
+                  <span class="meta" style="font-size: 0.74rem;">Agar DM bot tidak masuk ke Message Requests</span>
+                </div>
+                <a class="btn btn-sm" href="${followUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem;">
+                  👤 1. Follow @${botUser} ↗
+                </a>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 0.65rem;">
+                <div>
+                  <strong style="font-size: 0.85rem; display: block; color: var(--ink);">Langkah 2: Kirim Pesan DM</strong>
+                  <span class="meta" style="font-size: 0.74rem;">Kirim minimal 1 pesan persetujuan ke bot</span>
+                </div>
+                <a class="btn btn-sm" href="${dmUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12);">
+                  💬 2. Kirim Pesan ke Bot ↗
+                </a>
+              </div>
+            </div>
+            <p class="meta" style="margin: 0.75rem 0 0; font-size: 0.78rem; color: #fbbf24; font-weight: 500;">
+              ⚡ Sudah menyelesaikan 2 langkah di atas? Klik tombol hijau di bawah untuk langsung memverifikasi &amp; mengaktifkan saluran.
+            </p>
+          `;
+        }
+
+        if (notifModalConfirm) {
+          notifModalConfirm.textContent = "✅ Sudah, Verifikasi & Aktifkan Sekarang";
+          notifModalConfirm.onclick = async () => {
+            notifModalConfirm.disabled = true;
+            notifModalConfirm.textContent = "Mengaktifkan...";
+            try {
+              const res = await fetch("/v1/analytics/notifications/verify-bot", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.message || "Gagal mengonfirmasi Bot X");
+
+              notificationSettings = {
+                ...notificationSettings,
+                xDmVerified: true,
+                xDmOptinAt: data.optinAt || new Date().toISOString(),
+                channel: "x_dm",
+              };
+
+              await fetch("/v1/analytics/notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ channel: "x_dm" }),
+              });
+
+              applyChannelLockState(currentTelegramLinked, true);
+              updateOptinUI(notificationSettings);
+              const radioXDm = document.getElementById("radio-channel-xdm");
+              if (radioXDm) radioXDm.checked = true;
+              updateNotifSummary("x_dm");
+              toggleBotOptinPanel("x_dm");
+              closeActivationModal();
+              alert("✅ Saluran Bot X (DM) berhasil diaktifkan dan disimpan!");
+            } catch (err) {
+              alert("Gagal mengaktifkan: " + err.message);
+            } finally {
+              notifModalConfirm.disabled = false;
+              notifModalConfirm.textContent = "✅ Sudah, Verifikasi & Aktifkan Sekarang";
+            }
+          };
+        }
+      } else if (targetChannel === "telegram") {
+        if (notifModalIcon) notifModalIcon.textContent = "✈️";
+        if (notifModalHeading) notifModalHeading.textContent = "Sambungkan Akun Telegram";
+        if (notifModalDesc) {
+          notifModalDesc.textContent =
+            "Notifikasi peringatan unfollow akan dikirim langsung ke obrolan Telegram Anda. Silakan sambungkan akun Anda ke bot kami:";
+        }
+        if (notifModalBody) {
+          notifModalBody.innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 0.65rem; background: var(--surface-2); padding: 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--line);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                <div>
+                  <strong style="font-size: 0.85rem; display: block; color: var(--ink);">Buka Obrolan Bot Telegram</strong>
+                  <span class="meta" style="font-size: 0.74rem;">Tekan tombol Start (/start) di dalam bot</span>
+                </div>
+                <a class="btn btn-sm btn-connect-tg" href="${tgUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.8rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                  ✈️ Buka Bot Telegram ↗
+                </a>
+              </div>
+            </div>
+            <p class="meta" style="margin: 0.75rem 0 0; font-size: 0.78rem; color: #fbbf24; font-weight: 500;">
+              ⚡ Sudah menekan Start di bot Telegram? Klik tombol di bawah untuk memeriksa sambungan &amp; mengaktifkan.
+            </p>
+          `;
+        }
+
+        if (notifModalConfirm) {
+          notifModalConfirm.textContent = "🔄 Cek Sambungan & Aktifkan";
+          notifModalConfirm.onclick = async () => {
+            notifModalConfirm.disabled = true;
+            notifModalConfirm.textContent = "Memeriksa...";
+            try {
+              const res = await fetch("/v1/analytics/notifications/verify-status");
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.message || "Gagal memeriksa status Telegram");
+
+              if (!data.telegramLinked) {
+                alert("⚠️ Akun Telegram belum terdeteksi tersambung. Pastikan Anda telah menekan 'Start' di bot Telegram kami, lalu klik tombol ini kembali.");
+                return;
+              }
+
+              currentTelegramLinked = true;
+              notificationSettings = {
+                ...notificationSettings,
+                channel: "telegram",
+              };
+
+              await fetch("/v1/analytics/notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ channel: "telegram" }),
+              });
+
+              applyChannelLockState(true, notificationSettings?.xDmVerified);
+              updateOptinUI(notificationSettings);
+              const radioTg = document.getElementById("radio-channel-telegram");
+              if (radioTg) radioTg.checked = true;
+              updateNotifSummary("telegram");
+              toggleBotOptinPanel("telegram");
+              closeActivationModal();
+              alert("✅ Akun Telegram berhasil tersambung dan saluran notifikasi telah aktif!");
+            } catch (err) {
+              alert("Gagal mengaktifkan: " + err.message);
+            } finally {
+              notifModalConfirm.disabled = false;
+              notifModalConfirm.textContent = "🔄 Cek Sambungan & Aktifkan";
+            }
+          };
+        }
+      } else if (targetChannel === "both") {
+        const isTgOk = currentTelegramLinked;
+        const isXOk = Boolean(notificationSettings?.xDmVerified);
+
+        if (notifModalIcon) notifModalIcon.textContent = "⚡";
+        if (notifModalHeading) notifModalHeading.textContent = "Aktivasi Notifikasi Keduanya";
+        if (notifModalDesc) {
+          notifModalDesc.textContent =
+            "Saluran ini memerlukan koneksi Telegram dan izin Bot X (DM). Selesaikan langkah yang belum lengkap:";
+        }
+
+        let bodyHtml = `<div style="display: flex; flex-direction: column; gap: 0.65rem; background: var(--surface-2); padding: 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--line);">`;
+        if (!isTgOk) {
+          bodyHtml += `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+              <div>
+                <strong style="font-size: 0.85rem; display: block; color: var(--ink);">Syarat 1: Sambungkan Telegram</strong>
+                <span class="meta" style="font-size: 0.74rem;">Buka bot dan tekan tombol Start</span>
+              </div>
+              <a class="btn btn-sm btn-connect-tg" href="${tgUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                ✈️ Buka Telegram ↗
+              </a>
+            </div>
+          `;
+        }
+        if (!isXOk) {
+          bodyHtml += `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; ${!isTgOk ? "border-top: 1px dashed var(--line); padding-top: 0.65rem;" : ""}">
+              <div>
+                <strong style="font-size: 0.85rem; display: block; color: var(--ink);">Syarat 2: Izin Bot X (DM)</strong>
+                <span class="meta" style="font-size: 0.74rem;">Follow @${botUser} &amp; kirim pesan DM</span>
+              </div>
+              <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                <a class="btn btn-sm" href="${followUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.74rem;">Follow ↗</a>
+                <a class="btn btn-sm" href="${dmUrl}" target="_blank" rel="noopener noreferrer" style="font-size: 0.74rem; color: #38bdf8;">Kirim DM ↗</a>
+              </div>
+            </div>
+          `;
+        }
+        bodyHtml += `</div>
+          <p class="meta" style="margin: 0.75rem 0 0; font-size: 0.78rem; color: #fbbf24; font-weight: 500;">
+            ⚡ Sudah menyelesaikan syarat di atas? Klik tombol di bawah untuk memverifikasi &amp; mengaktifkan keduanya.
+          </p>
+        `;
+        if (notifModalBody) notifModalBody.innerHTML = bodyHtml;
+
+        if (notifModalConfirm) {
+          notifModalConfirm.textContent = "✅ Verifikasi & Aktifkan Keduanya";
+          notifModalConfirm.onclick = async () => {
+            notifModalConfirm.disabled = true;
+            notifModalConfirm.textContent = "Memverifikasi...";
+            try {
+              // 1. Verify Telegram if not yet ready
+              if (!currentTelegramLinked) {
+                const resTg = await fetch("/v1/analytics/notifications/verify-status");
+                const dataTg = await resTg.json().catch(() => ({}));
+                if (!dataTg.telegramLinked) {
+                  alert("⚠️ Akun Telegram belum tersambung. Pastikan Anda telah menekan 'Start' di bot Telegram.");
+                  return;
+                }
+                currentTelegramLinked = true;
+              }
+
+              // 2. Verify Bot X if not yet ready
+              if (!notificationSettings?.xDmVerified) {
+                const resX = await fetch("/v1/analytics/notifications/verify-bot", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                });
+                const dataX = await resX.json().catch(() => ({}));
+                if (!resX.ok) throw new Error(dataX.message || "Gagal verifikasi Bot X");
+                notificationSettings = {
+                  ...notificationSettings,
+                  xDmVerified: true,
+                  xDmOptinAt: dataX.optinAt || new Date().toISOString(),
+                };
+              }
+
+              // 3. Save "both" channel
+              notificationSettings = {
+                ...notificationSettings,
+                channel: "both",
+              };
+              await fetch("/v1/analytics/notifications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ channel: "both" }),
+              });
+
+              applyChannelLockState(true, true);
+              updateOptinUI(notificationSettings);
+              const radioBoth = document.getElementById("radio-channel-both");
+              if (radioBoth) radioBoth.checked = true;
+              updateNotifSummary("both");
+              toggleBotOptinPanel("both");
+              closeActivationModal();
+              alert("✅ Saluran notifikasi 'Keduanya' berhasil diaktifkan dan disimpan!");
+            } catch (err) {
+              alert("Gagal: " + err.message);
+            } finally {
+              notifModalConfirm.disabled = false;
+              notifModalConfirm.textContent = "✅ Verifikasi & Aktifkan Keduanya";
+            }
+          };
+        }
+      }
+
+      notifModal.hidden = false;
+      notifModal.classList.add("is-open");
+    }
+
+    // Handle radio channel change & click interception
     channelRadios.forEach((radio) => {
+      // Intercept click: if requirements not fulfilled, trigger activation modal
+      radio.addEventListener("click", (e) => {
+        const val = radio.value;
+        if (val === "telegram" && !currentTelegramLinked) {
+          e.preventDefault();
+          openActivationModal("telegram");
+          return;
+        }
+        if (val === "x_dm" && !notificationSettings?.xDmVerified) {
+          e.preventDefault();
+          openActivationModal("x_dm");
+          return;
+        }
+        if (val === "both") {
+          const isTgOk = currentTelegramLinked;
+          const isXOk = Boolean(notificationSettings?.xDmVerified);
+          if (!isTgOk || !isXOk) {
+            e.preventDefault();
+            openActivationModal("both");
+            return;
+          }
+        }
+      });
+
+      // If requirements fulfilled, change event fires and saves to server
       radio.addEventListener("change", async (e) => {
         const selected = e.target.value;
         toggleBotOptinPanel(selected);
@@ -696,40 +1008,10 @@
       xdmManualCheckBtn.textContent = "🔄 Cek Status Sekarang";
     });
 
-    // Manual confirm fallback button in Bot X action box
+    // Manual confirm button in Bot X action box (opens activation modal)
     const xdmManualConfirmBtn = document.getElementById("xdm-manual-confirm-btn");
-    xdmManualConfirmBtn?.addEventListener("click", async () => {
-      const botName = botConfig?.botUsername || "bot";
-      if (!confirm(`Apakah Anda yakin sudah mem-follow @${botName} dan mengirim minimal 1 pesan DM di X?`)) {
-        return;
-      }
-      xdmManualConfirmBtn.disabled = true;
-      xdmManualConfirmBtn.textContent = "Mengonfirmasi...";
-      try {
-        const res = await fetch("/v1/analytics/notifications/verify-bot", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "Gagal mengonfirmasi verifikasi");
-
-        notificationSettings = {
-          ...notificationSettings,
-          xDmVerified: true,
-          xDmOptinAt: data.optinAt || new Date().toISOString(),
-        };
-        applyChannelLockState(currentTelegramLinked, true);
-        updateOptinUI(notificationSettings);
-        const currentActive = document.querySelector('input[name="notif_channel"]:checked')?.value || "none";
-        updateNotifSummary(currentActive);
-        stopAutoCheck();
-        alert("✅ Status Bot X berhasil dikonfirmasi! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
-      } catch (err) {
-        alert("Gagal: " + err.message);
-      } finally {
-        xdmManualConfirmBtn.disabled = false;
-        xdmManualConfirmBtn.textContent = "Konfirmasi Manual";
-      }
+    xdmManualConfirmBtn?.addEventListener("click", () => {
+      openActivationModal("x_dm");
     });
 
     // Window focus & visibility detection: automatically verify when user returns from Telegram or X
