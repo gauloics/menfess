@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
+import { sql } from "../db/index.js";
 import { env } from "../env.js";
 import {
   checkUserFollowsBot,
   checkUserSentDm,
   formatUnfollowMessage,
+  handleInboundBotDm,
   isChannelOperational,
   sendXDirectMessage,
 } from "./bot-notification.js";
@@ -193,5 +195,37 @@ test("isChannelOperational enforces strict readiness prerequisites for notificat
   assert.equal(isChannelOperational("both", true, false).operational, false);
   assert.equal(isChannelOperational("both", false, true).operational, false);
   assert.equal(isChannelOperational("both", true, true).operational, true);
+});
+
+test("handleInboundBotDm sends Tier 1 onboarding guidance for unregistered users", async () => {
+  const originalToken = env.xBotToken;
+  env.xBotToken = "fake-token";
+  try {
+    let sentBody: string | undefined;
+    let sentUrl: string | undefined;
+
+    const mockFetch: typeof fetch = async (url, init) => {
+      sentUrl = String(url);
+      sentBody = init?.body ? String(init.body) : undefined;
+      return new Response(JSON.stringify({ data: { id: "dm-123" } }), { status: 201 });
+    };
+
+    const res = await handleInboundBotDm("unknown-x-user-0001", mockFetch);
+
+    assert.equal(res.tier, 1);
+    assert.equal(res.isRegistered, false);
+    assert.equal(res.hasUnfollowSub, false);
+    assert.equal(res.replySent, true);
+    assert.match(res.replyText, /belum terdaftar di Menfess Studio/i);
+    assert.match(res.replyText, /\/profil/);
+    assert.match(sentUrl ?? "", /dm_conversations\/with\/unknown-x-user-0001\/messages/);
+    assert.match(sentBody ?? "", /belum terdaftar/);
+  } finally {
+    env.xBotToken = originalToken;
+  }
+});
+
+after(async () => {
+  await sql.end({ timeout: 1 }).catch(() => {});
 });
 

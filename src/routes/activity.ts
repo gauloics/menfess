@@ -3,6 +3,7 @@ import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
 import { recordInboundUnfollow, autoVerifyBotOptinByXUserId } from "../lib/creator-analytics.js";
+import { handleInboundBotDm } from "../lib/bot-notification.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
 import { activityEventMicros, recordApiUsage } from "../lib/api-usage.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
@@ -55,14 +56,14 @@ activityRoutes.post("/x/activity", async (c) => {
     await confirmActivityPost(event as { data?: { event_type?: string; payload?: { text?: string } } });
     await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
 
-    // Inbound Direct Message detection (auto-verify bot consent)
+    // Inbound Direct Message detection & feedback
     const dmEvents = (event as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
     if (dmEvents && Array.isArray(dmEvents)) {
       for (const dm of dmEvents) {
         const senderXId = dm.message_create?.sender_id;
         if (senderXId && senderXId !== env.xBotUserId) {
-          await autoVerifyBotOptinByXUserId(senderXId).catch((err) =>
-            console.error("autoVerifyBotOptinByXUserId error:", err),
+          await handleInboundBotDm(senderXId).catch((err) =>
+            console.error("handleInboundBotDm error:", err),
           );
         }
       }
@@ -70,8 +71,8 @@ activityRoutes.post("/x/activity", async (c) => {
     if (eventType === "dm.create" || eventType === "direct_message") {
       const senderXId = (data?.payload as { sender_id?: string })?.sender_id;
       if (senderXId && senderXId !== env.xBotUserId) {
-        await autoVerifyBotOptinByXUserId(senderXId).catch((err) =>
-          console.error("autoVerifyBotOptinByXUserId v2 error:", err),
+        await handleInboundBotDm(senderXId).catch((err) =>
+          console.error("handleInboundBotDm v2 error:", err),
         );
       }
     }

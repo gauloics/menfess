@@ -1,8 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { accounts, creatorNotificationSettings, senders } from "../db/schema.js";
+import { accounts, creatorNotificationSettings, senders, senderXCredentials } from "../db/schema.js";
 import { env } from "../env.js";
 import { sendBotNotice } from "./telegram.js";
+import { unfollowSubscriptionId } from "./x-activity.js";
+import { liveSenderXAccess } from "./sender-x.js";
 
 export type UnfollowNotificationTarget = {
   id?: string;
@@ -292,4 +294,189 @@ export function isChannelOperational(
     return { operational: true };
   }
   return { operational: false, reason: "Saluran tidak valid." };
+}
+
+export type InboundBotDmResult = {
+  tier: 1 | 2 | 3;
+  subTier?: "3A" | "3B";
+  senderXId: string;
+  senderId?: string;
+  isRegistered: boolean;
+  hasUnfollowSub: boolean;
+  isFollowing?: boolean;
+  replySent: boolean;
+  replyText: string;
+  error?: string;
+};
+
+/**
+ * Handles an inbound DM sent to Bot X, categorizing the sender into 3 tiers:
+ * Tier 1: User NOT in database (send onboarding guidance).
+ * Tier 2: User IN database, but NOT subscribed to paid unfollow webhook (prompt to subscribe).
+ * Tier 3: User IN database AND subscribed:
+ *   - 3A: Not following bot yet (prompt to follow with follow URL).
+ *   - 3B: Already following bot (mark xDmVerified = true, send success confirmation).
+ */
+export async function handleInboundBotDm(
+  senderXId: string,
+  customFetch?: typeof fetch,
+): Promise<InboundBotDmResult> {
+  const botUser = env.xBotUsername || "menfess_bot";
+  const baseUrl = env.publicBaseUrl || "https://menfess.id";
+
+  // 1. Check if user is in database
+  const [cred] = await db
+    .select({ senderId: senderXCredentials.senderId, xUsername: senderXCredentials.xUsername })
+    .from(senderXCredentials)
+    .where(eq(senderXCredentials.xUserId, senderXId))
+    .limit(1);
+
+  let senderRow = cred;
+  if (!senderRow) {
+    const [s] = await db
+      .select({ senderId: senders.id, xUsername: senders.handle })
+      .from(senders)
+      .where(and(eq(senders.channel, "x"), eq(senders.platformSubject, senderXId)))
+      .limit(1);
+    if (s) senderRow = s;
+  }
+
+  // Tier 1: NOT in DB
+  if (!senderRow) {
+    const replyText =
+      `Halo! 👋 Terima kasih telah menghubungi @${botUser}.\n\n` +
+      `Akun Anda belum terdaftar di Menfess Studio. Layanan pelacak unfollow otomatis memerlukan pendaftaran akun terlebih dahulu.\n\n` +
+      `Silakan buka dan hubungkan akun X Anda di:\n👉 ${baseUrl}/profil`;
+
+    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    return {
+      tier: 1,
+      senderXId,
+      isRegistered: false,
+      hasUnfollowSub: false,
+      replySent: sendRes.ok,
+      replyText,
+      error: sendRes.error,
+    };
+  }
+
+  // 2. Check if subscribed to paid unfollow webhook
+  const subId = await unfollowSubscriptionId(senderXId);
+  const userHandle = senderRow.xUsername ? `@${senderRow.xUsername}` : "Kak";
+
+  // Tier 2: IN DB, but NOT subscribed to paid unfollow webhook
+  if (!subId) {
+    const replyText =
+      `Halo ${userHandle}! 👋 Akun Anda sudah terdaftar di Menfess Studio, namun Anda belum mendaftarkan langganan pelacak unfollow (event webhook berbayar).\n\n` +
+      `Untuk mulai memantau siapa yang unfollow akun Anda dan menerima notifikasi DM ini, silakan aktifkan langganan pelacak unfollow di Studio:\n` +
+      `👉 ${baseUrl}/profil`;
+
+    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    return {
+      tier: 2,
+      senderXId,
+      senderId: senderRow.senderId,
+      isRegistered: true,
+      hasUnfollowSub: false,
+      replySent: sendRes.ok,
+      replyText,
+      error: sendRes.error,
+    };
+  }
+
+  // 3. Tier 3: IN DB AND subscribed to paid unfollow webhook -> Check follow status
+  let isFollowing = false;
+  try {
+    const userAccess = await liveSenderXAccess(senderRow.senderId);
+    if (env.xBotUserId) {
+      const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId, customFetch);
+      isFollowing = followCheck.isFollowing;
+    }
+  } catch (err) {
+    console.warn("Follow check error in handleInboundBotDm:", err);
+  }
+
+  // Tier 3A: Not following yet
+  if (!isFollowing) {
+    const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+    const replyText =
+      `Halo ${userHandle}! ✅ Langganan pelacak unfollow Anda sudah aktif. Namun akun Anda belum mem-follow @${botUser}.\n\n` +
+      `Agar notifikasi unfollow dapat masuk ke DM tanpa terfilter spam, silakan follow bot kami terlebih dahulu:\n` +
+      `👉 ${followUrl}\n\n` +
+      `Setelah follow, buka Studio untuk mengaktifkan saluran Bot X (DM): ${baseUrl}/profil`;
+
+    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    return {
+      tier: 3,
+      subTier: "3A",
+      senderXId,
+      senderId: senderRow.senderId,
+      isRegistered: true,
+      hasUnfollowSub: true,
+      isFollowing: false,
+      replySent: sendRes.ok,
+      replyText,
+      error: sendRes.error,
+    };
+  }
+
+  // Tier 3B: Already following bot -> mark verified in DB & send success confirmation!
+  const now = new Date();
+  const [sender] = await db
+    .select({ id: senders.id, accountId: senders.accountId })
+    .from(senders)
+    .where(eq(senders.id, senderRow.senderId))
+    .limit(1);
+
+  let targetIds = [senderRow.senderId];
+  if (sender?.accountId) {
+    const siblingRows = await db
+      .select({ id: senders.id })
+      .from(senders)
+      .where(eq(senders.accountId, sender.accountId));
+    targetIds = siblingRows.map((r) => r.id);
+  }
+
+  for (const sId of targetIds) {
+    const [existing] = await db
+      .select()
+      .from(creatorNotificationSettings)
+      .where(eq(creatorNotificationSettings.senderId, sId))
+      .limit(1);
+
+    if (existing) {
+      await db
+        .update(creatorNotificationSettings)
+        .set({ xDmVerified: true, xDmOptinAt: now, updatedAt: now })
+        .where(eq(creatorNotificationSettings.senderId, sId));
+    } else {
+      await db.insert(creatorNotificationSettings).values({
+        senderId: sId,
+        channel: "none",
+        xDmVerified: true,
+        xDmOptinAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+
+  const replyText =
+    `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
+    `Izin notifikasi DM resmi aktif. Silakan buka Studio untuk memilih opsi Bot X (DM) sebagai saluran notifikasi Anda:\n` +
+    `👉 ${baseUrl}/profil`;
+
+  const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+  return {
+    tier: 3,
+    subTier: "3B",
+    senderXId,
+    senderId: senderRow.senderId,
+    isRegistered: true,
+    hasUnfollowSub: true,
+    isFollowing: true,
+    replySent: sendRes.ok,
+    replyText,
+    error: sendRes.error,
+  };
 }
