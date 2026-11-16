@@ -98,14 +98,17 @@ function paintAuth() {
           <div class="handle">${esc(handle)}${profile.id ? ` · <span class="mono">${esc(profile.id)}</span>` : ""}</div>
           <div class="credit-pill" id="credit-line">${creditLabel()}</div>
         </div>
-        <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
+        <div class="who-actions">
+          <a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a>
+          <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
+        </div>
       </div>`;
     $("settings-btn")?.addEventListener("click", () => {
       showModal("settings-pop");
     });
     if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
-    $("auth-slot").innerHTML = `<a class="btn" href="${loginHref()}">Masuk dengan X</a><p class="meta" style="margin-top:0.6rem">${esc(X_LOGIN_HINT)}</p>`;
+    $("auth-slot").innerHTML = `<div class="guest-auth"><a class="btn" href="${loginHref()}">Masuk dengan X</a><a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a></div><p class="meta" style="margin-top:0.6rem">${esc(X_LOGIN_HINT)}</p>`;
   }
 }
 

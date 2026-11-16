@@ -177,7 +177,7 @@ h1 {
 /* ── Profile & Auth Card ── */
 .who {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.85rem;
   margin: 0 0 1.25rem;
   padding: 0.85rem 1.15rem;
@@ -188,7 +188,32 @@ h1 {
 }
 
 .who-copy { flex: 1; min-width: 0; }
-.who .settings-btn { margin-left: auto; flex-shrink: 0; }
+.who-actions {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.who .settings-btn { margin-left: 0; flex-shrink: 0; }
+.profile-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: var(--radius-pill);
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+  font-weight: 500;
+}
+.guest-auth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
 
 .who img, .who-avatar {
   width: 44px;
@@ -584,6 +609,7 @@ button:disabled, .btn:disabled {
   display: grid;
   grid-template-columns: 1fr;
   gap: 0.85rem;
+  min-width: 0;
 }
 
 @media (min-width: 520px) {
@@ -592,8 +618,9 @@ button:disabled, .btn:disabled {
 
 .base-card, .base-pick {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.9rem;
+  min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -654,9 +681,11 @@ button:disabled, .btn:disabled {
   font-size: 0.84rem;
   color: var(--muted);
   line-height: 1.4;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .base-arrow {
