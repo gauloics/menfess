@@ -13,9 +13,10 @@ function required(name: string): string {
 }
 
 const onRailway = Boolean(process.env.RAILWAY_ENVIRONMENT);
-const publicBaseUrl =
+const publicBaseUrl = (
   process.env.PUBLIC_BASE_URL ??
-  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000");
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000")
+).replace(/\/+$/, "");
 
 export const env = {
   databaseUrl: required("DATABASE_URL"),
