@@ -5,6 +5,7 @@ import { env } from "../env.js";
 import { sendBotNotice } from "./telegram.js";
 import { unfollowSubscriptionId } from "./x-activity.js";
 import { liveSenderXAccess } from "./sender-x.js";
+import { sendXChatMessage } from "./x-chat.js";
 
 export type UnfollowNotificationTarget = {
   id?: string;
@@ -16,7 +17,13 @@ export type UnfollowNotificationTarget = {
 export type SendXDmOptions = {
   conversationId?: string | null;
   customFetch?: typeof fetch;
+  channel?: "dm" | "chat";
 };
+
+async function deliverBotReply(recipientUserId: string, text: string, options: SendXDmOptions) {
+  if (options.channel === "chat") return sendXChatMessage(recipientUserId, text, options);
+  return sendXDirectMessage(recipientUserId, text, options);
+}
 
 /**
  * Sends a Direct Message to a recipient via X API v2 using the bot token.
@@ -341,7 +348,8 @@ export async function handleInboundBotDm(
 ): Promise<InboundBotDmResult> {
   const customFetch = typeof options === "function" ? options : options?.customFetch;
   const conversationId = typeof options === "object" ? options?.conversationId : undefined;
-  const sendOpts: SendXDmOptions = { conversationId, customFetch };
+  const channel = typeof options === "object" ? options?.channel : undefined;
+  const sendOpts: SendXDmOptions = { conversationId, customFetch, channel };
 
   const botUser = env.xBotUsername || "menfess_bot";
   const baseUrl = env.publicBaseUrl || "https://menfess.id";
@@ -375,7 +383,7 @@ export async function handleInboundBotDm(
       `Akun Anda belum terdaftar di Menfess Studio. Layanan pelacak unfollow otomatis memerlukan pendaftaran akun terlebih dahulu.\n\n` +
       `Silakan buka dan hubungkan akun X Anda di:\n👉 ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
+    const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
     return {
       tier: 1,
       senderXId,
@@ -403,7 +411,7 @@ export async function handleInboundBotDm(
       `Untuk mulai memantau siapa yang unfollow akun Anda dan menerima notifikasi DM ini, silakan aktifkan langganan pelacak unfollow di Studio:\n` +
       `👉 ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
+    const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
     return {
       tier: 2,
       senderXId,
@@ -437,7 +445,7 @@ export async function handleInboundBotDm(
       `👉 ${followUrl}\n\n` +
       `Setelah follow, buka Studio untuk mengaktifkan saluran Bot X (DM): ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
+    const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
     return {
       tier: 3,
       subTier: "3A",
@@ -498,7 +506,7 @@ export async function handleInboundBotDm(
     `Izin notifikasi DM resmi aktif. Silakan buka Studio untuk memilih opsi Bot X (DM) sebagai saluran notifikasi Anda:\n` +
     `👉 ${baseUrl}/profil`;
 
-  const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
+  const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
   return {
     tier: 3,
     subTier: "3B",

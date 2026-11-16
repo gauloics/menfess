@@ -3,7 +3,7 @@ import test, { after } from "node:test";
 import { app } from "../app.js";
 import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
-import { normalizeInboundDmEvents } from "./activity.js";
+import { normalizeInboundChatEvent, normalizeInboundDmEvents } from "./activity.js";
 import { sql } from "../db/index.js";
 
 test("normalizeInboundDmEvents normalizes Account Activity v2 dm.received payload", () => {
@@ -76,6 +76,48 @@ test("normalizeInboundDmEvents handles flat fallback payloads and deduplicates",
   assert.equal(normalized.length, 1);
   assert.equal(normalized[0].senderId, "11223344");
   assert.equal(normalized[0].conversationId, "conv-flat-1");
+});
+
+test("normalizeInboundChatEvent reads sender and conversation without using encoded_event", () => {
+  const payload = {
+    data: {
+      event_uuid: "evt-chat-1",
+      event_type: "chat.received",
+      payload: {
+        id: "chat-msg-1",
+        sender_id: "1405271547841957889",
+        conversation_id: "1405271547841957889:2118810595197644800",
+        encoded_event: "CwABAAAA-this-is-not-plaintext",
+      },
+    },
+  };
+  const normalized = normalizeInboundChatEvent(payload);
+  assert.ok(normalized);
+  assert.equal(normalized.senderId, "1405271547841957889");
+  assert.equal(normalized.conversationId, "1405271547841957889-2118810595197644800");
+  assert.equal(normalized.eventId, "chat-msg-1");
+  assert.equal(normalized.text, null);
+});
+
+test("normalizeInboundChatEvent ignores messages sent by the bot", () => {
+  const previous = env.xBotUserId;
+  env.xBotUserId = "2118810595197644800";
+  try {
+    const normalized = normalizeInboundChatEvent({
+      data: {
+        event_type: "chat.received",
+        payload: {
+          id: "chat-own",
+          sender_id: "2118810595197644800",
+          conversation_id: "1:2118810595197644800",
+          encoded_event: "cipher",
+        },
+      },
+    });
+    assert.equal(normalized, null);
+  } finally {
+    env.xBotUserId = previous;
+  }
 });
 
 test("GET /x/activity responds to CRC challenge", async () => {

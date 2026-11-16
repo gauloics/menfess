@@ -45,4 +45,6 @@ export const env = {
   xBotToken: process.env.X_BOT_BEARER_TOKEN ?? "",
   xBotUserId: process.env.X_BOT_USER_ID ?? "",
   xBotUsername: (process.env.X_BOT_USERNAME ?? "").replace(/^@/, ""),
+  xChatKeysB64: process.env.X_CHAT_KEYS_B64 ?? "",
+  xChatKeyVersion: process.env.X_CHAT_KEY_VERSION ?? "",
 };

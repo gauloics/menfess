@@ -4,6 +4,7 @@ import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
 import { recordInboundUnfollow } from "../lib/creator-analytics.js";
 import { handleInboundBotDm } from "../lib/bot-notification.js";
+import { chatConversationPathId } from "../lib/x-chat.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
 import { activityEventMicros, recordApiUsage } from "../lib/api-usage.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
@@ -17,6 +18,36 @@ export type NormalizedDmEvent = {
   conversationId?: string | null;
   text?: string | null;
 };
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * Reads one chat.received event. The message body stays inside encoded_event
+ * and is not used for the canned reply.
+ */
+export function normalizeInboundChatEvent(event: unknown): NormalizedDmEvent | null {
+  const rawEvent = asRecord(event);
+  const data = asRecord(rawEvent?.data);
+  if (data?.event_type !== "chat.received") return null;
+  const payload = asRecord(data.payload);
+  const senderId = payload?.sender_id ? String(payload.sender_id).trim() : "";
+  if (!senderId || senderId === env.xBotUserId) return null;
+  const rawConversationId = payload?.conversation_id ? String(payload.conversation_id).trim() : "";
+  const eventId = payload?.id
+    ? String(payload.id)
+    : data.event_uuid
+      ? String(data.event_uuid)
+      : null;
+  return {
+    eventId,
+    senderId,
+    recipientId: env.xBotUserId || null,
+    conversationId: rawConversationId ? chatConversationPathId(rawConversationId) : null,
+    text: null,
+  };
+}
 
 /**
  * Normalizes all variations of X DM webhook payloads into a unified array.
@@ -217,6 +248,25 @@ activityRoutes.post("/x/activity", async (c) => {
             `[x/activity] DM reply result for ${dm.senderId}: Tier=${dmResult.tier}${dmResult.subTier ? ` (${dmResult.subTier})` : ""}, sent=${dmResult.replySent}${dmResult.error ? `, err=${dmResult.error}` : ""}`,
           );
         }
+      }
+    }
+
+    const chat = normalizeInboundChatEvent(event);
+    if (chat) {
+      console.log(
+        `[x/activity] Inbound chat received from sender: ${chat.senderId} (conv: ${chat.conversationId ?? "recipient"})`,
+      );
+      const chatResult = await handleInboundBotDm(chat.senderId, {
+        channel: "chat",
+        conversationId: chat.conversationId,
+      }).catch((err) => {
+        console.error(`[x/activity] handleInboundBotDm fatal error for chat ${chat.senderId}:`, err);
+        return null;
+      });
+      if (chatResult) {
+        console.log(
+          `[x/activity] Chat reply result for ${chat.senderId}: Tier=${chatResult.tier}${chatResult.subTier ? ` (${chatResult.subTier})` : ""}, sent=${chatResult.replySent}${chatResult.error ? `, err=${chatResult.error}` : ""}`,
+        );
       }
     }
 
