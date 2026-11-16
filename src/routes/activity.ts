@@ -18,8 +18,12 @@ activityRoutes.get("/x/activity", (c) => {
 
 activityRoutes.post("/x/activity", async (c) => {
   const raw = await c.req.text();
-  const signature = c.req.header("x-twitter-webhooks-signature-oauth2") ?? "";
+  const signature =
+    c.req.header("x-twitter-webhooks-signature-oauth2") ??
+    c.req.header("x-twitter-webhooks-signature") ??
+    "";
   if (!env.xClientSecret || !signature || !safeEqual(webhookSignature(env.xClientSecret, raw), signature)) {
+    console.warn("[x/activity] Invalid or missing signature");
     return c.text("Invalid signature", 401);
   }
 
@@ -57,22 +61,38 @@ activityRoutes.post("/x/activity", async (c) => {
     await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
 
     // Inbound Direct Message detection & feedback
-    const dmEvents = (event as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
-    if (dmEvents && Array.isArray(dmEvents)) {
-      for (const dm of dmEvents) {
-        const senderXId = dm.message_create?.sender_id;
-        if (senderXId && senderXId !== env.xBotUserId) {
-          await handleInboundBotDm(senderXId).catch((err) =>
-            console.error("handleInboundBotDm error:", err),
-          );
-        }
+    // Handles:
+    // 1. Account Activity API v2 dm.received: event.data.payload.direct_message_events
+    // 2. Account Activity API v1.1: event.direct_message_events
+    // 3. Simplified v2 / fallback: event.data.payload.sender_id
+    const inboundSenderIds = new Set<string>();
+
+    const v1DmEvents = (event as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
+    if (Array.isArray(v1DmEvents)) {
+      for (const dm of v1DmEvents) {
+        const sId = dm.message_create?.sender_id;
+        if (sId) inboundSenderIds.add(sId);
       }
     }
-    if (eventType === "dm.create" || eventType === "direct_message") {
-      const senderXId = (data?.payload as { sender_id?: string })?.sender_id;
+
+    const payloadDmEvents = (data?.payload as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
+    if (Array.isArray(payloadDmEvents)) {
+      for (const dm of payloadDmEvents) {
+        const sId = dm.message_create?.sender_id;
+        if (sId) inboundSenderIds.add(sId);
+      }
+    }
+
+    const directSenderId = (data?.payload as { sender_id?: string })?.sender_id;
+    if (directSenderId) {
+      inboundSenderIds.add(directSenderId);
+    }
+
+    for (const senderXId of inboundSenderIds) {
       if (senderXId && senderXId !== env.xBotUserId) {
+        console.log(`[x/activity] Processing inbound DM from sender: ${senderXId}`);
         await handleInboundBotDm(senderXId).catch((err) =>
-          console.error("handleInboundBotDm v2 error:", err),
+          console.error(`[x/activity] handleInboundBotDm error for ${senderXId}:`, err),
         );
       }
     }

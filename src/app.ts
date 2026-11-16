@@ -75,6 +75,7 @@ app.get("/v1/health", async (c) => {
 });
 
 app.route("/v1", activityRoutes);
+app.route("/", activityRoutes);
 app.route("/v1/analytics", analytics);
 app.route("/v1", auth);
 app.route("/v1", publicRoutes);

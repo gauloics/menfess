@@ -66,7 +66,7 @@ export async function checkUserSentDm(
   }
 
   const fetcher = customFetch ?? fetch;
-  const url = `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(userXId)}/dm_events?max_results=10`;
+  const url = `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(userXId)}/dm_events?max_results=10&dm_event.fields=sender_id,text,created_at`;
 
   try {
     const res = await fetcher(url, {
