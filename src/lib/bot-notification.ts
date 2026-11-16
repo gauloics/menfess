@@ -13,21 +13,32 @@ export type UnfollowNotificationTarget = {
   isMutual?: boolean;
 };
 
+export type SendXDmOptions = {
+  conversationId?: string | null;
+  customFetch?: typeof fetch;
+};
+
 /**
  * Sends a Direct Message to a recipient via X API v2 using the bot token.
+ * Prefers replying to an active conversation ID if provided, otherwise falls back to 1:1 participant endpoint.
  */
 export async function sendXDirectMessage(
   recipientUserId: string,
   text: string,
-  customFetch?: typeof fetch,
-): Promise<{ ok: boolean; error?: string }> {
+  options?: SendXDmOptions | typeof fetch,
+): Promise<{ ok: boolean; conversationId?: string; error?: string }> {
   if (!env.xBotToken) {
     console.warn("X_BOT_BEARER_TOKEN is not configured; skipping X DM dispatch.");
     return { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
   }
 
+  const customFetch = typeof options === "function" ? options : options?.customFetch;
+  const conversationId = typeof options === "object" ? options?.conversationId : undefined;
   const fetcher = customFetch ?? fetch;
-  const url = `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(recipientUserId)}/messages`;
+
+  const url = conversationId
+    ? `https://api.x.com/2/dm_conversations/${encodeURIComponent(conversationId)}/messages`
+    : `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(recipientUserId)}/messages`;
 
   try {
     const res = await fetcher(url, {
@@ -42,13 +53,20 @@ export async function sendXDirectMessage(
     if (!res.ok) {
       const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
       const errMsg = errJson.detail || errJson.title || `X DM API responded with status ${res.status}`;
-      console.error("Failed to send X DM:", errMsg);
+      console.error(`Failed to send X DM to ${recipientUserId} (${url}):`, errMsg);
       return { ok: false, error: errMsg };
     }
 
-    return { ok: true };
+    const resJson = (await res.json().catch(() => ({}))) as {
+      data?: { dm_conversation_id?: string; dm_event_id?: string };
+    };
+
+    return {
+      ok: true,
+      conversationId: resJson.data?.dm_conversation_id,
+    };
   } catch (err) {
-    console.error("Network error sending X DM:", err);
+    console.error(`Network error sending X DM to ${recipientUserId}:`, err);
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -319,26 +337,35 @@ export type InboundBotDmResult = {
  */
 export async function handleInboundBotDm(
   senderXId: string,
-  customFetch?: typeof fetch,
+  options?: SendXDmOptions | typeof fetch,
 ): Promise<InboundBotDmResult> {
+  const customFetch = typeof options === "function" ? options : options?.customFetch;
+  const conversationId = typeof options === "object" ? options?.conversationId : undefined;
+  const sendOpts: SendXDmOptions = { conversationId, customFetch };
+
   const botUser = env.xBotUsername || "menfess_bot";
   const baseUrl = env.publicBaseUrl || "https://menfess.id";
 
-  // 1. Check if user is in database
-  const [cred] = await db
-    .select({ senderId: senderXCredentials.senderId, xUsername: senderXCredentials.xUsername })
-    .from(senderXCredentials)
-    .where(eq(senderXCredentials.xUserId, senderXId))
-    .limit(1);
-
-  let senderRow = cred;
-  if (!senderRow) {
-    const [s] = await db
-      .select({ senderId: senders.id, xUsername: senders.handle })
-      .from(senders)
-      .where(and(eq(senders.channel, "x"), eq(senders.platformSubject, senderXId)))
+  // 1. Check if user is in database (with resilient try/catch)
+  let senderRow: { senderId: string; xUsername: string | null } | undefined;
+  try {
+    const [cred] = await db
+      .select({ senderId: senderXCredentials.senderId, xUsername: senderXCredentials.xUsername })
+      .from(senderXCredentials)
+      .where(eq(senderXCredentials.xUserId, senderXId))
       .limit(1);
-    if (s) senderRow = s;
+
+    senderRow = cred;
+    if (!senderRow) {
+      const [s] = await db
+        .select({ senderId: senders.id, xUsername: senders.handle })
+        .from(senders)
+        .where(and(eq(senders.channel, "x"), eq(senders.platformSubject, senderXId)))
+        .limit(1);
+      if (s) senderRow = s;
+    }
+  } catch (dbErr) {
+    console.warn("[bot-notification] DB lookup failure in handleInboundBotDm (treating as unauthenticated):", dbErr);
   }
 
   // Tier 1: NOT in DB
@@ -348,7 +375,7 @@ export async function handleInboundBotDm(
       `Akun Anda belum terdaftar di Menfess Studio. Layanan pelacak unfollow otomatis memerlukan pendaftaran akun terlebih dahulu.\n\n` +
       `Silakan buka dan hubungkan akun X Anda di:\n👉 ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
     return {
       tier: 1,
       senderXId,
@@ -361,7 +388,12 @@ export async function handleInboundBotDm(
   }
 
   // 2. Check if subscribed to paid unfollow webhook
-  const subId = await unfollowSubscriptionId(senderXId);
+  let subId: string | null = null;
+  try {
+    subId = await unfollowSubscriptionId(senderXId);
+  } catch (subErr) {
+    console.warn("[bot-notification] unfollowSubscriptionId lookup error:", subErr);
+  }
   const userHandle = senderRow.xUsername ? `@${senderRow.xUsername}` : "Kak";
 
   // Tier 2: IN DB, but NOT subscribed to paid unfollow webhook
@@ -371,7 +403,7 @@ export async function handleInboundBotDm(
       `Untuk mulai memantau siapa yang unfollow akun Anda dan menerima notifikasi DM ini, silakan aktifkan langganan pelacak unfollow di Studio:\n` +
       `👉 ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
     return {
       tier: 2,
       senderXId,
@@ -405,7 +437,7 @@ export async function handleInboundBotDm(
       `👉 ${followUrl}\n\n` +
       `Setelah follow, buka Studio untuk mengaktifkan saluran Bot X (DM): ${baseUrl}/profil`;
 
-    const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+    const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
     return {
       tier: 3,
       subTier: "3A",
@@ -466,7 +498,7 @@ export async function handleInboundBotDm(
     `Izin notifikasi DM resmi aktif. Silakan buka Studio untuk memilih opsi Bot X (DM) sebagai saluran notifikasi Anda:\n` +
     `👉 ${baseUrl}/profil`;
 
-  const sendRes = await sendXDirectMessage(senderXId, replyText, customFetch);
+  const sendRes = await sendXDirectMessage(senderXId, replyText, sendOpts);
   return {
     tier: 3,
     subTier: "3B",

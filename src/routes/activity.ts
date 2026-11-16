@@ -2,13 +2,137 @@ import { Hono } from "hono";
 import { env } from "../env.js";
 import { webhookSignature } from "../lib/compose.js";
 import { safeEqual } from "../lib/crypto.js";
-import { recordInboundUnfollow, autoVerifyBotOptinByXUserId } from "../lib/creator-analytics.js";
+import { recordInboundUnfollow } from "../lib/creator-analytics.js";
 import { handleInboundBotDm } from "../lib/bot-notification.js";
 import { confirmActivityPost } from "../lib/manual-post.js";
 import { activityEventMicros, recordApiUsage } from "../lib/api-usage.js";
 import { recordWebhookEvent, updateWebhookEventStatus } from "../lib/webhook-events.js";
 
 export const activityRoutes = new Hono();
+
+export type NormalizedDmEvent = {
+  eventId: string | null;
+  senderId: string;
+  recipientId?: string | null;
+  conversationId?: string | null;
+  text?: string | null;
+};
+
+/**
+ * Normalizes all variations of X DM webhook payloads into a unified array.
+ * Supports:
+ * 1. Account Activity API v2: event.data.payload.direct_message_events
+ * 2. Account Activity API v1.1: event.direct_message_events
+ * 3. Flat v2 fallback: event.data.payload.sender_id
+ * 4. General dm_events array
+ */
+export function normalizeInboundDmEvents(event: unknown): NormalizedDmEvent[] {
+  if (!event || typeof event !== "object") return [];
+
+  const results: NormalizedDmEvent[] = [];
+  const seenKeys = new Set<string>();
+
+  const rawEvent = event as Record<string, unknown>;
+  const data = rawEvent.data as Record<string, unknown> | undefined;
+  const dataPayload = data?.payload as Record<string, unknown> | undefined;
+
+  // 1. Account Activity v2: event.data.payload.direct_message_events
+  const payloadDms = dataPayload?.direct_message_events;
+  if (Array.isArray(payloadDms)) {
+    for (const item of payloadDms) {
+      const msg = item?.message_create;
+      const sId = msg?.sender_id ? String(msg.sender_id).trim() : null;
+      if (sId) {
+        const cId = dataPayload?.dm_conversation_id
+          ? String(dataPayload.dm_conversation_id)
+          : item?.dm_conversation_id
+            ? String(item.dm_conversation_id)
+            : null;
+        const eId = item?.id ? String(item.id) : null;
+        const key = `${sId}:${eId ?? ""}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          results.push({
+            eventId: eId,
+            senderId: sId,
+            recipientId: msg?.target?.recipient_id ? String(msg.target.recipient_id) : null,
+            conversationId: cId,
+            text: msg?.message_data?.text ?? null,
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Account Activity v1.1: event.direct_message_events
+  const rootDms = rawEvent.direct_message_events;
+  if (Array.isArray(rootDms)) {
+    for (const item of rootDms) {
+      const msg = item?.message_create;
+      const sId = msg?.sender_id ? String(msg.sender_id).trim() : null;
+      if (sId) {
+        const cId = item?.dm_conversation_id
+          ? String(item.dm_conversation_id)
+          : rawEvent.dm_conversation_id
+            ? String(rawEvent.dm_conversation_id)
+            : null;
+        const eId = item?.id ? String(item.id) : null;
+        const key = `${sId}:${eId ?? ""}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          results.push({
+            eventId: eId,
+            senderId: sId,
+            recipientId: msg?.target?.recipient_id ? String(msg.target.recipient_id) : null,
+            conversationId: cId,
+            text: msg?.message_data?.text ?? null,
+          });
+        }
+      }
+    }
+  }
+
+  // 3. Fallback: single payload direct sender_id (data.payload.sender_id)
+  if (dataPayload?.sender_id) {
+    const sId = String(dataPayload.sender_id).trim();
+    const eId = dataPayload?.id ? String(dataPayload.id) : (data?.event_uuid ? String(data.event_uuid) : null);
+    const key = `${sId}:${eId ?? ""}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      results.push({
+        eventId: eId,
+        senderId: sId,
+        recipientId: dataPayload.recipient_id ? String(dataPayload.recipient_id) : null,
+        conversationId: dataPayload.dm_conversation_id ? String(dataPayload.dm_conversation_id) : null,
+        text: typeof dataPayload.text === "string" ? dataPayload.text : null,
+      });
+    }
+  }
+
+  // 4. Fallback: root dm_events array
+  const dmEvents = rawEvent.dm_events;
+  if (Array.isArray(dmEvents)) {
+    for (const item of dmEvents) {
+      const sId = item?.sender_id ? String(item.sender_id).trim() : null;
+      if (sId) {
+        const eId = item?.id ? String(item.id) : null;
+        const key = `${sId}:${eId ?? ""}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          results.push({
+            eventId: eId,
+            senderId: sId,
+            recipientId: item?.recipient_id ? String(item.recipient_id) : null,
+            conversationId: item?.dm_conversation_id ? String(item.dm_conversation_id) : null,
+            text: typeof item?.text === "string" ? item.text : null,
+          });
+        }
+      }
+    }
+  }
+
+  return results;
+}
 
 activityRoutes.get("/x/activity", (c) => {
   const token = c.req.query("crc_token");
@@ -18,12 +142,22 @@ activityRoutes.get("/x/activity", (c) => {
 
 activityRoutes.post("/x/activity", async (c) => {
   const raw = await c.req.text();
-  const signature =
-    c.req.header("x-twitter-webhooks-signature-oauth2") ??
-    c.req.header("x-twitter-webhooks-signature") ??
-    "";
-  if (!env.xClientSecret || !signature || !safeEqual(webhookSignature(env.xClientSecret, raw), signature)) {
-    console.warn("[x/activity] Invalid or missing signature");
+  const oauth2Sig = c.req.header("x-twitter-webhooks-signature-oauth2");
+  const oauth1Sig = c.req.header("x-twitter-webhooks-signature");
+  const signature = oauth2Sig || oauth1Sig || "";
+
+  if (!env.xClientSecret) {
+    console.error("[x/activity] X_CLIENT_SECRET is missing from server env.");
+    return c.text("Configuration error", 500);
+  }
+
+  const expectedSig = webhookSignature(env.xClientSecret, raw);
+  const isValid = signature ? safeEqual(expectedSig, signature) : false;
+
+  if (!isValid) {
+    console.warn(
+      `[x/activity] Signature rejected. oauth2_header=${Boolean(oauth2Sig)}, oauth1_header=${Boolean(oauth1Sig)}, raw_len=${raw.length}`,
+    );
     return c.text("Invalid signature", 401);
   }
 
@@ -31,13 +165,14 @@ activityRoutes.post("/x/activity", async (c) => {
   try {
     event = JSON.parse(raw);
   } catch (err) {
-    console.error("xaa parse json error", err);
+    console.error("[x/activity] JSON parse error:", err);
     return c.text("Invalid JSON", 400);
   }
 
   const data = (event as { data?: { event_type?: string; event_uuid?: string; payload?: { id?: string; text?: string } } })?.data;
-  const eventType = data?.event_type ?? "unknown";
+  const eventType = data?.event_type ?? (event?.direct_message_events ? "direct_message" : "unknown");
   const externalEventId = data?.event_uuid ?? data?.payload?.id ?? null;
+
   await recordApiUsage({
     provider: "x",
     operation: `x.activity.${eventType}`,
@@ -61,39 +196,27 @@ activityRoutes.post("/x/activity", async (c) => {
     await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
 
     // Inbound Direct Message detection & feedback
-    // Handles:
-    // 1. Account Activity API v2 dm.received: event.data.payload.direct_message_events
-    // 2. Account Activity API v1.1: event.direct_message_events
-    // 3. Simplified v2 / fallback: event.data.payload.sender_id
-    const inboundSenderIds = new Set<string>();
+    const normalizedDms = normalizeInboundDmEvents(event);
+    console.log(`[x/activity] Inbound DM scan: ${normalizedDms.length} messages found`);
 
-    const v1DmEvents = (event as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
-    if (Array.isArray(v1DmEvents)) {
-      for (const dm of v1DmEvents) {
-        const sId = dm.message_create?.sender_id;
-        if (sId) inboundSenderIds.add(sId);
-      }
-    }
-
-    const payloadDmEvents = (data?.payload as { direct_message_events?: Array<{ message_create?: { sender_id?: string } }> })?.direct_message_events;
-    if (Array.isArray(payloadDmEvents)) {
-      for (const dm of payloadDmEvents) {
-        const sId = dm.message_create?.sender_id;
-        if (sId) inboundSenderIds.add(sId);
-      }
-    }
-
-    const directSenderId = (data?.payload as { sender_id?: string })?.sender_id;
-    if (directSenderId) {
-      inboundSenderIds.add(directSenderId);
-    }
-
-    for (const senderXId of inboundSenderIds) {
-      if (senderXId && senderXId !== env.xBotUserId) {
-        console.log(`[x/activity] Processing inbound DM from sender: ${senderXId}`);
-        await handleInboundBotDm(senderXId).catch((err) =>
-          console.error(`[x/activity] handleInboundBotDm error for ${senderXId}:`, err),
+    for (const dm of normalizedDms) {
+      if (dm.senderId && dm.senderId !== env.xBotUserId) {
+        console.log(
+          `[x/activity] Inbound DM received from sender: ${dm.senderId} (conv: ${dm.conversationId ?? "with/:id"})`,
         );
+
+        const dmResult = await handleInboundBotDm(dm.senderId, {
+          conversationId: dm.conversationId,
+        }).catch((err) => {
+          console.error(`[x/activity] handleInboundBotDm fatal error for ${dm.senderId}:`, err);
+          return null;
+        });
+
+        if (dmResult) {
+          console.log(
+            `[x/activity] DM reply result for ${dm.senderId}: Tier=${dmResult.tier}${dmResult.subTier ? ` (${dmResult.subTier})` : ""}, sent=${dmResult.replySent}${dmResult.error ? `, err=${dmResult.error}` : ""}`,
+          );
+        }
       }
     }
 
@@ -101,7 +224,7 @@ activityRoutes.post("/x/activity", async (c) => {
       await updateWebhookEventStatus(recorded.id, "processed");
     }
   } catch (err) {
-    console.error("xaa event error", err);
+    console.error("[x/activity] Event processing failure:", err);
     if (recorded?.id) {
       await updateWebhookEventStatus(recorded.id, "failed", {
         error: err instanceof Error ? err.message : String(err),
