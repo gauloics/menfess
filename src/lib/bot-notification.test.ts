@@ -169,10 +169,19 @@ test("checkUserFollowsBot verifies connection_status following", async () => {
 
   const resNotFollow = await checkUserFollowsBot("user-token", "bot-123", mockNotFollowFetch);
   assert.equal(resNotFollow.isFollowing, false);
+  assert.equal(resNotFollow.status, "not_following");
+
+  const mockUnknownFetch: typeof fetch = async () => {
+    return new Response(JSON.stringify({ data: { id: "bot-123" } }), { status: 200 });
+  };
+  const resUnknown = await checkUserFollowsBot("user-token", "bot-123", mockUnknownFetch);
+  assert.equal(resUnknown.isFollowing, false);
+  assert.equal(resUnknown.status, "unknown");
 
   // 3. Empty input
   const resEmpty = await checkUserFollowsBot("", "");
   assert.equal(resEmpty.isFollowing, false);
+  assert.equal(resEmpty.status, "unknown");
 });
 
 test("isChannelOperational enforces strict readiness prerequisites for notification channels", () => {

@@ -5,7 +5,7 @@ import { db } from "../db/index.js";
 import { accounts, senders, webhookEvents } from "../db/schema.js";
 import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
-import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, sendTestNotification } from "../lib/bot-notification.js";
+import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, revokeBotDmVerified, sendTestNotification } from "../lib/bot-notification.js";
 import { globalBotLink } from "../lib/global-bot.js";
 import { requireSender } from "../lib/auth.js";
 import {
@@ -231,105 +231,115 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
   const telegramLinked = await checkTelegramLinked(actor.senderId);
   const settings = await getCreatorNotificationSettings(actor.senderId);
 
-  if (settings.xDmVerified) {
-    // #region agent log
-    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H4",location:"analytics.ts:verify-status",message:"already verified in db",data:{verified:true,channel:settings.channel,telegramLinked},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
+  const notReady = async (extra: Record<string, unknown> = {}) => {
+    if (settings.xDmVerified) {
+      await revokeBotDmVerified(actor.senderId);
+    }
+    const fresh = await getCreatorNotificationSettings(actor.senderId);
+    return c.json({
+      ok: true,
+      verified: false,
+      telegramLinked,
+      settings: fresh,
+      readiness: {
+        telegram: telegramLinked,
+        xDm: false,
+        both: false,
+      },
+      ...extra,
+    });
+  };
+
+  let followStatus: "following" | "not_following" | "unknown" = "unknown";
+  let followChecked = false;
+  try {
+    const resolved = await resolveCreatorXSender(actor.senderId);
+    if (env.xBotUserId) {
+      try {
+        const userAccess = await liveSenderXAccess(resolved.senderId);
+        const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId);
+        followStatus = followCheck.status;
+      } catch {
+        followStatus = "unknown";
+      }
+    }
+    followChecked = true;
+
+    if (followStatus !== "following") {
+      return notReady({
+        followStatus,
+        isFollowing: false,
+        hasSentDm: false,
+      });
+    }
+
+    if (settings.xDmVerified) {
+      return c.json({
+        ok: true,
+        verified: true,
+        followStatus,
+        isFollowing: true,
+        telegramLinked,
+        optinAt: settings.xDmOptinAt,
+        settings,
+        readiness: {
+          telegram: telegramLinked,
+          xDm: true,
+          both: telegramLinked,
+        },
+      });
+    }
+
+    const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
+    const dmCheck = priorInbound
+      ? { hasSent: true }
+      : await checkUserSentDm(resolved.credentials.xUserId);
+    if (!dmCheck.hasSent) {
+      return c.json({
+        ok: true,
+        verified: false,
+        followStatus,
+        isFollowing: true,
+        telegramLinked,
+        hasSentDm: false,
+        settings,
+        readiness: {
+          telegram: telegramLinked,
+          xDm: false,
+          both: false,
+        },
+      });
+    }
+
+    const verifiedSettings = await verifyBotOptin(actor.senderId);
     return c.json({
       ok: true,
       verified: true,
+      autoVerified: true,
+      followStatus,
       telegramLinked,
-      optinAt: settings.xDmOptinAt,
-      settings,
+      isFollowing: true,
+      hasSentDm: true,
+      settings: verifiedSettings,
       readiness: {
         telegram: telegramLinked,
         xDm: true,
         both: telegramLinked,
       },
     });
-  }
-
-  // Not verified yet: query X API to check if user has initiated a DM or follows bot
-  try {
-    const resolved = await resolveCreatorXSender(actor.senderId);
-    let isFollowing = false;
-
-    // 1. Follow check (best-effort)
-    if (env.xBotUserId) {
-      try {
-        const userAccess = await liveSenderXAccess(resolved.senderId);
-        const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId);
-        isFollowing = followCheck.isFollowing;
-      } catch {
-        // Non-blocking if follow check fails
-      }
-    }
-
-    const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
-    if (priorInbound) {
-      const verifiedSettings = await verifyBotOptin(actor.senderId);
-      // #region agent log
-      fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"post-fix",hypothesisId:"H4",location:"analytics.ts:verify-status",message:"verified from stored inbound message",data:{verified:true,channel:verifiedSettings.channel},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-      return c.json({
-        ok: true,
-        verified: true,
-        autoVerified: true,
-        telegramLinked,
-        isFollowing,
-        hasSentDm: true,
-        settings: verifiedSettings,
-        readiness: {
-          telegram: telegramLinked,
-          xDm: true,
-          both: telegramLinked,
-        },
-      });
-    }
-
-    // 2. DM check (crucial for anti-spam consent)
-    const dmCheck = await checkUserSentDm(resolved.credentials.xUserId);
-    // #region agent log
-    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H4",location:"analytics.ts:verify-status",message:"live dm and follow check",data:{verified:dmCheck.hasSent,isFollowing,hasSentDm:dmCheck.hasSent,dmError:dmCheck.error?String(dmCheck.error).slice(0,140):null,channel:settings.channel},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
-    if (dmCheck.hasSent) {
-      const verifiedSettings = await verifyBotOptin(actor.senderId);
-      return c.json({
-        ok: true,
-        verified: true,
-        autoVerified: true,
-        telegramLinked,
-        isFollowing,
-        hasSentDm: true,
-        settings: verifiedSettings,
-        readiness: {
-          telegram: telegramLinked,
-          xDm: true,
-          both: telegramLinked,
-        },
-      });
-    }
-
-    return c.json({
-      ok: true,
-      verified: false,
-      telegramLinked,
-      isFollowing,
-      hasSentDm: false,
-      settings,
-      readiness: {
-        telegram: telegramLinked,
-        xDm: false,
-        both: false,
-      },
-    });
   } catch (err) {
-    // #region agent log
-    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H5",location:"analytics.ts:verify-status",message:"verify-status threw",data:{error:err instanceof Error?err.message.slice(0,140):String(err).slice(0,140)},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
+    if (followChecked && followStatus !== "following") {
+      return notReady({
+        followStatus,
+        isFollowing: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return c.json({
       ok: true,
       verified: false,
+      followStatus,
+      isFollowing: followStatus === "following",
       telegramLinked,
       error: err instanceof Error ? err.message : String(err),
       settings,
@@ -349,10 +359,30 @@ analytics.post("/notifications/verify-bot", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
 
+  const resolved = await resolveCreatorXSender(actor.senderId);
+  let followStatus: "following" | "not_following" | "unknown" = "unknown";
+  if (env.xBotUserId) {
+    const userAccess = await liveSenderXAccess(resolved.senderId);
+    followStatus = (await checkUserFollowsBot(userAccess, env.xBotUserId)).status;
+  }
+  if (followStatus !== "following") {
+    await revokeBotDmVerified(actor.senderId);
+    const settings = await getCreatorNotificationSettings(actor.senderId);
+    return c.json({
+      ok: false,
+      verified: false,
+      followStatus,
+      settings,
+      message: "Follow bot belum terkonfirmasi.",
+    }, 409);
+  }
+
   const verified = await verifyBotOptin(actor.senderId);
 
   return c.json({
     ok: true,
+    verified: true,
+    followStatus,
     settings: verified,
   });
 });

@@ -7,8 +7,9 @@ const AUTHORIZE = "https://x.com/i/oauth2/authorize";
 const TOKEN = "https://api.x.com/2/oauth2/token";
 const ME = "https://api.x.com/2/users/me";
 
-export const SENDER_SCOPES = "users.read tweet.read offline.access";
-export const ADMIN_SCOPES = SENDER_SCOPES;
+/** follows.read is required so GET /2/users/:id returns connection_status for the Studio sender. */
+export const SENDER_SCOPES = "users.read tweet.read follows.read offline.access";
+export const ADMIN_SCOPES = "users.read tweet.read offline.access";
 export const BASE_SCOPES = "tweet.read tweet.write users.read offline.access";
 
 export type XProfile = {

@@ -309,7 +309,7 @@ export function isChannelOperational(
   if (channel === "x_dm") {
     return xDmVerified
       ? { operational: true }
-      : { operational: false, reason: "Bot X belum terverifikasi. Kirim 1 pesan pembuka ke Bot X terlebih dahulu." };
+      : { operational: false, reason: "Bot X belum terverifikasi. Follow bot, lalu kirim satu pesan." };
   }
   if (channel === "both") {
     if (!telegramLinked && !xDmVerified) {
@@ -347,8 +347,8 @@ export type InboundBotDmResult = {
  * Tier 1: User NOT in database (send onboarding guidance).
  * Tier 2: User IN database, but NOT subscribed to paid unfollow webhook (prompt to subscribe).
  * Tier 3: User IN database AND subscribed:
- *   - 3A: Not following bot yet (prompt to follow with follow URL).
- *   - 3B: Already following bot (mark xDmVerified = true, send success confirmation).
+ *   - 3A: Follow is not confirmed (not_following or unknown) — ask to follow, do not mark verified.
+ *   - 3B: connection_status includes following — mark xDmVerified, then continue the DM channel flow.
  */
 export async function handleInboundBotDm(
   senderXId: string,
@@ -411,14 +411,6 @@ export async function handleInboundBotDm(
     console.warn("[bot-notification] unfollowSubscriptionId lookup error:", subErr);
   }
   const userHandle = senderRow.xUsername ? `@${senderRow.xUsername}` : "Kak";
-  try {
-    await markBotDmVerified(senderRow.senderId);
-    // #region agent log
-    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"post-fix",hypothesisId:"H2",location:"bot-notification.ts:markInbound",message:"inbound message marked dm verified",data:{channel:sendOpts.channel??"dm",hasSub:Boolean(subId)},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
-  } catch (markErr) {
-    console.warn("[bot-notification] mark inbound dm verified failed:", markErr);
-  }
 
   // Tier 2: IN DB, but NOT subscribed to paid unfollow webhook
   if (!subId) {
@@ -458,18 +450,25 @@ export async function handleInboundBotDm(
     .where(eq(creatorNotificationSettings.senderId, senderRow.senderId))
     .limit(1);
   const dmChannelOn = notifySettings?.channel === "x_dm" || notifySettings?.channel === "both";
-  // #region agent log
-  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H2",location:"bot-notification.ts:tier3",message:"inbound bot confirm decision",data:{followStatus,dmChannelOn,willMarkVerified:followStatus==="following",channel:sendOpts.channel??"dm",hasNotifyRow:Boolean(notifySettings)},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
 
-  // Tier 3A: Confirmed not following yet
-  if (followStatus === "not_following") {
+  // not_following and unknown are both not confirmed. Never mark verified or send the success text.
+  if (followStatus !== "following") {
+    try {
+      await revokeBotDmVerified(senderRow.senderId);
+    } catch (markErr) {
+      console.warn("[bot-notification] revoke inbound dm verified failed:", markErr);
+    }
     const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+    const followLine =
+      followStatus === "not_following"
+        ? `akun Anda belum mem-follow @${botUser}`
+        : `follow ke @${botUser} belum terkonfirmasi`;
     const replyText =
-      `Halo ${userHandle}! ✅ Langganan pelacak unfollow Anda sudah aktif. Namun akun Anda belum mem-follow @${botUser}.\n\n` +
-      `Agar notifikasi unfollow dapat masuk ke DM tanpa terfilter spam, silakan follow bot kami terlebih dahulu:\n` +
+      `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif, tetapi ${followLine}. Saluran DM belum diaktifkan.\n\n` +
+      `Silakan follow bot kami, lalu kirim pesan ini lagi:\n` +
       `👉 ${followUrl}\n\n` +
-      `Setelah follow, buka Studio untuk mengaktifkan saluran Bot X (DM): ${baseUrl}/profil`;
+      `Jika sudah follow dan status tetap belum terkonfirmasi, login ulang di Studio supaya izin baru aktif:\n` +
+      `👉 ${baseUrl}/profil`;
 
     const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
     return {
@@ -486,6 +485,12 @@ export async function handleInboundBotDm(
     };
   }
 
+  try {
+    await markBotDmVerified(senderRow.senderId);
+  } catch (markErr) {
+    console.warn("[bot-notification] mark inbound dm verified failed:", markErr);
+  }
+
   if (!dmChannelOn) {
     const replyText =
       `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif.\n\n` +
@@ -499,22 +504,17 @@ export async function handleInboundBotDm(
       senderId: senderRow.senderId,
       isRegistered: true,
       hasUnfollowSub: true,
-      isFollowing: followStatus === "following",
+      isFollowing: true,
       replySent: sendRes.ok,
       replyText,
       error: sendRes.error,
     };
   }
 
-  // Tier 3B: Following, or follow status unknown, and DM channel is already selected.
   const replyText =
-    followStatus === "following"
-      ? `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
-        `Saluran Bot X (DM) sudah dipilih. Notifikasi unfollow akan masuk ke DM ini.\n` +
-        `👉 ${baseUrl}/profil`
-      : `Halo ${userHandle}! Langganan pelacak unfollow Anda aktif dan saluran Bot X (DM) sudah dipilih.\n\n` +
-        `Notifikasi unfollow akan masuk ke DM ini selama Anda mem-follow @${botUser}.\n` +
-        `👉 ${baseUrl}/profil`;
+    `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
+    `Saluran Bot X (DM) sudah dipilih. Notifikasi unfollow akan masuk ke DM ini.\n` +
+    `👉 ${baseUrl}/profil`;
 
   const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
   return {
@@ -524,14 +524,22 @@ export async function handleInboundBotDm(
     senderId: senderRow.senderId,
     isRegistered: true,
     hasUnfollowSub: true,
-    isFollowing: followStatus === "following",
+    isFollowing: true,
     replySent: sendRes.ok,
     replyText,
     error: sendRes.error,
   };
 }
 
+export async function revokeBotDmVerified(senderId: string) {
+  await writeBotDmVerified(senderId, false);
+}
+
 async function markBotDmVerified(senderId: string) {
+  await writeBotDmVerified(senderId, true);
+}
+
+async function writeBotDmVerified(senderId: string, verified: boolean) {
   const now = new Date();
   const [sender] = await db
     .select({ id: senders.id, accountId: senders.accountId })
@@ -558,9 +566,13 @@ async function markBotDmVerified(senderId: string) {
     if (existing) {
       await db
         .update(creatorNotificationSettings)
-        .set({ xDmVerified: true, xDmOptinAt: now, updatedAt: now })
+        .set({
+          xDmVerified: verified,
+          xDmOptinAt: verified ? now : null,
+          updatedAt: now,
+        })
         .where(eq(creatorNotificationSettings.senderId, sId));
-    } else {
+    } else if (verified) {
       await db.insert(creatorNotificationSettings).values({
         senderId: sId,
         channel: "none",

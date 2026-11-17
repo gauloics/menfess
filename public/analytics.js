@@ -384,6 +384,21 @@
     let botConfig = null;
     let autoCheckTimer = null;
     let autoCheckAttempts = 0;
+    let dmFollowStatus = null;
+
+    function followNotConfirmed() {
+      return dmFollowStatus === "not_following" || dmFollowStatus === "unknown";
+    }
+
+    function syncDmHint() {
+      const sentence = followNotConfirmed()
+        ? "Follow bot dulu. Status berubah sendiri setelah follow terkonfirmasi."
+        : "Menunggu konfirmasi bot…";
+      for (const el of [botAutoCheckHint, xdmAutoCheckHint]) {
+        if (!el) continue;
+        el.innerHTML = `<span class="pulse-dot"></span> ${sentence}`;
+      }
+    }
 
     function applyChannelLockState(telegramLinked, xDmVerified) {
       const isTgReady = Boolean(telegramLinked);
@@ -435,6 +450,9 @@
         } else if (!isUnfollowSubscribed) {
           badgeXDm.className = "channel-lock-badge action-needed";
           badgeXDm.textContent = "🔒 Belum Langganan";
+        } else if (followNotConfirmed()) {
+          badgeXDm.className = "channel-lock-badge action-needed";
+          badgeXDm.textContent = "⚡ Perlu Follow";
         } else {
           badgeXDm.className = "channel-lock-badge action-needed";
           badgeXDm.textContent = "⚡ Perlu Kirim Pesan";
@@ -461,7 +479,9 @@
         } else if (!isXDmReady) {
           textBoth.textContent = !isUnfollowSubscribed
             ? "⚠️ Belum mendaftar langganan pelacak unfollow. Daftarkan di atas terlebih dahulu."
-            : "Pesan ke bot belum tercatat. Kirim satu pesan pada opsi Bot X di atas.";
+            : followNotConfirmed()
+              ? "Follow bot dulu agar saluran Bot X terbuka."
+              : "Pesan ke bot belum tercatat. Kirim satu pesan pada opsi Bot X di atas.";
         }
       }
     }
@@ -534,7 +554,9 @@
 
         // 5. Show/hide panel based on selection
         toggleBotOptinPanel(activeChannel);
-        if (!notificationSettings?.xDmVerified) startAutoCheck();
+        checkBotVerification(true).finally(() => {
+          if (!notificationSettings?.xDmVerified) startAutoCheck();
+        });
       } catch (err) {
         console.error("Failed to load notification settings:", err);
       }
@@ -580,19 +602,20 @@
         const wasXDmReady = Boolean(notificationSettings?.xDmVerified);
 
         currentTelegramLinked = Boolean(data.telegramLinked);
-        if (data.verified || data.settings?.xDmVerified) {
-          notificationSettings = {
-            ...notificationSettings,
-            xDmVerified: true,
-            xDmOptinAt: data.optinAt || data.settings?.xDmOptinAt || new Date().toISOString(),
-          };
-        }
+        if (typeof data.followStatus === "string") dmFollowStatus = data.followStatus;
+        else if (data.isFollowing === true) dmFollowStatus = "following";
+        else if (data.isFollowing === false) dmFollowStatus = "unknown";
+
+        notificationSettings = {
+          ...notificationSettings,
+          ...(data.settings || {}),
+          xDmVerified: data.verified === true,
+          xDmOptinAt: data.optinAt || data.settings?.xDmOptinAt || notificationSettings?.xDmOptinAt,
+        };
+        syncDmHint();
 
         applyChannelLockState(currentTelegramLinked, notificationSettings?.xDmVerified);
         updateOptinUI(notificationSettings);
-        // #region agent log
-        fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:checkBotVerification",message:"studio poll result",data:{silent,httpOk:res.ok,verified:Boolean(data.verified),settingsVerified:Boolean(data.settings&&data.settings.xDmVerified),hasSentDm:data.hasSentDm==null?null:Boolean(data.hasSentDm),isFollowing:data.isFollowing==null?null:Boolean(data.isFollowing),localBefore:wasXDmReady,localAfter:Boolean(notificationSettings&&notificationSettings.xDmVerified),attempts:autoCheckAttempts,timerOn:Boolean(autoCheckTimer),actionBoxHidden:Boolean(document.getElementById("xdm-action-box")&&document.getElementById("xdm-action-box").hidden),error:data.error?String(data.error).slice(0,140):null},timestamp:Date.now()})}).catch(()=>{});
-        // #endregion
 
         const currentActive = document.querySelector('input[name="notif_channel"]:checked')?.value || notificationSettings?.channel || "none";
         updateNotifSummary(currentActive);
@@ -610,9 +633,7 @@
     }
 
     function startAutoCheck() {
-      // #region agent log
-      fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:startAutoCheck",message:"auto check started",data:{alreadyVerified:Boolean(notificationSettings&&notificationSettings.xDmVerified),hidden:document.hidden},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
+      syncDmHint();
       if (botAutoCheckHint) botAutoCheckHint.hidden = false;
       if (xdmAutoCheckHint) xdmAutoCheckHint.hidden = false;
       stopAutoCheck();
@@ -621,9 +642,6 @@
         autoCheckAttempts++;
         await checkBotVerification(true);
         if (notificationSettings?.xDmVerified || autoCheckAttempts >= 25) {
-          // #region agent log
-          fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:autoCheckStop",message:"auto check stopped",data:{verified:Boolean(notificationSettings&&notificationSettings.xDmVerified),attempts:autoCheckAttempts,reason:notificationSettings&&notificationSettings.xDmVerified?"verified":"attempt-cap"},timestamp:Date.now()})}).catch(()=>{});
-          // #endregion
           stopAutoCheck();
         }
       }, 2500);
@@ -730,7 +748,11 @@
               alert("✅ Status Bot X berhasil terverifikasi dan saluran 'Bot X (DM)' langsung aktif!");
             } else {
               revertChannelRadio();
-              alert("Kirim satu pesan ke bot. Status di halaman ini berubah sendiri setelah bot menerimanya.");
+              alert(
+                followNotConfirmed()
+                  ? "Follow bot dulu. Status di halaman ini berubah sendiri setelah follow terkonfirmasi."
+                  : "Kirim satu pesan ke bot. Status di halaman ini berubah sendiri setelah bot menerimanya."
+              );
             }
             return;
           }
@@ -764,7 +786,9 @@
               revertChannelRadio();
               let missing = [];
               if (!currentTelegramLinked) missing.push("- Akun Telegram belum tersambung");
-              if (!notificationSettings?.xDmVerified) missing.push("Pesan ke bot belum tercatat");
+              if (!notificationSettings?.xDmVerified) {
+                missing.push(followNotConfirmed() ? "Follow bot belum terkonfirmasi" : "Pesan ke bot belum tercatat");
+              }
               alert(
                 "⚠️ Syarat saluran 'Keduanya' belum lengkap:\n\n" +
                 missing.join("\n") + "\n\n" +
