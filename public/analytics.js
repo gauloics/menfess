@@ -513,7 +513,7 @@
 
         const botUser = botConfig.botUsername || "menfess_bot";
         const botId = botConfig.botUserId || "";
-        const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+        const followUrl = `https://x.com/${encodeURIComponent(botUser)}`;
         if (botFollowLink) {
           botFollowLink.href = followUrl;
           botFollowLink.textContent = `Follow @${botUser} ↗`;

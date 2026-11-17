@@ -458,15 +458,15 @@ export async function handleInboundBotDm(
     } catch (markErr) {
       console.warn("[bot-notification] revoke inbound dm verified failed:", markErr);
     }
-    const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
+    const profileUrl = `https://x.com/${encodeURIComponent(botUser)}`;
     const followLine =
       followStatus === "not_following"
         ? `akun Anda belum mem-follow @${botUser}`
         : `follow ke @${botUser} belum terkonfirmasi`;
     const replyText =
       `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif, tetapi ${followLine}. Saluran DM belum diaktifkan.\n\n` +
-      `Silakan follow bot kami, lalu kirim pesan ini lagi:\n` +
-      `👉 ${followUrl}\n\n` +
+      `Buka profil bot lalu tekan Follow di halaman itu. Setelah follow, kirim pesan ini lagi:\n` +
+      `👉 ${profileUrl}\n\n` +
       `Jika sudah follow dan status tetap belum terkonfirmasi, login ulang di Studio supaya izin baru aktif:\n` +
       `👉 ${baseUrl}/profil`;
 
