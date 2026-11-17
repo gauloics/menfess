@@ -461,7 +461,7 @@
         } else if (!isXDmReady) {
           textBoth.textContent = !isUnfollowSubscribed
             ? "⚠️ Belum mendaftar langganan pelacak unfollow. Daftarkan di atas terlebih dahulu."
-            : "⚠️ Izin DM Bot X belum selesai. Kirim 1 pesan ke Bot X pada opsi di atas.";
+            : "Pesan ke bot belum tercatat. Kirim satu pesan pada opsi Bot X di atas.";
         }
       }
     }
@@ -534,6 +534,7 @@
 
         // 5. Show/hide panel based on selection
         toggleBotOptinPanel(activeChannel);
+        if (!notificationSettings?.xDmVerified) startAutoCheck();
       } catch (err) {
         console.error("Failed to load notification settings:", err);
       }
@@ -602,14 +603,6 @@
 
         if (!wasXDmReady && notificationSettings?.xDmVerified) {
           stopAutoCheck();
-          alert("✅ Bot X berhasil terverifikasi otomatis! Opsi 'Bot X (DM)' sekarang terbuka dan siap dipilih.");
-        } else if (!silent) {
-          if (notificationSettings?.xDmVerified) {
-            alert("✅ Bot X sudah terverifikasi dan siap digunakan.");
-          } else {
-            const botName = botConfig?.botUsername || "menfess_bot";
-            alert(`ℹ️ Pesan belum terdeteksi. Pastikan Anda sudah follow @${botName} dan mengirim minimal 1 pesan DM di X. Jika akun X Anda digembok (private), Anda dapat menggunakan tombol 'Konfirmasi Manual'.`);
-          }
         }
       } catch (err) {
         if (!silent) console.error("checkBotVerification error:", err);
@@ -737,13 +730,7 @@
               alert("✅ Status Bot X berhasil terverifikasi dan saluran 'Bot X (DM)' langsung aktif!");
             } else {
               revertChannelRadio();
-              alert(
-                `⚠️ Saluran Bot X (DM) belum dapat diaktifkan karena izin pesan/follow belum terdeteksi.\n\n` +
-                `Pastikan Anda telah:\n` +
-                `1. Mem-follow @${botUser}\n` +
-                `2. Mengirim minimal 1 pesan DM ke bot di X\n\n` +
-                `Pihak bot akan membalas DM Anda untuk mengonfirmasi status follow & langganan. Setelah itu, klik radio ini lagi!`
-              );
+              alert("Kirim satu pesan ke bot. Status di halaman ini berubah sendiri setelah bot menerimanya.");
             }
             return;
           }
@@ -777,7 +764,7 @@
               revertChannelRadio();
               let missing = [];
               if (!currentTelegramLinked) missing.push("- Akun Telegram belum tersambung");
-              if (!notificationSettings?.xDmVerified) missing.push(`- Izin DM Bot X belum terverifikasi (follow @${botUser} & kirim 1 DM)`);
+              if (!notificationSettings?.xDmVerified) missing.push("Pesan ke bot belum tercatat");
               alert(
                 "⚠️ Syarat saluran 'Keduanya' belum lengkap:\n\n" +
                 missing.join("\n") + "\n\n" +

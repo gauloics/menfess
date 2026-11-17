@@ -411,6 +411,14 @@ export async function handleInboundBotDm(
     console.warn("[bot-notification] unfollowSubscriptionId lookup error:", subErr);
   }
   const userHandle = senderRow.xUsername ? `@${senderRow.xUsername}` : "Kak";
+  try {
+    await markBotDmVerified(senderRow.senderId);
+    // #region agent log
+    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"post-fix",hypothesisId:"H2",location:"bot-notification.ts:markInbound",message:"inbound message marked dm verified",data:{channel:sendOpts.channel??"dm",hasSub:Boolean(subId)},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+  } catch (markErr) {
+    console.warn("[bot-notification] mark inbound dm verified failed:", markErr);
+  }
 
   // Tier 2: IN DB, but NOT subscribed to paid unfollow webhook
   if (!subId) {
@@ -476,10 +484,6 @@ export async function handleInboundBotDm(
       replyText,
       error: sendRes.error,
     };
-  }
-
-  if (followStatus === "following") {
-    await markBotDmVerified(senderRow.senderId);
   }
 
   if (!dmChannelOn) {
