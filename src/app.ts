@@ -64,6 +64,8 @@ app.get("/admin", async (c) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   return c.html(await page("admin.html"));
 });
+app.get("/privacy", async (c) => c.html(await page("privacy.html")));
+app.get("/terms", async (c) => c.html(await page("terms.html")));
 app.use("/app.css", serveStatic({ root: "./public" }));
 app.use("/app.js", serveStatic({ root: "./public" }));
 app.use("/admin.js", serveStatic({ root: "./public" }));

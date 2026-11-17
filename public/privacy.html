@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kebijakan Privasi · Menfess</title>
+    <link rel="stylesheet" href="/app.css" />
+    <style>
+      .doc-wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+      .doc-header {
+        margin-bottom: 2.5rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .doc-header h1 {
+        font-size: 1.75rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+      }
+      .doc-meta {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .doc-wrap h2 {
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-top: 2.25rem;
+        margin-bottom: 0.75rem;
+        color: var(--text);
+        border-left: 3px solid var(--accent);
+        padding-left: 0.75rem;
+      }
+      .doc-wrap h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+      }
+      .doc-wrap p {
+        line-height: 1.75;
+        margin-bottom: 0.9rem;
+        color: var(--text);
+        font-size: 0.95rem;
+      }
+      .doc-wrap ul, .doc-wrap ol {
+        margin: 0.5rem 0 1rem 1.5rem;
+        line-height: 1.75;
+        font-size: 0.95rem;
+      }
+      .doc-wrap li {
+        margin-bottom: 0.4rem;
+      }
+      .doc-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.88rem;
+      }
+      .doc-table th {
+        background: var(--surface-2, rgba(255,255,255,0.05));
+        padding: 0.6rem 0.9rem;
+        text-align: left;
+        font-weight: 600;
+        border: 1px solid var(--border);
+      }
+      .doc-table td {
+        padding: 0.55rem 0.9rem;
+        border: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .notice-box {
+        background: rgba(99, 102, 241, 0.08);
+        border: 1px solid rgba(99, 102, 241, 0.25);
+        border-radius: var(--radius-md, 8px);
+        padding: 1rem 1.25rem;
+        margin: 1.5rem 0;
+        font-size: 0.9rem;
+        line-height: 1.65;
+      }
+      .doc-footer-nav {
+        display: flex;
+        gap: 1rem;
+        margin-top: 3rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.88rem;
+      }
+      .doc-footer-nav a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .doc-footer-nav a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="doc-wrap">
+      <div class="doc-header">
+        <div style="margin-bottom:0.75rem;">
+          <a href="/" style="font-size:0.88rem; color:var(--accent); text-decoration:none;">← Kembali ke Menfess</a>
+        </div>
+        <h1>✉️ Kebijakan Privasi</h1>
+        <p class="doc-meta">
+          Berlaku sejak: <strong>18 November 2026</strong> &nbsp;·&nbsp;
+          Terakhir diperbarui: <strong>18 November 2026</strong>
+        </p>
+      </div>
+
+      <div class="notice-box">
+        <strong>Ringkasan Singkat:</strong> Menfess menggunakan akun X (Twitter) dan/atau Telegram Anda <em>hanya</em> untuk memverifikasi identitas dan mengirimkan pesan anonim. Isi pesan Anda <strong>tidak pernah</strong> dikaitkan secara publik dengan akun Anda. Kami tidak menjual data Anda kepada siapapun.
+      </div>
+
+      <!-- 1 -->
+      <h2>1. Siapa Kami</h2>
+      <p>
+        Menfess (<strong>"Layanan"</strong>, <strong>"kami"</strong>, <strong>"aplikasi"</strong>) adalah platform pengiriman pesan anonim yang dioperasikan secara perseorangan. Layanan dapat diakses melalui <strong>https://g-menfess.up.railway.app/</strong> dan Bot Telegram yang terhubung.
+      </p>
+      <p>
+        Untuk pertanyaan terkait privasi, hubungi kami melalui DM akun X resmi kami: <strong><a href="https://x.com/AE_confess" target="_blank" rel="noopener">@AE_confess</a></strong>.
+      </p>
+      <p>
+        Dokumen ini menjelaskan bagaimana kami mengumpulkan, menggunakan, menyimpan, dan melindungi data pribadi Anda sesuai dengan <strong>Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)</strong> dan peraturan perundang-undangan Indonesia yang berlaku.
+      </p>
+
+      <!-- 2 -->
+      <h2>2. Data Pribadi yang Kami Kumpulkan</h2>
+      <p>Kami hanya mengumpulkan data yang diperlukan untuk menjalankan layanan. Berikut rinciannya:</p>
+
+      <h3>2.1 Data dari Akun X (Twitter)</h3>
+      <p>Saat Anda masuk menggunakan akun X melalui protokol OAuth 2.0 PKCE:</p>
+      <ul>
+        <li><strong>X User ID</strong> — pengenal unik akun X Anda (angka internal)</li>
+        <li><strong>Username X</strong> — nama pengguna publik (cth: <code>@namaanda</code>)</li>
+        <li><strong>Nama Tampilan</strong> — nama yang terlihat di profil X Anda</li>
+        <li><strong>Foto Profil (Avatar URL)</strong> — URL gambar profil dari server X</li>
+        <li><strong>Bio Profil</strong> — deskripsi singkat profil X Anda</li>
+        <li><strong>OAuth Access Token &amp; Refresh Token</strong> — token yang memungkinkan kami memposting atas nama Anda, <em>disimpan dalam keadaan terenkripsi penuh</em></li>
+      </ul>
+
+      <h3>2.2 Data dari Akun Telegram</h3>
+      <p>Jika Anda menggunakan layanan melalui Bot Telegram:</p>
+      <ul>
+        <li><strong>Telegram User ID</strong> — pengenal unik akun Telegram Anda</li>
+        <li><strong>Telegram Chat ID</strong> — ID percakapan untuk pengiriman notifikasi</li>
+      </ul>
+
+      <h3>2.3 Data Konten Kiriman</h3>
+      <p>Saat Anda mengirimkan menfess:</p>
+      <ul>
+        <li><strong>Isi Pesan (body)</strong> — teks menfess yang Anda kirimkan</li>
+        <li><strong>Hash Isi Pesan</strong> — sidik jari kriptografis untuk mendeteksi pesan duplikat (tidak dapat dibaca balik menjadi teks asli)</li>
+        <li><strong>Status Kiriman</strong> — apakah pesan dalam antrean, sudah diposting, ditolak, dsb.</li>
+        <li><strong>ID Postingan X</strong> — ID tweet hasil posting (bila berhasil diposting)</li>
+      </ul>
+
+      <h3>2.4 Data Pembayaran / Donasi (Trakteer)</h3>
+      <p>Jika Anda menggunakan fitur kredit melalui Trakteer:</p>
+      <ul>
+        <li><strong>Order ID Trakteer</strong> — ID unik transaksi dari platform Trakteer</li>
+        <li><strong>Nama Donatur</strong> dan <strong>Email Donatur</strong> — diterima dari Trakteer melalui webhook untuk rekonsiliasi kredit</li>
+        <li><strong>Jumlah Donasi dan Pesan Dukungan</strong> — data yang dikirim bersamaan dengan notifikasi donasi</li>
+      </ul>
+      <p class="doc-meta">Kami <strong>tidak memproses kartu kredit/debit</strong>. Pembayaran sepenuhnya diproses oleh Trakteer. Kebijakan privasi Trakteer berlaku untuk transaksi keuangan Anda.</p>
+
+      <h3>2.5 Data Teknis & Analytics</h3>
+      <ul>
+        <li><strong>Data Follower/Unfollow X</strong> — daftar pengguna yang berhenti mengikuti akun X Anda (hanya jika Anda mengaktifkan fitur Analytics Unfollow)</li>
+        <li><strong>Metrik Akun X</strong> — jumlah pengikut, mengikuti, tweet (snapshot harian, hanya untuk fitur analytics)</li>
+        <li><strong>Log Penggunaan API</strong> — catatan operasi teknis untuk pemantauan biaya dan kuota API</li>
+        <li><strong>Webhook Events</strong> — data peristiwa dari X Activity API dan Trakteer</li>
+      </ul>
+
+      <h3>2.6 Data Sesi</h3>
+      <ul>
+        <li><strong>Token Sesi</strong> — hash kriptografis token yang disimpan dalam cookie HttpOnly untuk menjaga status login Anda</li>
+        <li><strong>Hash Identitas Pengirim</strong> — sidik jari satu arah dari kombinasi platform + ID Anda (tidak dapat dibaca balik)</li>
+      </ul>
+
+      <!-- 3 -->
+      <h2>3. Dasar Hukum Pemrosesan Data</h2>
+      <p>Kami memproses data Anda berdasarkan:</p>
+      <table class="doc-table">
+        <thead>
+          <tr><th>Dasar Hukum</th><th>Penerapan</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Persetujuan (Psl. 20 UU PDP)</strong></td><td>Login OAuth X/Telegram, penggunaan layanan Analytics, pengaktifan notifikasi</td></tr>
+          <tr><td><strong>Pelaksanaan Kontrak (Psl. 20)</strong></td><td>Memproses dan mengirimkan menfess yang Anda kirim, mengelola sesi login</td></tr>
+          <tr><td><strong>Kepentingan Sah (Psl. 20)</strong></td><td>Pencegahan spam, moderasi konten, keamanan sistem, pencegahan penyalahgunaan</td></tr>
+          <tr><td><strong>Kewajiban Hukum (Psl. 20)</strong></td><td>Memenuhi permintaan otoritas yang berwenang sesuai hukum Indonesia yang berlaku</td></tr>
+        </tbody>
+      </table>
+
+      <!-- 4 -->
+      <h2>4. Tujuan Penggunaan Data</h2>
+      <p>Data Anda kami gunakan <em>semata-mata</em> untuk tujuan berikut:</p>
+      <ol>
+        <li><strong>Otentikasi &amp; Otorisasi</strong> — memverifikasi identitas Anda sebagai pengguna sah layanan</li>
+        <li><strong>Pengiriman Menfess</strong> — memposting pesan ke akun X base yang Anda tuju atas nama akun base tersebut</li>
+        <li><strong>Verifikasi Follow</strong> — memeriksa apakah Anda mengikuti akun X base sebagai prasyarat pengiriman</li>
+        <li><strong>Moderasi Konten</strong> — memeriksa konten pesan dari kata/pola terlarang dan menerapkan batas kuota per pengirim</li>
+        <li><strong>Notifikasi</strong> — mengirimkan konfirmasi dan pembaruan status kiriman melalui Telegram atau X DM (hanya jika diaktifkan)</li>
+        <li><strong>Analytics Unfollow</strong> — melacak peristiwa unfollow akun X Anda (hanya jika Anda berlangganan fitur ini)</li>
+        <li><strong>Pembayaran &amp; Kredit</strong> — mencocokkan donasi Trakteer dengan akun Anda dan menambahkan kredit</li>
+        <li><strong>Keamanan Sistem</strong> — pencegahan spam, penyalahgunaan, dan serangan siber</li>
+      </ol>
+
+      <!-- 5 -->
+      <h2>5. Pihak Ketiga yang Menerima Data Anda</h2>
+      <p>Kami tidak menjual data Anda. Kami hanya berbagi data seperlunya dengan pihak berikut:</p>
+      <table class="doc-table">
+        <thead>
+          <tr><th>Pihak Ketiga</th><th>Data yang Dikirim</th><th>Tujuan</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>X / Twitter (api.x.com)</strong></td>
+            <td>OAuth token, X User ID, isi tweet</td>
+            <td>Memposting menfess dan memeriksa status follow</td>
+          </tr>
+          <tr>
+            <td><strong>Telegram (api.telegram.org)</strong></td>
+            <td>Chat ID, teks notifikasi</td>
+            <td>Mengirimkan notifikasi dan antarmuka bot</td>
+          </tr>
+          <tr>
+            <td><strong>Trakteer (api.trakteer.id)</strong></td>
+            <td>Tidak dikirim; hanya menerima webhook dari Trakteer</td>
+            <td>Rekonsiliasi donasi dan kredit</td>
+          </tr>
+          <tr>
+            <td><strong>Railway (railway.app)</strong></td>
+            <td>Semua data aplikasi (server hosting)</td>
+            <td>Infrastruktur cloud hosting &amp; database</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Semua pihak ketiga memiliki kebijakan privasi masing-masing yang berlaku untuk data yang mereka proses.</p>
+
+      <!-- 6 -->
+      <h2>6. Keamanan Data</h2>
+      <p>Kami menerapkan langkah-langkah teknis sebagai berikut untuk melindungi data Anda:</p>
+      <ul>
+        <li><strong>Enkripsi AES-256-GCM</strong> — semua OAuth token X (access &amp; refresh token) disimpan dalam bentuk terenkripsi dengan initialization vector (IV) acak</li>
+        <li><strong>HMAC-SHA256 dengan Pepper</strong> — identitas pengirim diubah menjadi sidik jari satu arah sehingga tidak dapat dibaca balik meski database bocor</li>
+        <li><strong>PKCE (Proof Key for Code Exchange)</strong> — alur OAuth menggunakan PKCE untuk mencegah serangan intersepsi kode otorisasi</li>
+        <li><strong>Cookie HttpOnly &amp; Secure</strong> — token sesi disimpan dalam cookie yang tidak dapat diakses JavaScript dan hanya dikirim melalui HTTPS</li>
+        <li><strong>Rate Limiting</strong> — pembatasan percobaan login admin berdasarkan alamat IP</li>
+        <li><strong>Hash Duplikat</strong> — isi pesan di-hash untuk deteksi duplikat tanpa menyimpan teks asli yang perlu dibandingkan secara plaintext</li>
+      </ul>
+      <div class="notice-box">
+        Meskipun kami menerapkan langkah-langkah keamanan yang wajar, tidak ada sistem yang 100% aman. Jika Anda menemukan kerentanan keamanan, harap laporkan segera melalui DM X <strong>@AE_confess</strong>.
+      </div>
+
+      <!-- 7 -->
+      <h2>7. Retensi Data</h2>
+      <table class="doc-table">
+        <thead>
+          <tr><th>Jenis Data</th><th>Masa Retensi</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Data profil pengirim (nama, handle, avatar)</td><td>Selama akun aktif; dihapus paling lama 1 tahun setelah permintaan penghapusan</td></tr>
+          <tr><td>OAuth Token X (terenkripsi)</td><td>Dihapus segera saat Anda mencabut akses atau menghapus akun</td></tr>
+          <tr><td>Isi kiriman (submissions)</td><td>Disimpan maksimal 1 tahun, kemudian dihapus secara berkala</td></tr>
+          <tr><td>Data Analytics Unfollow</td><td>Disimpan selama langganan aktif; dihapus saat berlangganan dibatalkan</td></tr>
+          <tr><td>Data Pembayaran (Trakteer)</td><td>Disimpan 1 tahun untuk keperluan rekonsiliasi dan audit</td></tr>
+          <tr><td>Log Teknis &amp; API Usage</td><td>Disimpan maksimal 90 hari</td></tr>
+          <tr><td>Token Sesi</td><td>Kedaluwarsa otomatis sesuai masa berlaku; dihapus saat logout</td></tr>
+        </tbody>
+      </table>
+
+      <!-- 8 -->
+      <h2>8. Hak Anda sebagai Subjek Data</h2>
+      <p>Sesuai <strong>UU PDP Pasal 8–16</strong>, Anda memiliki hak-hak berikut:</p>
+      <ul>
+        <li><strong>Hak Akses</strong> — mengetahui data pribadi apa yang kami miliki tentang Anda</li>
+        <li><strong>Hak Koreksi</strong> — meminta perbaikan data yang tidak akurat</li>
+        <li><strong>Hak Penghapusan (Right to Erasure)</strong> — meminta penghapusan data Anda dari sistem kami</li>
+        <li><strong>Hak Penarikan Persetujuan</strong> — mencabut persetujuan pemrosesan data kapan saja (pencabutan tidak memengaruhi legalitas pemrosesan sebelumnya)</li>
+        <li><strong>Hak Portabilitas Data</strong> — meminta salinan data Anda dalam format yang dapat dibaca mesin</li>
+        <li><strong>Hak Keberatan</strong> — mengajukan keberatan terhadap pemrosesan data berdasarkan kepentingan sah</li>
+        <li><strong>Hak atas Pembatasan Pemrosesan</strong> — meminta pembatasan penggunaan data dalam kondisi tertentu</li>
+      </ul>
+      <p>
+        Untuk menggunakan hak-hak di atas, hubungi kami melalui DM X: <strong><a href="https://x.com/AE_confess" target="_blank" rel="noopener">@AE_confess</a></strong>.
+        Kami akan merespons dalam waktu paling lama <strong>14 hari kerja</strong>.
+      </p>
+      <p>
+        Anda juga dapat mencabut akses OAuth secara langsung melalui pengaturan aplikasi di akun X Anda
+        (<a href="https://x.com/settings/connected_apps" target="_blank" rel="noopener">x.com/settings/connected_apps</a>).
+      </p>
+
+      <!-- 9 -->
+      <h2>9. Cookie dan Penyimpanan Lokal</h2>
+      <p>Kami menggunakan satu jenis cookie:</p>
+      <ul>
+        <li><strong>Cookie Sesi (menfess_session)</strong> — cookie HttpOnly yang menyimpan hash token sesi untuk menjaga status login Anda. Cookie ini bersifat esensial dan tidak dapat dinonaktifkan tanpa kehilangan akses ke layanan.</li>
+      </ul>
+      <p>Kami <strong>tidak menggunakan</strong> cookie analytics pihak ketiga (seperti Google Analytics), cookie iklan, atau cookie pelacak lintas situs.</p>
+
+      <!-- 10 -->
+      <h2>10. Penggunaan oleh Pengguna di Bawah Usia 18 Tahun</h2>
+      <p>
+        Layanan Menfess ditujukan hanya untuk pengguna berusia <strong>18 tahun ke atas</strong>. Kami tidak secara sengaja mengumpulkan data pribadi dari individu di bawah usia 18 tahun. Jika Anda mengetahui bahwa seseorang di bawah 18 tahun telah menggunakan layanan kami, harap hubungi kami segera agar kami dapat menghapus data tersebut.
+      </p>
+
+      <!-- 11 -->
+      <h2>11. Perubahan Kebijakan Privasi</h2>
+      <p>
+        Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu. Jika ada perubahan material, kami akan mengumumkannya melalui akun X resmi <strong><a href="https://x.com/AE_confess" target="_blank" rel="noopener">@AE_confess</a></strong> dan/atau melalui notifikasi di aplikasi setidaknya <strong>7 hari sebelum</strong> perubahan berlaku efektif.
+      </p>
+      <p>Tanggal "Terakhir diperbarui" di bagian atas dokumen ini akan selalu mencerminkan versi terkini.</p>
+
+      <!-- 12 -->
+      <h2>12. Hubungi Kami</h2>
+      <p>Untuk pertanyaan, keberatan, atau permintaan terkait privasi data Anda:</p>
+      <ul>
+        <li><strong>DM X:</strong> <a href="https://x.com/AE_confess" target="_blank" rel="noopener">@AE_confess</a></li>
+        <li><strong>Layanan:</strong> <a href="https://g-menfess.up.railway.app/" target="_blank" rel="noopener">https://g-menfess.up.railway.app/</a></li>
+      </ul>
+
+      <div class="doc-footer-nav">
+        <a href="/">← Kembali ke Menfess</a>
+        <a href="/terms">Syarat &amp; Ketentuan →</a>
+      </div>
+    </main>
+  </body>
+</html>
