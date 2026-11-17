@@ -450,6 +450,9 @@ export async function handleInboundBotDm(
     .where(eq(creatorNotificationSettings.senderId, senderRow.senderId))
     .limit(1);
   const dmChannelOn = notifySettings?.channel === "x_dm" || notifySettings?.channel === "both";
+  // #region agent log
+  fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H2",location:"bot-notification.ts:tier3",message:"inbound bot confirm decision",data:{followStatus,dmChannelOn,willMarkVerified:followStatus==="following",channel:sendOpts.channel??"dm",hasNotifyRow:Boolean(notifySettings)},timestamp:Date.now()})}).catch(()=>{});
+  // #endregion
 
   // Tier 3A: Confirmed not following yet
   if (followStatus === "not_following") {

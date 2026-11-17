@@ -215,6 +215,9 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
   const settings = await getCreatorNotificationSettings(actor.senderId);
 
   if (settings.xDmVerified) {
+    // #region agent log
+    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H4",location:"analytics.ts:verify-status",message:"already verified in db",data:{verified:true,channel:settings.channel,telegramLinked},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     return c.json({
       ok: true,
       verified: true,
@@ -247,6 +250,9 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
 
     // 2. DM check (crucial for anti-spam consent)
     const dmCheck = await checkUserSentDm(resolved.credentials.xUserId);
+    // #region agent log
+    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H4",location:"analytics.ts:verify-status",message:"live dm and follow check",data:{verified:dmCheck.hasSent,isFollowing,hasSentDm:dmCheck.hasSent,dmError:dmCheck.error?String(dmCheck.error).slice(0,140):null,channel:settings.channel},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     if (dmCheck.hasSent) {
       const verifiedSettings = await verifyBotOptin(actor.senderId);
       return c.json({
@@ -279,6 +285,9 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
       },
     });
   } catch (err) {
+    // #region agent log
+    fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H5",location:"analytics.ts:verify-status",message:"verify-status threw",data:{error:err instanceof Error?err.message.slice(0,140):String(err).slice(0,140)},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     return c.json({
       ok: true,
       verified: false,

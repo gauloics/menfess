@@ -589,6 +589,9 @@
 
         applyChannelLockState(currentTelegramLinked, notificationSettings?.xDmVerified);
         updateOptinUI(notificationSettings);
+        // #region agent log
+        fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:checkBotVerification",message:"studio poll result",data:{silent,httpOk:res.ok,verified:Boolean(data.verified),settingsVerified:Boolean(data.settings&&data.settings.xDmVerified),hasSentDm:data.hasSentDm==null?null:Boolean(data.hasSentDm),isFollowing:data.isFollowing==null?null:Boolean(data.isFollowing),localBefore:wasXDmReady,localAfter:Boolean(notificationSettings&&notificationSettings.xDmVerified),attempts:autoCheckAttempts,timerOn:Boolean(autoCheckTimer),actionBoxHidden:Boolean(document.getElementById("xdm-action-box")&&document.getElementById("xdm-action-box").hidden),error:data.error?String(data.error).slice(0,140):null},timestamp:Date.now()})}).catch(()=>{});
+        // #endregion
 
         const currentActive = document.querySelector('input[name="notif_channel"]:checked')?.value || notificationSettings?.channel || "none";
         updateNotifSummary(currentActive);
@@ -614,6 +617,9 @@
     }
 
     function startAutoCheck() {
+      // #region agent log
+      fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:startAutoCheck",message:"auto check started",data:{alreadyVerified:Boolean(notificationSettings&&notificationSettings.xDmVerified),hidden:document.hidden},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       if (botAutoCheckHint) botAutoCheckHint.hidden = false;
       if (xdmAutoCheckHint) xdmAutoCheckHint.hidden = false;
       stopAutoCheck();
@@ -622,6 +628,9 @@
         autoCheckAttempts++;
         await checkBotVerification(true);
         if (notificationSettings?.xDmVerified || autoCheckAttempts >= 25) {
+          // #region agent log
+          fetch("http://127.0.0.1:7512/ingest/5bff4346-856b-4744-96cc-42698c6b0aef",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"dc73e7"},body:JSON.stringify({sessionId:"dc73e7",runId:"pre-fix",hypothesisId:"H1",location:"analytics.js:autoCheckStop",message:"auto check stopped",data:{verified:Boolean(notificationSettings&&notificationSettings.xDmVerified),attempts:autoCheckAttempts,reason:notificationSettings&&notificationSettings.xDmVerified?"verified":"attempt-cap"},timestamp:Date.now()})}).catch(()=>{});
+          // #endregion
           stopAutoCheck();
         }
       }, 2500);
