@@ -80,10 +80,8 @@ export function initSettingsModule(onDataChanged) {
     const { res, data } = await api("/v1/admin/settings");
     if (res.ok && $("unlink-hours")) $("unlink-hours").value = String(data.unlink_grace_hours ?? 72);
     if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
-    if (res.ok && data.unfollow_pricing_tier) {
-      const radio = document.querySelector(`input[name="unfollow-tier"][value="${data.unfollow_pricing_tier}"]`);
-      if (radio) radio.checked = true;
-    }
+    if (res.ok && $("unfollow-signup-cost")) $("unfollow-signup-cost").value = String(data.signupCost ?? 1);
+    if (res.ok && $("unfollow-event-cost")) $("unfollow-event-cost").value = String(data.eventCost ?? 1);
   });
 
   $("admin-settings-close")?.addEventListener("click", () => {
@@ -123,21 +121,16 @@ export function initSettingsModule(onDataChanged) {
   });
 
   $("unfollow-pricing-save")?.addEventListener("click", async () => {
-    const selected = document.querySelector('input[name="unfollow-tier"]:checked')?.value;
-    if (!selected) return;
+    const signup = Number($("unfollow-signup-cost")?.value);
+    const eventCost = Number($("unfollow-event-cost")?.value);
     const { res, data } = await api("/v1/admin/settings", {
       method: "PUT",
-      body: JSON.stringify({ unfollow_pricing_tier: selected }),
+      body: JSON.stringify({ unfollow_signup_cost: signup, unfollow_event_cost: eventCost }),
     });
     if ($("unfollow-pricing-msg")) {
       $("unfollow-pricing-msg").className = `msg ${res.ok ? "ok" : "err"}`;
-      const labels = {
-        free: "Gratis (Terbatas) [0 Kredit]",
-        discount: "Diskon [10 Kredit (Coret 24)]",
-        full: "Full Price [24 Kredit]",
-      };
       $("unfollow-pricing-msg").textContent = res.ok
-        ? `Tarif disimpan: ${labels[data.unfollow_pricing_tier] || data.unfollow_pricing_tier}.`
+        ? `Tarif disimpan: daftar ${data.signupCost} kredit, tiap unfollow ${data.eventCost} kredit.`
         : data.message || "Gagal menyimpan.";
     }
   });

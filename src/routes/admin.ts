@@ -33,7 +33,7 @@ import { globalBotView } from "../lib/global-bot.js";
 import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
-import { getUnfollowPricingTier, setUnfollowPricingTier, type UnfollowPricingTier } from "../lib/unfollow-pricing.js";
+import { getUnfollowCosts, getUnfollowPricingTier, setUnfollowCosts, setUnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { calculatePagination, formatUserCrmItem } from "../lib/admin-crm.js";
 import { liveAccess } from "../worker.js";
@@ -616,6 +616,7 @@ admin.get("/settings", async (c) => {
     unlink_grace_hours: await unlinkGraceHours(),
     follow_cache_days: await followCacheDays(),
     unfollow_pricing_tier: await getUnfollowPricingTier(),
+    ...(await getUnfollowCosts()),
   });
 });
 
@@ -625,9 +626,17 @@ admin.put("/settings", async (c) => {
       unlink_grace_hours: z.number().int().min(1).max(720).optional(),
       follow_cache_days: z.number().int().min(1).max(365).optional(),
       unfollow_pricing_tier: z.enum(["free", "discount", "full"]).optional(),
+      unfollow_signup_cost: z.number().int().min(0).max(1000).optional(),
+      unfollow_event_cost: z.number().int().min(0).max(1000).optional(),
     })
     .parse(await c.req.json());
-    if (body.unlink_grace_hours == null && body.follow_cache_days == null && body.unfollow_pricing_tier == null) {
+    if (
+      body.unlink_grace_hours == null &&
+      body.follow_cache_days == null &&
+      body.unfollow_pricing_tier == null &&
+      body.unfollow_signup_cost == null &&
+      body.unfollow_event_cost == null
+    ) {
       throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
     }
     const hours = body.unlink_grace_hours == null ? await unlinkGraceHours() : await setUnlinkGraceHours(body.unlink_grace_hours);
@@ -636,13 +645,20 @@ admin.put("/settings", async (c) => {
       body.unfollow_pricing_tier == null
         ? await getUnfollowPricingTier()
         : await setUnfollowPricingTier(body.unfollow_pricing_tier);
+    const currentCosts = await getUnfollowCosts();
+    const unfollowCosts =
+      body.unfollow_signup_cost == null && body.unfollow_event_cost == null
+        ? currentCosts
+        : await setUnfollowCosts(body.unfollow_signup_cost ?? currentCosts.signupCost, body.unfollow_event_cost ?? currentCosts.eventCost);
     return c.json({
       ok: true,
       unlink_grace_hours: hours,
       follow_cache_days: days,
       unfollow_pricing_tier: unfollowTier,
+      signupCost: unfollowCosts.signupCost,
+      eventCost: unfollowCosts.eventCost,
     });
-  });
+});
 
 admin.get("/trakteer/history", async (c) => {
   const rows = await listTrakteerHistory(25);

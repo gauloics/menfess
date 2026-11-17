@@ -126,9 +126,9 @@ export async function checkUserFollowsBot(
   userAccessToken: string,
   botUserId: string,
   customFetch?: typeof fetch,
-): Promise<{ isFollowing: boolean; error?: string }> {
+): Promise<{ isFollowing: boolean; status: "following" | "not_following" | "unknown"; error?: string }> {
   if (!userAccessToken || !botUserId) {
-    return { isFollowing: false };
+    return { isFollowing: false, status: "unknown" };
   }
 
   const fetcher = customFetch ?? fetch;
@@ -144,18 +144,19 @@ export async function checkUserFollowsBot(
 
     if (!res.ok) {
       const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
-      return { isFollowing: false, error: errJson.detail || errJson.title || `Status ${res.status}` };
+      return { isFollowing: false, status: "unknown", error: errJson.detail || errJson.title || `Status ${res.status}` };
     }
 
     const data = (await res.json().catch(() => ({}))) as {
       data?: { connection_status?: string[] };
     };
-
-    const isFollowing = Boolean(data.data?.connection_status?.includes("following"));
-    return { isFollowing };
+    const connection = data.data?.connection_status;
+    if (!Array.isArray(connection)) return { isFollowing: false, status: "unknown" };
+    const isFollowing = connection.includes("following");
+    return { isFollowing, status: isFollowing ? "following" : "not_following" };
   } catch (err) {
     console.error("Network error checking follow status:", err);
-    return { isFollowing: false, error: err instanceof Error ? err.message : String(err) };
+    return { isFollowing: false, status: "unknown", error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -184,6 +185,7 @@ export async function dispatchUnfollowNotification(input: {
   xUserId: string;
   unfollowUser: UnfollowNotificationTarget;
   customFetch?: typeof fetch;
+  billing?: "empty" | "stopped";
 }) {
   const [settings] = await db
     .select()
@@ -191,17 +193,24 @@ export async function dispatchUnfollowNotification(input: {
     .where(eq(creatorNotificationSettings.senderId, input.senderId))
     .limit(1);
 
-  // If not configured or set to 'none', do not send push notices
-  if (!settings || settings.channel === "none") {
+  const billingNote =
+    input.billing === "empty"
+      ? "\n\nKredit Anda habis. Jika event unfollow berikutnya masih tidak bisa dipotong, langganan akan dinonaktifkan."
+      : input.billing === "stopped"
+        ? "\n\nKredit tidak cukup untuk event ini, jadi langganan pelacak unfollow dimatikan. Isi kredit lalu daftarkan lagi di Studio."
+        : "";
+  const forced = input.billing === "stopped";
+  if (!forced && (!settings || settings.channel === "none")) {
     return { sentTelegram: false, sentXDm: false };
   }
 
   let sentTelegram = false;
   let sentXDm = false;
-  const text = formatUnfollowMessage(input.unfollowUser);
+  const text = formatUnfollowMessage(input.unfollowUser) + billingNote;
+  const sendTelegram = forced || settings?.channel === "telegram" || settings?.channel === "both";
+  const sendXDm = forced || settings?.channel === "x_dm" || settings?.channel === "both";
 
-  // 1. Telegram Dispatch
-  if (settings.channel === "telegram" || settings.channel === "both") {
+  if (sendTelegram) {
     const [sender] = await db.select().from(senders).where(eq(senders.id, input.senderId)).limit(1);
     if (sender?.accountId) {
       const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
@@ -216,14 +225,13 @@ export async function dispatchUnfollowNotification(input: {
     }
   }
 
-  // 2. X DM Dispatch
-  if (settings.channel === "x_dm" || settings.channel === "both") {
+  if (sendXDm) {
     // Only send if user has completed the opt-in verification
-    if (settings.xDmVerified && input.xUserId) {
+    if (settings?.xDmVerified && input.xUserId) {
       const result = await sendXDirectMessage(input.xUserId, text, input.customFetch);
       sentXDm = result.ok;
     } else {
-      console.info(`Skipping X DM for sender ${input.senderId}: xDmVerified=${settings.xDmVerified}`);
+      console.info(`Skipping X DM for sender ${input.senderId}: xDmVerified=${settings?.xDmVerified}`);
     }
   }
 
@@ -425,19 +433,26 @@ export async function handleInboundBotDm(
   }
 
   // 3. Tier 3: IN DB AND subscribed to paid unfollow webhook -> Check follow status
-  let isFollowing = false;
+  let followStatus: "following" | "not_following" | "unknown" = "unknown";
   try {
     const userAccess = await liveSenderXAccess(senderRow.senderId);
     if (env.xBotUserId) {
       const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId, customFetch);
-      isFollowing = followCheck.isFollowing;
+      followStatus = followCheck.status;
     }
   } catch (err) {
     console.warn("Follow check error in handleInboundBotDm:", err);
   }
 
-  // Tier 3A: Not following yet
-  if (!isFollowing) {
+  const [notifySettings] = await db
+    .select({ channel: creatorNotificationSettings.channel })
+    .from(creatorNotificationSettings)
+    .where(eq(creatorNotificationSettings.senderId, senderRow.senderId))
+    .limit(1);
+  const dmChannelOn = notifySettings?.channel === "x_dm" || notifySettings?.channel === "both";
+
+  // Tier 3A: Confirmed not following yet
+  if (followStatus === "not_following") {
     const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(botUser)}`;
     const replyText =
       `Halo ${userHandle}! ✅ Langganan pelacak unfollow Anda sudah aktif. Namun akun Anda belum mem-follow @${botUser}.\n\n` +
@@ -460,15 +475,64 @@ export async function handleInboundBotDm(
     };
   }
 
-  // Tier 3B: Already following bot -> mark verified in DB & send success confirmation!
+  if (followStatus === "following") {
+    await markBotDmVerified(senderRow.senderId);
+  }
+
+  if (!dmChannelOn) {
+    const replyText =
+      `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif.\n\n` +
+      `Opsi notifikasi Bot X (DM) belum dinyalakan. Buka Studio lalu pilih Bot X (DM) sebagai saluran notifikasi:\n` +
+      `👉 ${baseUrl}/profil`;
+    const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
+    return {
+      tier: 3,
+      subTier: "3B",
+      senderXId,
+      senderId: senderRow.senderId,
+      isRegistered: true,
+      hasUnfollowSub: true,
+      isFollowing: followStatus === "following",
+      replySent: sendRes.ok,
+      replyText,
+      error: sendRes.error,
+    };
+  }
+
+  // Tier 3B: Following, or follow status unknown, and DM channel is already selected.
+  const replyText =
+    followStatus === "following"
+      ? `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
+        `Saluran Bot X (DM) sudah dipilih. Notifikasi unfollow akan masuk ke DM ini.\n` +
+        `👉 ${baseUrl}/profil`
+      : `Halo ${userHandle}! Langganan pelacak unfollow Anda aktif dan saluran Bot X (DM) sudah dipilih.\n\n` +
+        `Notifikasi unfollow akan masuk ke DM ini selama Anda mem-follow @${botUser}.\n` +
+        `👉 ${baseUrl}/profil`;
+
+  const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
+  return {
+    tier: 3,
+    subTier: "3B",
+    senderXId,
+    senderId: senderRow.senderId,
+    isRegistered: true,
+    hasUnfollowSub: true,
+    isFollowing: followStatus === "following",
+    replySent: sendRes.ok,
+    replyText,
+    error: sendRes.error,
+  };
+}
+
+async function markBotDmVerified(senderId: string) {
   const now = new Date();
   const [sender] = await db
     .select({ id: senders.id, accountId: senders.accountId })
     .from(senders)
-    .where(eq(senders.id, senderRow.senderId))
+    .where(eq(senders.id, senderId))
     .limit(1);
 
-  let targetIds = [senderRow.senderId];
+  let targetIds = [senderId];
   if (sender?.accountId) {
     const siblingRows = await db
       .select({ id: senders.id })
@@ -500,23 +564,4 @@ export async function handleInboundBotDm(
       });
     }
   }
-
-  const replyText =
-    `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
-    `Izin notifikasi DM resmi aktif. Silakan buka Studio untuk memilih opsi Bot X (DM) sebagai saluran notifikasi Anda:\n` +
-    `👉 ${baseUrl}/profil`;
-
-  const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
-  return {
-    tier: 3,
-    subTier: "3B",
-    senderXId,
-    senderId: senderRow.senderId,
-    isRegistered: true,
-    hasUnfollowSub: true,
-    isFollowing: true,
-    replySent: sendRes.ok,
-    replyText,
-    error: sendRes.error,
-  };
 }

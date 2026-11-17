@@ -17,7 +17,7 @@ import {
 } from "../lib/creator-analytics.js";
 import { ApiError } from "../lib/errors.js";
 import { liveSenderXAccess } from "../lib/sender-x.js";
-import { getUnfollowPricingDetails, getUnfollowPricingTier } from "../lib/unfollow-pricing.js";
+import { getUnfollowCosts } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
 
 export const analytics = new Hono();
@@ -37,8 +37,7 @@ analytics.get("/overview", requireSender, async (c) => {
     userCredits = account.credits;
   }
 
-  const tier = await getUnfollowPricingTier();
-  const pricing = getUnfollowPricingDetails(tier);
+  const pricing = await getUnfollowCosts();
 
   return c.json({
     ok: true,
@@ -89,8 +88,8 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
     });
   }
 
-  const tier = await getUnfollowPricingTier();
-  const { cost } = getUnfollowPricingDetails(tier);
+  const { signupCost } = await getUnfollowCosts();
+  const cost = signupCost;
 
   let debited = false;
   if (cost > 0) {

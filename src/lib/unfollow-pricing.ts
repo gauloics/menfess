@@ -5,6 +5,46 @@ import { platformSettings } from "../db/schema.js";
 export type UnfollowPricingTier = "free" | "discount" | "full";
 
 export const UNFOLLOW_TIER_KEY = "pricing:unfollow_tier";
+export const UNFOLLOW_SIGNUP_COST_KEY = "pricing:unfollow_signup_cost";
+export const UNFOLLOW_EVENT_COST_KEY = "pricing:unfollow_event_cost";
+
+const DEFAULT_UNFOLLOW_COST = 1;
+
+function storedCost(value: string | null | undefined) {
+  if (value == null || value === "") return DEFAULT_UNFOLLOW_COST;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 1000) return DEFAULT_UNFOLLOW_COST;
+  return parsed;
+}
+
+export async function getUnfollowCosts() {
+  const rows = await db
+    .select()
+    .from(platformSettings)
+    .where(eq(platformSettings.key, UNFOLLOW_SIGNUP_COST_KEY));
+  const eventRows = await db
+    .select()
+    .from(platformSettings)
+    .where(eq(platformSettings.key, UNFOLLOW_EVENT_COST_KEY));
+  return {
+    signupCost: storedCost(rows[0]?.value),
+    eventCost: storedCost(eventRows[0]?.value),
+  };
+}
+
+export async function setUnfollowCosts(signupCost: number, eventCost: number) {
+  const signup = storedCost(String(signupCost));
+  const event = storedCost(String(eventCost));
+  await db
+    .insert(platformSettings)
+    .values({ key: UNFOLLOW_SIGNUP_COST_KEY, value: String(signup) })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: String(signup) } });
+  await db
+    .insert(platformSettings)
+    .values({ key: UNFOLLOW_EVENT_COST_KEY, value: String(event) })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: String(event) } });
+  return { signupCost: signup, eventCost: event };
+}
 
 export interface UnfollowPricingDetails {
   tier: UnfollowPricingTier;

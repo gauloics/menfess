@@ -1,10 +1,12 @@
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accounts, creatorFollowerEvents, creatorNotificationSettings, senderXCredentials, senders } from "../db/schema.js";
-import { accountSenderIds } from "./accounts.js";
+import { accountSenderIds, ensureAccount } from "./accounts.js";
 import { dispatchUnfollowNotification } from "./bot-notification.js";
 import { ApiError } from "./errors.js";
 import { sendGlobalText } from "./global-bot.js";
+import { getUnfollowCosts } from "./unfollow-pricing.js";
+import { unsubscribeUnfollow } from "./x-activity.js";
 
 /**
  * Resolves the sender or linked sender that holds X OAuth credentials.
@@ -47,6 +49,21 @@ export async function resolveCreatorXSender(senderId: string) {
   return { senderId: xSender.id, credentials: linkedCred };
 }
 
+async function chargeUnfollowCredit(senderId: string): Promise<"charged" | "empty" | "failed"> {
+  const { eventCost } = await getUnfollowCosts();
+  if (eventCost <= 0) return "charged";
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  if (!sender) return "failed";
+  const { account } = await ensureAccount(sender);
+  const [updated] = await db
+    .update(accounts)
+    .set({ credits: sql`${accounts.credits} - ${eventCost}` })
+    .where(and(eq(accounts.id, account.id), gte(accounts.credits, eventCost)))
+    .returning({ credits: accounts.credits });
+  if (!updated) return "failed";
+  return updated.credits <= 0 ? "empty" : "charged";
+}
+
 /**
  * Records a follower event (e.g. from webhook or audit detection).
  */
@@ -85,6 +102,7 @@ export async function recordInboundUnfollow(event: {
       )
       .limit(1);
     if (dup) continue;
+    const billing = await chargeUnfollowCredit(cred.senderId);
     await recordFollowerEvent({
       senderId: cred.senderId,
       xUserId: target.id,
@@ -94,10 +112,18 @@ export async function recordInboundUnfollow(event: {
       targetDisplayName: source.name,
       targetAvatarUrl: source.profile_image_url,
     });
+    if (billing === "failed") {
+      try {
+        await unsubscribeUnfollow(target.id);
+      } catch (err) {
+        console.error("unsubscribe unfollow error:", err);
+      }
+    }
     try {
       await dispatchUnfollowNotification({
         senderId: cred.senderId,
         xUserId: target.id,
+        billing: billing === "failed" ? "stopped" : billing === "empty" ? "empty" : undefined,
         unfollowUser: {
           id: source.id,
           username: source.username,

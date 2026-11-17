@@ -97,22 +97,12 @@
         </details>
 
         <details class="settings-item" id="unfollow-pricing-card">
-          <summary>Tarif Langganan Unfollow</summary>
-          <p class="meta" style="margin-top: 0.4rem">Atur skema biaya kredit bagi pengguna yang mendaftarkan webhook jejak unfollow di halaman profil.</p>
-          <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.45rem;">
-            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
-              <input type="radio" name="unfollow-tier" value="free" />
-              <span>Gratis (Terbatas) <strong style="color: #10b981; font-size: 0.8rem;">(0 Kredit)</strong></span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
-              <input type="radio" name="unfollow-tier" value="discount" />
-              <span>Diskon <strong style="color: #f59e0b; font-size: 0.8rem;">(<s>24</s> 10 Kredit)</strong></span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;">
-              <input type="radio" name="unfollow-tier" value="full" />
-              <span>Full Price <strong style="color: var(--ink); font-size: 0.8rem;">(24 Kredit)</strong></span>
-            </label>
-          </div>
+          <summary>Tarif pelacak unfollow</summary>
+          <p class="meta" style="margin-top: 0.4rem">Biaya kredit saat pengguna mendaftar, dan biaya tiap event unfollow yang tercatat.</p>
+          <label for="unfollow-signup-cost" style="margin-top: 0.6rem">Biaya daftar</label>
+          <input id="unfollow-signup-cost" type="number" min="0" max="1000" value="1" />
+          <label for="unfollow-event-cost" style="margin-top: 0.6rem">Biaya tiap notifikasi unfollow</label>
+          <input id="unfollow-event-cost" type="number" min="0" max="1000" value="1" />
           <button type="button" id="unfollow-pricing-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan tarif</button>
           <p id="unfollow-pricing-msg" class="msg"></p>
         </details>

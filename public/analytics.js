@@ -245,15 +245,11 @@
       return;
     }
     unfollowSubBtn.disabled = false;
-    if (!pricing || pricing.tier === "discount") {
-      const cost = pricing ? pricing.cost : 10;
-      const strike = pricing ? pricing.strikeCost : 24;
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><s class="strike-price">${strike}</s><span class="active-price">${cost} Kredit</span></span>`;
-    } else if (pricing.tier === "free") {
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><span class="free-price">Gratis</span></span>`;
-    } else {
-      unfollowSubBtn.innerHTML = `Daftarkan jejak unfollow <span class="unfollow-price-badge"><span class="active-price">${pricing.cost} Kredit</span></span>`;
-    }
+    const signup = pricing?.signupCost ?? pricing?.cost ?? 1;
+    const perEvent = pricing?.eventCost ?? 1;
+    const price = signup > 0 ? `${signup} kredit daftar` : "Daftar gratis";
+    const each = perEvent > 0 ? `, ${perEvent} kredit tiap unfollow` : "";
+    unfollowSubBtn.textContent = `Daftarkan jejak unfollow · ${price}${each}`;
   }
 
   async function loadUnfollows() {
@@ -325,11 +321,10 @@
     }
 
     unfollowSubBtn?.addEventListener("click", async () => {
-      const cost = unfollowPricing ? unfollowPricing.cost : 10;
-      if (cost > 0) {
-        const confirmMsg = unfollowPricing?.strikeCost
-          ? `Daftarkan akun ke webhook unfollow dengan biaya diskon ${cost} kredit (harga asli: ${unfollowPricing.strikeCost} kredit)?`
-          : `Daftarkan akun ke webhook unfollow dengan biaya ${cost} kredit?`;
+      const cost = unfollowPricing?.signupCost ?? unfollowPricing?.cost ?? 1;
+      const perEvent = unfollowPricing?.eventCost ?? 1;
+      if (cost > 0 || perEvent > 0) {
+        const confirmMsg = `Daftarkan jejak unfollow? Biaya daftar ${cost} kredit, lalu ${perEvent} kredit setiap ada yang unfollow.`;
         if (!confirm(confirmMsg)) {
           return;
         }

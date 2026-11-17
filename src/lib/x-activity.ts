@@ -217,3 +217,17 @@ export async function subscribeUnfollow(input: { xUserId: string; userToken: str
     .onConflictDoUpdate({ target: platformSettings.key, set: { value: created.id } });
   return { ok: true as const, subscriptionId: created.id, already: false };
 }
+
+export async function unsubscribeUnfollow(xUserId: string) {
+  const subscriptionId = await unfollowSubscriptionId(xUserId);
+  if (!subscriptionId) return { ok: true as const };
+  const bearer = await appBearer();
+  if (bearer) {
+    const res = await xFetch(bearer, `/2/activity/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: "DELETE" });
+    if (!res.ok && res.status !== 404) {
+      console.error("xaa unfollow delete", res.status);
+    }
+  }
+  await db.delete(platformSettings).where(eq(platformSettings.key, unfollowKey(xUserId)));
+  return { ok: true as const };
+}
