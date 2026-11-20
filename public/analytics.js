@@ -2,6 +2,26 @@
 (function () {
   "use strict";
 
+  const tg = window.Telegram?.WebApp;
+  if (tg?.initData) {
+    tg.ready();
+    tg.expand();
+  }
+
+  async function api(path, opts = {}) {
+    const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+    if (tg?.initData) {
+      headers["X-Telegram-Init-Data"] = tg.initData;
+    }
+    const res = await fetch(path, {
+      credentials: "include",
+      ...opts,
+      headers,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  }
+
   let currentUser = null;
 
   // DOM Elements
@@ -67,7 +87,7 @@
   }
 
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
-    await fetch("/v1/auth/logout", { method: "POST" });
+    await api("/v1/auth/logout", { method: "POST" });
     window.location.reload();
   });
 
@@ -83,13 +103,8 @@
   // Load User Info
   async function initAuth() {
     try {
-      const res = await fetch("/v1/me");
-      if (!res.ok) {
-        showGuestState();
-        return;
-      }
-      const data = await res.json();
-      if (!data.ok) {
+      const { res, data } = await api("/v1/me");
+      if (!res.ok || !data.ok) {
         showGuestState();
         return;
       }
@@ -216,12 +231,10 @@
       msg.textContent = "Menautkan…";
     }
     try {
-      const res = await fetch("/v1/me/link-claim", {
+      const { res, data } = await api("/v1/me/link-claim", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (msg) {
           msg.className = "msg ok";
@@ -264,6 +277,14 @@
     warnActionBtn.href = "/";
     studioAuthWarn.hidden = false;
     studioContent.hidden = true;
+  }
+
+  function showXTokenExpiredWarning() {
+    warnTitle.textContent = "Sesi X Kedaluwarsa";
+    warnDesc.textContent = "Token akses X Anda sudah tidak valid atau kedaluwarsa. Silakan masuk kembali dengan akun X untuk memulihkan koneksi bot.";
+    warnActionBtn.textContent = "Masuk Ulang dengan X";
+    warnActionBtn.href = `/v1/auth/x/start?return_to=${encodeURIComponent(location.pathname + location.search)}`;
+    studioAuthWarn.hidden = false;
   }
 
   async function loadStudio() {
@@ -358,9 +379,8 @@
 
   async function loadUnfollows() {
     try {
-      const res = await fetch("/v1/analytics/overview");
+      const { res, data } = await api("/v1/analytics/overview");
       if (!res.ok) return;
-      const data = await res.json();
       if (typeof data.userCredits === "number") {
         currentCredits = data.userCredits;
         refreshCreditDisplay();
@@ -438,8 +458,7 @@
       unfollowSubBtn.disabled = true;
       unfollowSubBtn.textContent = "Mendaftarkan...";
       try {
-        const res = await fetch("/v1/analytics/unfollow-subscription", { method: "POST" });
-        const data = await res.json().catch(() => ({}));
+        const { res, data } = await api("/v1/analytics/unfollow-subscription", { method: "POST" });
         if (!res.ok) throw new Error(data.message || "Gagal mendaftar");
 
         if (typeof data.credits === "number") {
@@ -601,10 +620,8 @@
 
     async function loadNotificationSettings() {
       try {
-        const res = await fetch("/v1/analytics/notifications");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.ok) return;
+        const { res, data } = await api("/v1/analytics/notifications");
+        if (!res.ok || !data.ok) return;
 
         currentTelegramLinked = Boolean(data.telegramLinked);
         notificationSettings = data.settings || {};
@@ -698,9 +715,12 @@
 
     async function checkBotVerification(silent = false) {
       try {
-        const res = await fetch("/v1/analytics/notifications/verify-status");
+        const { res, data } = await api("/v1/analytics/notifications/verify-status");
         if (!res.ok) return;
-        const data = await res.json();
+
+        if (data.tokenError) {
+          showXTokenExpiredWarning();
+        }
 
         const wasTgReady = currentTelegramLinked;
         const wasXDmReady = Boolean(notificationSettings?.xDmVerified);
@@ -769,12 +789,10 @@
       updateNotifSummary(selected);
 
       try {
-        const res = await fetch("/v1/analytics/notifications", {
+        const { res, data } = await api("/v1/analytics/notifications", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channel: selected }),
         });
-        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || "Gagal menyimpan pengaturan");
         notificationSettings = data.settings || {};
         applyChannelLockState(currentTelegramLinked, notificationSettings?.xDmVerified);
@@ -945,11 +963,9 @@
       xdmManualConfirmBtn.disabled = true;
       xdmManualConfirmBtn.textContent = "Mengonfirmasi...";
       try {
-        const res = await fetch("/v1/analytics/notifications/verify-bot", {
+        const { res, data } = await api("/v1/analytics/notifications/verify-bot", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
         });
-        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || "Gagal konfirmasi");
 
         notificationSettings = {
@@ -1016,12 +1032,10 @@
       testNotifBtn.disabled = true;
       testNotifBtn.textContent = "Mengirim tes...";
       try {
-        const res = await fetch("/v1/analytics/notifications/test-send", {
+        const { res, data } = await api("/v1/analytics/notifications/test-send", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channel: selectedChannel }),
         });
-        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || "Gagal mengirim tes");
 
         let summary = [];
@@ -1062,8 +1076,7 @@
       }
 
       try {
-        const res = await fetch("/v1/me/pay-code", { method: "POST" });
-        const data = await res.json().catch(() => ({}));
+        const { res, data } = await api("/v1/me/pay-code", { method: "POST" });
         if (!res.ok) {
           if (topupPopMsg) {
             topupPopMsg.className = "msg err";
@@ -1128,20 +1141,17 @@
       if (topupClaimMsg) topupClaimMsg.textContent = "";
 
       try {
-        const res = await fetch("/v1/me/pay-claim", {
+        const { res, data } = await api("/v1/me/pay-claim", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email }),
         });
-        const data = await res.json().catch(() => ({}));
         if (topupClaimMsg) {
           topupClaimMsg.className = `msg ${res.ok && data.matched ? "ok" : "err"}`;
           topupClaimMsg.textContent = data.message || (res.ok ? "Berhasil klaim!" : "Gagal klaim.");
         }
         if (res.ok && data.matched) {
-          const meRes = await fetch("/v1/me");
+          const { res: meRes, data: meData } = await api("/v1/me");
           if (meRes.ok) {
-            const meData = await meRes.json();
             if (typeof meData.credits === "number") {
               currentCredits = meData.credits;
               refreshCreditDisplay();

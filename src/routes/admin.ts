@@ -36,6 +36,7 @@ import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
 import { getUnfollowCosts, getUnfollowPricingTier, setUnfollowCosts, setUnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { calculatePagination, formatUserCrmItem } from "../lib/admin-crm.js";
+import { getActiveBotToken, setActiveBotToken } from "../lib/bot-notification.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -616,6 +617,7 @@ admin.get("/settings", async (c) => {
     unlink_grace_hours: await unlinkGraceHours(),
     follow_cache_days: await followCacheDays(),
     unfollow_pricing_tier: await getUnfollowPricingTier(),
+    has_x_bot_token: Boolean(await getActiveBotToken()),
     ...(await getUnfollowCosts()),
   });
 });
@@ -628,6 +630,7 @@ admin.put("/settings", async (c) => {
       unfollow_pricing_tier: z.enum(["free", "discount", "full"]).optional(),
       unfollow_signup_cost: z.number().int().min(0).max(1000).optional(),
       unfollow_event_cost: z.number().int().min(0).max(1000).optional(),
+      x_bot_bearer_token: z.string().min(5).optional(),
     })
     .parse(await c.req.json());
     if (
@@ -635,7 +638,8 @@ admin.put("/settings", async (c) => {
       body.follow_cache_days == null &&
       body.unfollow_pricing_tier == null &&
       body.unfollow_signup_cost == null &&
-      body.unfollow_event_cost == null
+      body.unfollow_event_cost == null &&
+      body.x_bot_bearer_token == null
     ) {
       throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
     }
@@ -650,6 +654,9 @@ admin.put("/settings", async (c) => {
       body.unfollow_signup_cost == null && body.unfollow_event_cost == null
         ? currentCosts
         : await setUnfollowCosts(body.unfollow_signup_cost ?? currentCosts.signupCost, body.unfollow_event_cost ?? currentCosts.eventCost);
+    if (body.x_bot_bearer_token != null) {
+      await setActiveBotToken(body.x_bot_bearer_token.trim());
+    }
     return c.json({
       ok: true,
       unlink_grace_hours: hours,
@@ -657,7 +664,14 @@ admin.put("/settings", async (c) => {
       unfollow_pricing_tier: unfollowTier,
       signupCost: unfollowCosts.signupCost,
       eventCost: unfollowCosts.eventCost,
+      has_x_bot_token: Boolean(await getActiveBotToken()),
     });
+});
+
+admin.post("/bot-token", async (c) => {
+  const body = z.object({ token: z.string().min(10) }).parse(await c.req.json());
+  await setActiveBotToken(body.token.trim());
+  return c.json({ ok: true, message: "Token bot X berhasil diperbarui." });
 });
 
 admin.get("/trakteer/history", async (c) => {

@@ -1,11 +1,38 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { accounts, creatorNotificationSettings, senders, senderXCredentials } from "../db/schema.js";
+import { accounts, creatorNotificationSettings, platformSettings, senders, senderXCredentials } from "../db/schema.js";
 import { env } from "../env.js";
+import { decryptSecret, encryptSecret } from "./crypto.js";
 import { sendBotNotice } from "./telegram.js";
 import { unfollowSubscriptionId } from "./x-activity.js";
 import { liveSenderXAccess } from "./sender-x.js";
 import { sendXChatMessage } from "./x-chat.js";
+
+const BOT_TOKEN_SETTING_KEY = "x_bot_bearer_token";
+
+export async function getActiveBotToken(): Promise<string> {
+  try {
+    const [row] = await db
+      .select()
+      .from(platformSettings)
+      .where(eq(platformSettings.key, BOT_TOKEN_SETTING_KEY))
+      .limit(1);
+    if (row?.value) {
+      return decryptSecret(Buffer.from(row.value, "base64"));
+    }
+  } catch {
+    // DB not available or table not migrated yet, fallback to env
+  }
+  return env.xBotToken;
+}
+
+export async function setActiveBotToken(token: string): Promise<void> {
+  const enc = encryptSecret(token).toString("base64");
+  await db
+    .insert(platformSettings)
+    .values({ key: BOT_TOKEN_SETTING_KEY, value: enc })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: enc } });
+}
 
 export type UnfollowNotificationTarget = {
   id?: string;
@@ -34,7 +61,8 @@ export async function sendXDirectMessage(
   text: string,
   options?: SendXDmOptions | typeof fetch,
 ): Promise<{ ok: boolean; conversationId?: string; error?: string }> {
-  if (!env.xBotToken) {
+  const botToken = await getActiveBotToken();
+  if (!botToken) {
     console.warn("X_BOT_BEARER_TOKEN is not configured; skipping X DM dispatch.");
     return { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
   }
@@ -51,7 +79,7 @@ export async function sendXDirectMessage(
     const res = await fetcher(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.xBotToken}`,
+        Authorization: `Bearer ${botToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ text }),
@@ -86,7 +114,8 @@ export async function checkUserSentDm(
   userXId: string,
   customFetch?: typeof fetch,
 ): Promise<{ hasSent: boolean; error?: string }> {
-  if (!env.xBotToken) {
+  const botToken = await getActiveBotToken();
+  if (!botToken) {
     return { hasSent: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi." };
   }
 
@@ -97,13 +126,14 @@ export async function checkUserSentDm(
     const res = await fetcher(url, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${env.xBotToken}`,
+        Authorization: `Bearer ${botToken}`,
       },
     });
 
     if (!res.ok) {
       const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
       const errMsg = errJson.detail || errJson.title || `X API error ${res.status}`;
+      console.error(`[checkUserSentDm] X API error ${res.status} for user ${userXId}:`, errMsg);
       return { hasSent: false, error: errMsg };
     }
 
@@ -276,8 +306,9 @@ export async function sendTestNotification(
   }
 
   if (targetChannel === "x_dm" || targetChannel === "both") {
-    if (!env.xBotToken) {
-      xResult = { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di file .env server." };
+    const botToken = await getActiveBotToken();
+    if (!botToken) {
+      xResult = { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
     } else {
       xResult = await sendXDirectMessage(
         xUserId,

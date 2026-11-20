@@ -252,6 +252,7 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
 
   let followStatus: "following" | "not_following" | "unknown" = "unknown";
   let followChecked = false;
+  let followError: string | undefined;
   try {
     const resolved = await resolveCreatorXSender(actor.senderId);
     if (env.xBotUserId) {
@@ -259,7 +260,13 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
         const userAccess = await liveSenderXAccess(resolved.senderId);
         const followCheck = await checkUserFollowsBot(userAccess, env.xBotUserId);
         followStatus = followCheck.status;
-      } catch {
+        if (followCheck.error) {
+          followError = followCheck.error;
+          console.warn("[verify-status] Follow check error:", followCheck.error);
+        }
+      } catch (e) {
+        followError = e instanceof Error ? e.message : String(e);
+        console.error("[verify-status] liveSenderXAccess/checkUserFollowsBot error:", e);
         followStatus = "unknown";
       }
     }
@@ -270,6 +277,8 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
         followStatus,
         isFollowing: false,
         hasSentDm: false,
+        followError,
+        tokenError: !followChecked,
       });
     }
 
@@ -291,9 +300,15 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
     }
 
     const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
-    const dmCheck = priorInbound
-      ? { hasSent: true }
-      : await checkUserSentDm(resolved.credentials.xUserId);
+    let dmCheck: { hasSent: boolean; error?: string };
+    if (priorInbound) {
+      dmCheck = { hasSent: true };
+    } else {
+      dmCheck = await checkUserSentDm(resolved.credentials.xUserId);
+      if (dmCheck.error) {
+        console.warn("[verify-status] checkUserSentDm API error:", dmCheck.error);
+      }
+    }
     if (!dmCheck.hasSent) {
       return c.json({
         ok: true,
@@ -302,6 +317,7 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
         isFollowing: true,
         telegramLinked,
         hasSentDm: false,
+        dmCheckError: dmCheck.error ?? null,
         settings,
         readiness: {
           telegram: telegramLinked,
@@ -328,10 +344,12 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
       },
     });
   } catch (err) {
+    console.error("[verify-status] Error:", err);
     if (followChecked && followStatus !== "following") {
       return notReady({
         followStatus,
         isFollowing: false,
+        tokenError: !followChecked,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -341,6 +359,7 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
       followStatus,
       isFollowing: followStatus === "following",
       telegramLinked,
+      tokenError: !followChecked,
       error: err instanceof Error ? err.message : String(err),
       settings,
       readiness: {

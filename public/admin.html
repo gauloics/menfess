@@ -116,6 +116,16 @@
           <p id="unlink-msg" class="msg"></p>
         </details>
 
+        <details class="settings-item" id="bot-token-card">
+          <summary>Token Bot X (DM &amp; Notifikasi)</summary>
+          <p class="meta" style="margin-top: 0.4rem">User token OAuth2 bot X untuk mengirim dan membaca DM. Jika token kedaluwarsa atau di-regenerate di Developer Portal, perbarui di sini tanpa restart server.</p>
+          <div id="bot-token-status" class="meta" style="margin-top: 0.6rem; color: #4ade80;"></div>
+          <label for="bot-token-input" style="margin-top: 0.6rem">Token Bot X Baru</label>
+          <input id="bot-token-input" type="password" placeholder="xcbot_... atau token baru" autocomplete="off" />
+          <button type="button" id="bot-token-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan Token Bot</button>
+          <p id="bot-token-msg" class="msg"></p>
+        </details>
+
         <details class="settings-item" id="follow-cache-card">
           <summary>Simpan hasil follow</summary>
           <p class="meta" style="margin-top: 0.4rem">Hari hasil pemeriksaan follow disimpan untuk tiap akun, dihitung sejak pemeriksaan terakhir. Kiriman di dalam jangka itu tidak memanggil API lagi.</p>

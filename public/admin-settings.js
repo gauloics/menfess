@@ -82,6 +82,11 @@ export function initSettingsModule(onDataChanged) {
     if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
     if (res.ok && $("unfollow-signup-cost")) $("unfollow-signup-cost").value = String(data.signupCost ?? 1);
     if (res.ok && $("unfollow-event-cost")) $("unfollow-event-cost").value = String(data.eventCost ?? 1);
+    if (res.ok && $("bot-token-status")) {
+      $("bot-token-status").textContent = data.has_x_bot_token
+        ? "✅ Token bot X terkonfigurasi dan aktif"
+        : "⚠️ Token bot X belum terkonfigurasi";
+    }
   });
 
   $("admin-settings-close")?.addEventListener("click", () => {
@@ -90,6 +95,31 @@ export function initSettingsModule(onDataChanged) {
 
   $("admin-settings-pop")?.addEventListener("click", (e) => {
     if (e.target === $("admin-settings-pop")) hideModal("admin-settings-pop");
+  });
+
+  $("bot-token-save")?.addEventListener("click", async () => {
+    const token = $("bot-token-input")?.value?.trim();
+    if (!token) {
+      if ($("bot-token-msg")) {
+        $("bot-token-msg").className = "msg err";
+        $("bot-token-msg").textContent = "Masukkan token bot X.";
+      }
+      return;
+    }
+    const { res, data } = await api("/v1/admin/bot-token", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    if ($("bot-token-msg")) {
+      $("bot-token-msg").className = `msg ${res.ok ? "ok" : "err"}`;
+      $("bot-token-msg").textContent = res.ok
+        ? "Token bot X berhasil diperbarui!"
+        : data.message || "Gagal menyimpan token.";
+    }
+    if (res.ok) {
+      if ($("bot-token-input")) $("bot-token-input").value = "";
+      if ($("bot-token-status")) $("bot-token-status").textContent = "✅ Token bot X terkonfigurasi dan aktif";
+    }
   });
 
   $("follow-save")?.addEventListener("click", async () => {
