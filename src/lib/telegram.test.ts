@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import { parseAndVerifyInitData } from "./telegram-init.js";
+import { isCancelCommand, isTautanCommand, startPayload, tautanCode } from "./telegram.js";
 
 function sign(botToken: string, fields: Record<string, string>) {
   const params = new URLSearchParams(fields);
@@ -23,4 +24,39 @@ test("accepts valid telegram initData and rejects bad hash", () => {
   assert.equal(parsed?.id, 42);
   const bad = good.replace(/hash=/, "hash=00");
   assert.equal(parseAndVerifyInitData(bad, token), null);
+});
+
+test("isTautanCommand recognizes /tautan and /tautkan with and without code", () => {
+  assert.equal(isTautanCommand("/tautkan"), true);
+  assert.equal(isTautanCommand("/tautan"), true);
+  assert.equal(isTautanCommand("/tautkan 123456"), true);
+  assert.equal(isTautanCommand("/tautan 987654"), true);
+  assert.equal(isTautanCommand("/tautkan@mybot"), true);
+  assert.equal(isTautanCommand("/start"), false);
+  assert.equal(isTautanCommand("halo"), false);
+});
+
+test("tautanCode extracts link code correctly", () => {
+  assert.equal(tautanCode("/tautkan 123456"), "123456");
+  assert.equal(tautanCode("/tautan 987654"), "987654");
+  assert.equal(tautanCode("/tautkan@mybot 654321"), "654321");
+  assert.equal(tautanCode("/tautkan"), null);
+  assert.equal(tautanCode("/tautan"), null);
+  assert.equal(tautanCode("/tautkan abc"), null);
+});
+
+test("isCancelCommand recognizes /batal and /cancel variants", () => {
+  assert.equal(isCancelCommand("/batal"), true);
+  assert.equal(isCancelCommand("/cancel"), true);
+  assert.equal(isCancelCommand("batal"), true);
+  assert.equal(isCancelCommand("cancel"), true);
+  assert.equal(isCancelCommand("/batal@mybot"), true);
+  assert.equal(isCancelCommand("/start"), false);
+});
+
+test("startPayload parses /start arguments correctly", () => {
+  assert.equal(startPayload("/start tautan"), "tautan");
+  assert.equal(startPayload("/start taut_123456"), "taut_123456");
+  assert.equal(startPayload("/start base-alpha"), "base-alpha");
+  assert.equal(startPayload("/start"), null);
 });

@@ -35,8 +35,28 @@ export async function telegramGetMe(token: string) {
   return json.result as { id: number; username?: string };
 }
 
+export function isTautanCommand(text: string | undefined): boolean {
+  return /^\/(?:tautan|tautkan)(?:@\w+)?(?:\s+.*)?$/i.test((text ?? "").trim());
+}
+
+export function tautanCode(text: string | undefined): string | null {
+  const m = (text ?? "").trim().match(/^\/(?:tautan|tautkan)(?:@\w+)?\s+(\d{4,12})$/i);
+  return m?.[1] ?? null;
+}
+
+export function isCancelCommand(text: string | undefined): boolean {
+  const t = (text ?? "").trim();
+  return /^\/(?:batal|cancel)(?:@\w+)?$/i.test(t) || /^(?:batal|cancel)$/i.test(t);
+}
+
+export function startPayload(text: string | undefined): string | null {
+  const m = (text ?? "").trim().match(/^\/start(?:@\w+)?(?:\s+(\S+))?$/i);
+  return m?.[1] ?? null;
+}
+
 const publicCommands = [
   { command: "start", description: "Buka petunjuk dan form menfess" },
+  { command: "tautkan", description: "Tautkan akun X dengan kode dari web" },
   { command: "tautan", description: "Tautkan akun X dengan kode dari web" },
 ];
 
@@ -67,7 +87,7 @@ function formKeyboard(slug?: string) {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
   const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
   return {
-    inline_keyboard: [[{ text: "Buka form", web_app: { url } }]],
+    inline_keyboard: [[{ text: "🚀 Buka Mini App", web_app: { url } }]],
   };
 }
 
@@ -75,17 +95,65 @@ export async function sendBotGuidance(
   token: string,
   chatId: number,
   slug: string | undefined,
-  input: { hasX: boolean; notice?: string },
+  input: { hasX: boolean; notice?: string; linkCode?: string },
 ) {
-  const text = input.notice
-    ? input.notice
-    : input.hasX
-      ? "Kirim menfess lewat form, bukan lewat chat ini."
-      : "Belum taut akun X. Buka form, ketuk Buka login X (browser sistem). Cadangan: di web masuk X, buat kode, lalu kirim /tautan 123456 di sini. Menfess dari chat tidak diterima.";
+  const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
+  const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
+
+  if (input.notice) {
+    await botCall(token, "sendMessage", {
+      chat_id: chatId,
+      text: input.notice,
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [[{ text: "🚀 Buka Mini App", web_app: { url } }]],
+      },
+    });
+    return;
+  }
+
+  if (input.hasX) {
+    await botCall(token, "sendMessage", {
+      chat_id: chatId,
+      text: "✅ Akun Anda sudah tertaut dengan X. Kirim menfess lewat Mini App/form, bukan lewat chat ini.",
+      reply_markup: {
+        inline_keyboard: [[{ text: "🚀 Buka Form Menfess", web_app: { url } }]],
+      },
+    });
+    return;
+  }
+
+  const codeBlock = input.linkCode
+    ? `\n\n🔑 <b>Kode Tautan Telegram Anda:</b>\n👉 <code>${input.linkCode}</code> <i>(ketuk untuk menyalin)</i>\n⏱️ Berlaku selama 10 menit.\n\n<b>Cara Menautkan Langsung:</b>\n1. Buka Mini App / Web Menfess.\n2. Pada kartu 'Sambungkan Telegram', masukkan kode di atas lalu klik Tautkan.`
+    : "";
+
+  const text = `👋 Halo! Akun Telegram ini <b>belum tertaut</b> dengan akun X.${codeBlock}\n\n💡 <i>Punya kode dari web?</i> Klik tombol di bawah atau ketik /tautkan`;
+
   await botCall(token, "sendMessage", {
     chat_id: chatId,
     text,
-    reply_markup: formKeyboard(slug),
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "🚀 Buka Mini App", web_app: { url } }],
+        [{ text: "🔗 Masukkan Kode dari Web", callback_data: "link:prompt" }],
+      ],
+    },
+  });
+}
+
+export async function sendBotPromptWithCancel(
+  token: string,
+  chatId: number | bigint,
+  text: string,
+) {
+  return botCall(token, "sendMessage", {
+    chat_id: chatId.toString(),
+    text,
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [[{ text: "❌ Batalkan", callback_data: "link:cancel" }]],
+    },
   });
 }
 

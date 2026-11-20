@@ -5,6 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Profil | Menfess</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="/app.css" />
   <style>
     /* Creator Studio Custom Accents */
@@ -867,13 +868,23 @@
 
     <section class="banner banner-warn" id="profile-tg-warn" hidden>
       <div class="banner-icon" aria-hidden="true">💬</div>
-      <div class="banner-content">
+      <div class="banner-content" style="flex: 1;">
         <strong>Sambungkan Telegram</strong>
-        <p class="banner-desc" id="profile-tg-desc">Buka bot, mulai chat, lalu kembali. Nama yang berhenti mengikuti
-          tetap tampil di daftar ini.</p>
+        <p class="banner-desc" id="profile-tg-desc">Buka bot untuk mengambil kode tautan atau menautkan otomatis.</p>
+        <div id="profile-tg-input-box" style="margin-top: 0.65rem;" hidden>
+          <label for="profile-tg-code" class="meta" style="display: block; font-size: 0.78rem; margin-bottom: 0.25rem;">Masukkan kode 6-digit dari bot:</label>
+          <div style="display: flex; gap: 0.45rem; align-items: center; max-width: 260px;">
+            <input id="profile-tg-code" type="text" inputmode="numeric" maxlength="6" placeholder="Contoh: 123456" style="padding: 0.35rem 0.6rem; font-size: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font-family: var(--mono); width: 100%;" />
+            <button type="button" id="profile-tg-claim-btn" class="btn btn-sm btn-warn" style="white-space: nowrap;">Tautkan</button>
+          </div>
+          <p id="profile-tg-msg" class="msg" style="margin: 0.35rem 0 0; font-size: 0.8rem;"></p>
+        </div>
       </div>
-      <a class="btn btn-sm btn-warn" id="profile-tg-link" href="#" target="_blank" rel="noopener noreferrer" hidden
-        style="text-decoration:none;">Buka bot</a>
+      <div style="display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end;">
+        <a class="btn btn-sm btn-warn" id="profile-tg-link" href="#" target="_blank" rel="noopener noreferrer" hidden
+          style="text-decoration:none; white-space: nowrap;">Buka bot</a>
+        <button type="button" class="btn-ghost btn-sm" id="profile-tg-toggle-input" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; text-decoration: underline; border: none; background: transparent; cursor: pointer;">Punya kode?</button>
+      </div>
     </section>
 
     <!-- Main Studio View -->
@@ -949,9 +960,19 @@
                     <p class="meta" style="margin: 0.2rem 0 0.35rem; font-size: 0.78rem; color: #fbbf24;">
                       ⚠️ Akun Telegram belum tersambung. Sambungkan akun dulu agar radio ini terbuka:
                     </p>
-                    <a class="channel-action-btn btn-connect-tg" id="tg-connect-btn" href="#" target="_blank" rel="noopener noreferrer">
-                      ✈️ Sambungkan Telegram ↗
-                    </a>
+                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                      <a class="channel-action-btn btn-connect-tg" id="tg-connect-btn" href="#" target="_blank" rel="noopener noreferrer">
+                        ✈️ Sambungkan Telegram ↗
+                      </a>
+                      <button type="button" class="btn-ghost btn-sm" id="tg-action-toggle-input" style="font-size: 0.75rem; text-decoration: underline; border: none; background: transparent; cursor: pointer; color: var(--text);">Punya kode?</button>
+                    </div>
+                    <div id="tg-action-input-box" style="margin-top: 0.5rem;" hidden>
+                      <div style="display: flex; gap: 0.45rem; align-items: center; max-width: 260px;">
+                        <input id="tg-action-code" type="text" inputmode="numeric" maxlength="6" placeholder="Contoh: 123456" style="padding: 0.35rem 0.6rem; font-size: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font-family: var(--mono); width: 100%;" />
+                        <button type="button" id="tg-action-claim-btn" class="btn btn-sm btn-warn" style="white-space: nowrap;">Tautkan</button>
+                      </div>
+                      <p id="tg-action-msg" class="msg" style="margin: 0.35rem 0 0; font-size: 0.8rem;"></p>
+                    </div>
                   </div>
                 </div>
               </label>

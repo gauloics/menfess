@@ -62,7 +62,10 @@ export async function mergeAccountInto(sourceAccountId: string, targetAccountId:
   if (!source || !target) throw new ApiError("UNAVAILABLE");
   await db
     .update(accounts)
-    .set({ credits: target.credits + source.credits })
+    .set({
+      credits: target.credits + source.credits,
+      profileTelegramChatId: target.profileTelegramChatId ?? source.profileTelegramChatId,
+    })
     .where(eq(accounts.id, targetAccountId));
   await db.update(senders).set({ accountId: targetAccountId }).where(eq(senders.accountId, sourceAccountId));
   await db.delete(linkCodes).where(eq(linkCodes.accountId, sourceAccountId));

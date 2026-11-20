@@ -142,6 +142,110 @@
     }
   }
 
+  const tgWebApp = window.Telegram?.WebApp;
+
+  document.getElementById("profile-tg-link")?.addEventListener("click", (e) => {
+    const url = currentUser?.telegram_bot_url;
+    if (!url) return;
+    const ibox = document.getElementById("profile-tg-input-box");
+    if (ibox) ibox.hidden = false;
+    const desc = document.getElementById("profile-tg-desc");
+    if (desc) desc.textContent = "Bot dibuka. Salin kode 6-digit dari bot lalu masukkan di bawah ini:";
+    if (tgWebApp?.openTelegramLink) {
+      e.preventDefault();
+      tgWebApp.openTelegramLink(url);
+    }
+  });
+
+  document.getElementById("profile-tg-toggle-input")?.addEventListener("click", () => {
+    const ibox = document.getElementById("profile-tg-input-box");
+    if (ibox) {
+      ibox.hidden = !ibox.hidden;
+      if (!ibox.hidden) document.getElementById("profile-tg-code")?.focus();
+    }
+  });
+
+  document.getElementById("profile-tg-claim-btn")?.addEventListener("click", async () => {
+    await submitLinkClaimCode("profile-tg-code", "profile-tg-claim-btn", "profile-tg-msg", () => {
+      paintTelegramWarn(null);
+      checkBotVerification(false);
+    });
+  });
+
+  document.getElementById("tg-connect-btn")?.addEventListener("click", (e) => {
+    const url = document.getElementById("tg-connect-btn")?.href;
+    if (!url) return;
+    const ibox = document.getElementById("tg-action-input-box");
+    if (ibox) ibox.hidden = false;
+    if (tgWebApp?.openTelegramLink) {
+      e.preventDefault();
+      tgWebApp.openTelegramLink(url);
+    }
+  });
+
+  document.getElementById("tg-action-toggle-input")?.addEventListener("click", () => {
+    const ibox = document.getElementById("tg-action-input-box");
+    if (ibox) {
+      ibox.hidden = !ibox.hidden;
+      if (!ibox.hidden) document.getElementById("tg-action-code")?.focus();
+    }
+  });
+
+  document.getElementById("tg-action-claim-btn")?.addEventListener("click", async () => {
+    await submitLinkClaimCode("tg-action-code", "tg-action-claim-btn", "tg-action-msg", () => {
+      paintTelegramWarn(null);
+      checkBotVerification(false);
+    });
+  });
+
+  async function submitLinkClaimCode(inputId, btnId, msgId, onSuccess) {
+    const input = document.getElementById(inputId);
+    const code = (input?.value || "").trim();
+    const msg = document.getElementById(msgId);
+    const btn = document.getElementById(btnId);
+    if (!code) {
+      if (msg) {
+        msg.className = "msg err";
+        msg.textContent = "Masukkan kode 6 digit.";
+      }
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (msg) {
+      msg.className = "msg";
+      msg.textContent = "Menautkan…";
+    }
+    try {
+      const res = await fetch("/v1/me/link-claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (msg) {
+          msg.className = "msg ok";
+          msg.textContent = "✅ Berhasil tertaut!";
+        }
+        if (input) input.value = "";
+        if (onSuccess) onSuccess();
+        loadAuthUser();
+      } else {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = data.message || "Kode tidak valid atau kedaluwarsa.";
+        }
+        if (btn) btn.disabled = false;
+      }
+    } catch {
+      if (msg) {
+        msg.className = "msg err";
+        msg.textContent = "Terjadi kesalahan koneksi.";
+      }
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function showGuestState() {
     renderAuthProfile(null);
     paintTelegramWarn(null);

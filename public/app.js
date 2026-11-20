@@ -143,6 +143,83 @@ if (authed && !me.data.telegram_linked && $("home-tg-warn")) {
   } else if (desc) {
     desc.textContent = "Bot Telegram belum dipasang. Notifikasi menyusul setelah bot global aktif.";
   }
+
+  link?.addEventListener("click", (e) => {
+    const url = me.data.telegram_bot_url;
+    if (!url) return;
+    if ($("home-tg-input-box")) $("home-tg-input-box").hidden = false;
+    if (desc) desc.textContent = "Bot dibuka. Salin kode 6-digit dari bot lalu masukkan di bawah ini:";
+    if (tg?.openTelegramLink) {
+      e.preventDefault();
+      tg.openTelegramLink(url);
+    }
+  });
+
+  $("home-tg-toggle-input")?.addEventListener("click", () => {
+    const ibox = $("home-tg-input-box");
+    if (ibox) {
+      ibox.hidden = !ibox.hidden;
+      if (!ibox.hidden) $("home-tg-code")?.focus();
+    }
+  });
+
+  $("home-tg-claim-btn")?.addEventListener("click", async () => {
+    const input = $("home-tg-code");
+    const code = (input?.value || "").trim();
+    const msg = $("home-tg-msg");
+    const btn = $("home-tg-claim-btn");
+    if (!code) {
+      if (msg) {
+        msg.className = "msg err";
+        msg.textContent = "Masukkan kode 6 digit.";
+      }
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (msg) {
+      msg.className = "msg";
+      msg.textContent = "Menautkan…";
+    }
+    try {
+      const { res, data } = await api("/v1/me/link-claim", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      if (res.ok) {
+        if (msg) {
+          msg.className = "msg ok";
+          msg.textContent = "✅ Berhasil tertaut! Memuat ulang…";
+        }
+        setTimeout(() => location.reload(), 1000);
+      } else {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = data.message || "Kode tidak valid atau kedaluwarsa.";
+        }
+        if (btn) btn.disabled = false;
+      }
+    } catch {
+      if (msg) {
+        msg.className = "msg err";
+        msg.textContent = "Terjadi kesalahan koneksi.";
+      }
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  watchTelegramLink();
+}
+
+function watchTelegramLink() {
+  if (!authed || me.data.telegram_linked) return;
+  const tick = async () => {
+    const next = await api("/v1/me");
+    if (next.res.ok && next.data.telegram_linked) location.reload();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") tick();
+  });
+  window.addEventListener("focus", () => tick());
 }
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
