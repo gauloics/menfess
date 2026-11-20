@@ -142,6 +142,35 @@ export async function sendBotGuidance(
   });
 }
 
+export async function sendInstantDetachConfirmation(
+  token: string,
+  chatId: bigint,
+  requestId: string,
+  initiatorHandle: string,
+  credits: number,
+  expiresAt: Date,
+) {
+  const timeStr = expiresAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  const text = `⚠️ <b>Permintaan Pelepasan Akun Seketika</b>\n\nAkun X <b>@${initiatorHandle}</b> meminta untuk melepaskan akun Telegram ini dari tautan sekarang juga.\n\n🔒 <b>Ketentuan Keamanan & Kredit:</b>\n• Seluruh sisa kredit (<b>${credits} kredit</b>) dan riwayat kiriman <b>TETAP</b> berada di akun X @${initiatorHandle}.\n• Akun Telegram ini akan dilepas dan menjadi akun baru mandiri dengan 0 kredit.\n• Tindakan ini tidak dapat dibatalkan setelah disetujui.\n\n⏱️ <i>Konfirmasi berlaku hingga pukul ${timeStr} (15 menit).</i>`;
+
+  const keyboard = {
+    inline_keyboard: [
+      [{ text: "✅ Setujui Pelepasan Seketika", callback_data: `idt:${requestId}:approve` }],
+      [{ text: "❌ Tolak & Batalkan", callback_data: `idt:${requestId}:reject` }],
+    ],
+  };
+
+  const res = await botCall(token, "sendMessage", {
+    chat_id: chatId.toString(),
+    text,
+    parse_mode: "HTML",
+    reply_markup: keyboard,
+  });
+
+  const messageId = Number(res.result?.message_id);
+  return { messageId: Number.isFinite(messageId) ? messageId : null };
+}
+
 export async function sendBotPromptWithCancel(
   token: string,
   chatId: number | bigint,
@@ -206,11 +235,18 @@ export async function sendAdminPostCard(
   return Number.isFinite(messageId) ? messageId : null;
 }
 
-export async function editBotMessage(token: string, chatId: bigint, messageId: number, text: string) {
+export async function editBotMessage(
+  token: string,
+  chatId: bigint,
+  messageId: number,
+  text: string,
+  parseMode?: "HTML" | "Markdown" | "MarkdownV2",
+) {
   await botCall(token, "editMessageText", {
     chat_id: chatId.toString(),
     message_id: messageId,
     text,
+    ...(parseMode ? { parse_mode: parseMode } : {}),
     reply_markup: { inline_keyboard: [] },
   });
 }

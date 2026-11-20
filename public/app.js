@@ -223,6 +223,22 @@ function watchTelegramLink() {
 }
 if (authed) setInterval(refreshCredits, 4000);
 if (authed && me.data.needs_x_link) watchXLink();
+if (authed && (me.data.instant_detach || me.data.detach)) {
+  const tickDetach = async () => {
+    const next = await api("/v1/me");
+    if (next.res.ok) {
+      const wasInstant = Boolean(me.data.instant_detach);
+      const isInstant = Boolean(next.data.instant_detach);
+      const wasTg = Boolean(me.data.telegram_linked);
+      const isTg = Boolean(next.data.telegram_linked);
+      if (wasInstant !== isInstant || wasTg !== isTg) location.reload();
+    }
+  };
+  setInterval(tickDetach, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") tickDetach();
+  });
+}
 
 function setLinkActions(mode) {
   const showLogin = mode === "need" && Boolean(tg?.initData);
@@ -265,14 +281,30 @@ function paintDetach() {
   const ids = me.data.identities || [];
   const linked = ids.some((i) => i.channel === "x") && ids.some((i) => i.channel === "telegram");
   const pending = me.data.detach;
-  if (!linked && !pending) {
+  const instant = me.data.instant_detach;
+  if (!linked && !pending && !instant) {
     box.hidden = true;
     return;
   }
   box.hidden = false;
+  const instantBtn = $("detach-instant-start");
   const start = $("detach-start");
   const cancel = $("detach-cancel");
+
+  if (instant) {
+    if (instantBtn) instantBtn.hidden = true;
+    if (start) start.hidden = true;
+    if (cancel) cancel.hidden = false;
+    const when = new Date(instant.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    $("detach-status").textContent =
+      instant.target_channel === "telegram"
+        ? `Menunggu persetujuan di obrolan Bot Telegram Anda... (hingga pukul ${when}). Seluruh kredit tetap tersimpan di akun X.`
+        : `Menunggu konfirmasi login ulang akun X Anda... (hingga pukul ${when}). Seluruh kredit tetap tersimpan di akun Telegram.`;
+    return;
+  }
+
   if (pending) {
+    if (instantBtn) instantBtn.hidden = true;
     if (start) start.hidden = true;
     if (cancel) cancel.hidden = false;
     const who = pending.channel === "x" ? "X" : "Telegram";
@@ -280,15 +312,20 @@ function paintDetach() {
     $("detach-status").textContent = `Akun ${who} akan dilepas ${when}. Kredit dan riwayat tetap di akun yang bertahan. Pihak yang dilepas bisa membatalkan sebelum waktu itu.`;
     return;
   }
+
   if (cancel) cancel.hidden = true;
+  if (instantBtn) {
+    instantBtn.hidden = false;
+    instantBtn.textContent = me.data.channel === "x" ? "⚡ Lepas Telegram Seketika" : "⚡ Lepas X Seketika";
+  }
   if (start) {
     start.hidden = false;
-    start.textContent = me.data.channel === "x" ? "Ganti akun Telegram" : "Ganti akun X";
+    start.textContent = "Jadwalkan Jeda 72 Jam";
   }
   $("detach-status").textContent =
     me.data.channel === "x"
-      ? "Telegram yang tertaut akan dilepas setelah jeda. Akun X tetap menyimpan kredit dan riwayat."
-      : "Akun X yang tertaut akan dilepas setelah jeda. Telegram tetap menyimpan kredit dan riwayat.";
+      ? "Pilih 'Lepas Seketika' untuk konfirmasi langsung di bot Telegram Anda tanpa jeda. Sisa kredit dan riwayat posting 100% tetap aman di akun X."
+      : "Pilih 'Lepas Seketika' untuk verifikasi login akun X tanpa jeda. Sisa kredit dan riwayat posting 100% tetap aman di Telegram.";
 }
 
 $("settings-close")?.addEventListener("click", () => {
@@ -520,6 +557,43 @@ $("pay-claim")?.addEventListener("click", async () => {
   if (res.ok && data.matched) refreshCredits();
 });
 
+$("detach-instant-start")?.addEventListener("click", async () => {
+  const drop = me.data.channel === "x" ? "Telegram" : "X";
+  const confirmText =
+    me.data.channel === "x"
+      ? "Kirim permintaan pelepasan ke bot Telegram Anda? Pelepasan akan langsung dieksekusi seketika setelah disetujui di bot Telegram. Seluruh sisa kredit tetap berada di akun X."
+      : "Lanjutkan pelepasan seketika dengan login ulang akun X? Seluruh sisa kredit tetap berada di akun Telegram.";
+  if (!confirm(confirmText)) return;
+
+  const btn = $("detach-instant-start");
+  if (btn) btn.disabled = true;
+  const { res, data } = await api("/v1/me/detach/instant", { method: "POST" });
+  if (btn) btn.disabled = false;
+
+  if (!res.ok) {
+    if ($("detach-msg")) {
+      $("detach-msg").className = "msg err";
+      $("detach-msg").textContent = data.message || "Gagal memulai pelepasan instan.";
+    }
+    return;
+  }
+
+  if (data.authorize_url) {
+    location.href = data.authorize_url;
+    return;
+  }
+
+  if ($("detach-msg")) {
+    $("detach-msg").className = "msg ok";
+    $("detach-msg").textContent = "Permintaan terkirim ke bot Telegram! Silakan periksa obrolan bot Anda.";
+  }
+  const nextMe = await api("/v1/me");
+  if (nextMe.res.ok) {
+    me.data = nextMe.data;
+    paintDetach();
+  }
+});
+
 $("detach-start")?.addEventListener("click", async () => {
   const drop = me.data.channel === "x" ? "Telegram" : "X";
   const hours = Number(me.data.unlink_grace_hours || 0);
@@ -534,10 +608,11 @@ $("detach-start")?.addEventListener("click", async () => {
 });
 
 $("detach-cancel")?.addEventListener("click", async () => {
-  const { res, data } = await api("/v1/me/detach/cancel", { method: "POST" });
+  const endpoint = me.data.instant_detach ? "/v1/me/detach/instant/cancel" : "/v1/me/detach/cancel";
+  const { res, data } = await api(endpoint, { method: "POST" });
   if ($("detach-msg")) {
     $("detach-msg").className = `msg ${res.ok ? "ok" : "err"}`;
-    $("detach-msg").textContent = res.ok ? "Penggantian dibatalkan." : data.message || "Gagal.";
+    $("detach-msg").textContent = res.ok ? "Permintaan dibatalkan." : data.message || "Gagal.";
   }
   if (res.ok) location.reload();
 });

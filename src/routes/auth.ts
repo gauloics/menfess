@@ -26,7 +26,17 @@ import { safeReturnTo } from "../lib/urls.js";
 import { accountAlreadyLinked, accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
 import { issuePayCode, payPublicConfig, claimForgottenTips } from "../lib/trakteer.js";
 import { ApiError } from "../lib/errors.js";
-import { cancelDetach, pendingDetach, scheduleDetach, assertLinkOpen, unlinkGraceHours } from "../lib/detach.js";
+import {
+  cancelDetach,
+  pendingDetach,
+  scheduleDetach,
+  assertLinkOpen,
+  unlinkGraceHours,
+  requestInstantDetach,
+  approveInstantDetach,
+  cancelInstantDetach,
+  pendingInstantDetach,
+} from "../lib/detach.js";
 import { finishXLoginMessage, sendXLoginButton } from "../lib/telegram.js";
 import { globalBotLink, globalBotUsername } from "../lib/global-bot.js";
 import { ADMIN_SCOPES, authorizeUrl, exchangeCode, fetchXUser, newOAuthState, pkcePair } from "../lib/x-oauth.js";
@@ -252,6 +262,45 @@ auth.get("/auth/x/callback", async (c) => {
     return c.redirect(row.returnTo || "/linked", 302);
   }
 
+  if (row.purpose === "detach_confirm" && row.senderId) {
+    const [telegramSender] = await db.select().from(senders).where(eq(senders.id, row.senderId)).limit(1);
+    if (!telegramSender?.accountId) {
+      return c.html(
+        authDeniedHtml({
+          title: "Gagal Melepaskan Akun",
+          message: "Akun pengirim tidak valid.",
+          returnUrl,
+          retryUrl,
+        }),
+        400,
+      );
+    }
+    const [linkedX] = await db
+      .select()
+      .from(senders)
+      .where(and(eq(senders.accountId, telegramSender.accountId), eq(senders.channel, "x")))
+      .limit(1);
+
+    if (!linkedX || linkedX.platformSubject !== user.id) {
+      return c.html(
+        authDeniedHtml({
+          title: "Verifikasi Gagal",
+          message: `Akun X yang login (@${user.username}) tidak cocok dengan akun X yang sedang tertaut (@${linkedX?.handle || "akun tertaut"}). Konfirmasi harus dari akun yang bersangkutan.`,
+          returnUrl,
+          retryUrl,
+        }),
+        403,
+      );
+    }
+
+    const pendingReq = await pendingInstantDetach(telegramSender.accountId);
+    if (pendingReq) {
+      await approveInstantDetach(pendingReq.id);
+    }
+
+    return c.redirect(row.returnTo || "/profil", 302);
+  }
+
   if (row.purpose === "sender_login") {
     const sender = await upsertSender("x", user.id, {
       displayName: user.name,
@@ -410,10 +459,21 @@ auth.get("/me", requireSender, async (c) => {
     pay: payPublicConfig(),
     unlink_grace_hours: await unlinkGraceHours(),
     detach,
+    instant_detach: await instantDetachView(account.id),
     telegram_linked: Boolean(account.profileTelegramChatId),
     telegram_bot_url: globalBotLink(),
   });
 });
+
+async function instantDetachView(accountId: string) {
+  const row = await pendingInstantDetach(accountId);
+  if (!row) return null;
+  return {
+    id: row.id,
+    target_channel: row.targetChannel,
+    expires_at: row.expiresAt,
+  };
+}
 
 async function detachView(accountId: string) {
   const row = await pendingDetach(accountId);
@@ -531,6 +591,37 @@ auth.post("/me/detach/cancel", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
   await cancelDetach(actor.senderId);
+  return c.json({ ok: true });
+});
+
+auth.post("/me/detach/instant", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  const result = await requestInstantDetach(actor.senderId);
+
+  if (result.target_channel === "x") {
+    const pkce = pkcePair();
+    const state = newOAuthState();
+    await db.insert(oauthStates).values({
+      id: crypto.randomUUID(),
+      purpose: "detach_confirm",
+      state,
+      codeVerifier: pkce.verifier,
+      returnTo: "/profil",
+      senderId: actor.senderId,
+      expiresAt: new Date(Date.now() + 15 * 60_000),
+    });
+    const url = authorizeUrl(state, pkce.challenge, ADMIN_SCOPES, true);
+    return c.json({ ok: true, ...result, authorize_url: url });
+  }
+
+  return c.json({ ok: true, ...result });
+});
+
+auth.post("/me/detach/instant/cancel", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await cancelInstantDetach(actor.senderId);
   return c.json({ ok: true });
 });
 

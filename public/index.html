@@ -222,8 +222,11 @@
           <button type="button" id="claim-btn" class="btn btn-sm" style="margin-top: 0.6rem">Tautkan</button>
           <div id="detach-box" hidden style="margin-top: 0.9rem">
             <p class="meta" id="detach-status"></p>
-            <button type="button" class="btn-ghost btn-sm" id="detach-start" hidden>Ganti akun</button>
-            <button type="button" class="btn-ghost btn-sm" id="detach-cancel" hidden>Batalkan penggantian</button>
+            <div id="detach-actions" class="row" style="margin-top: 0.5rem; gap: 0.5rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-warn" id="detach-instant-start" hidden>Lepas Seketika (Konfirmasi)</button>
+              <button type="button" class="btn-ghost btn-sm" id="detach-start" hidden style="font-size: 0.78rem;">Jadwalkan Jeda 72 Jam</button>
+              <button type="button" class="btn-ghost btn-sm" id="detach-cancel" hidden>Batalkan Penggantian</button>
+            </div>
             <p id="detach-msg" class="msg"></p>
           </div>
         </details>

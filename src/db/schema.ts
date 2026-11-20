@@ -191,6 +191,29 @@ export const senderXCredentials = pgTable(
   (t) => [index("sender_x_credentials_user_id_idx").on(t.xUserId)],
 );
 
+export const instantDetachRequests = pgTable(
+  "instant_detach_requests",
+  {
+    id: uuid("id").primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    initiatorSenderId: uuid("initiator_sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    leavingSenderId: uuid("leaving_sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    targetChannel: text("target_channel").notNull(),
+    status: text("status").notNull().default("pending"),
+    telegramChatId: bigint("telegram_chat_id", { mode: "bigint" }),
+    telegramMessageId: integer("telegram_message_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("instant_detach_account_status_idx").on(t.accountId, t.status)],
+);
+
 export const linkCodes = pgTable("link_codes", {
   code: text("code").primaryKey(),
   accountId: uuid("account_id")

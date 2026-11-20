@@ -7,6 +7,7 @@ import { upsertSender } from "../lib/auth.js";
 import { env } from "../env.js";
 import { globalWebhookSecret, rememberProfileChat } from "../lib/global-bot.js";
 import { claimAdminChatCode, rememberAdminChat, rejectFromAdminChat } from "../lib/manual-post.js";
+import { approveInstantDetach, rejectInstantDetach } from "../lib/detach.js";
 import {
   answerCallback,
   editBotMessage,
@@ -94,6 +95,49 @@ async function handleTelegramUpdate(token: string, update: TgUpdate, fallbackSlu
         );
       }
       await answerCallback(token, callback.id, "Silakan masukkan kode.");
+      return;
+    }
+
+    if (callback.data?.startsWith("idt:")) {
+      const parts = callback.data.split(":");
+      const reqId = parts[1];
+      const action = parts[2];
+
+      if (!reqId || !fromId) {
+        await answerCallback(token, callback.id, "Data tidak valid.");
+        return;
+      }
+
+      try {
+        if (action === "approve") {
+          await approveInstantDetach(reqId, BigInt(fromId));
+          if (chatId && msgId) {
+            await editBotMessage(
+              token,
+              BigInt(chatId),
+              msgId,
+              "✅ <b>Akun Telegram Berhasil Dilepas</b>\n\nAkun Telegram ini telah dipisahkan ke akun baru mandiri dengan 0 kredit. Seluruh sisa kredit dan riwayat posting tetap berada di akun X.",
+              "HTML",
+            );
+          }
+          await answerCallback(token, callback.id, "✅ Pelepasan akun disetujui.");
+        } else if (action === "reject") {
+          await rejectInstantDetach(reqId, BigInt(fromId));
+          if (chatId && msgId) {
+            await editBotMessage(
+              token,
+              BigInt(chatId),
+              msgId,
+              "❌ <b>Pelepasan Ditolak</b>\n\nPermintaan pelepasan seketika telah ditolak. Akun Anda tetap tertaut.",
+              "HTML",
+            );
+          }
+          await answerCallback(token, callback.id, "❌ Pelepasan akun ditolak.");
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Gagal memproses pelepasan.";
+        await answerCallback(token, callback.id, msg);
+      }
       return;
     }
 
