@@ -85,6 +85,17 @@
           <button type="button" class="btn-ghost btn-sm" id="admin-settings-close">Tutup</button>
         </div>
 
+        <!-- Token Bot X diletakkan di paling atas dan terbuka secara default agar langsung terlihat -->
+        <details class="settings-item" id="bot-token-card" open style="border: 1px solid rgba(59, 130, 246, 0.4); background: rgba(59, 130, 246, 0.05); border-radius: 8px; padding: 0.8rem; margin-bottom: 0.8rem">
+          <summary style="font-weight: 600; cursor: pointer;">🔑 Token Bot X (@AE_menfess_bot / DM &amp; Chat)</summary>
+          <p class="meta" style="margin-top: 0.4rem">Token Bearer bot X (<code>xcbot_...</code> atau OAuth bot) untuk membalas DM, verifikasi follow, dan X Chat. Disimpan dengan enkripsi AES-256 di database.</p>
+          <div id="bot-token-status" class="meta" style="margin-top: 0.6rem; font-weight: 600;"></div>
+          <label for="bot-token-input" style="margin-top: 0.6rem">Token Bot X Baru</label>
+          <input id="bot-token-input" type="password" placeholder="xcbot_... atau Bearer token" autocomplete="off" />
+          <button type="button" id="bot-token-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan Token Bot</button>
+          <p id="bot-token-msg" class="msg"></p>
+        </details>
+
         <details class="settings-item" id="credit-card">
           <summary>Kredit Menfess</summary>
           <p class="meta" style="margin-top: 0.4rem">Bisa diisi User ID dari profil user (contoh: 18472918471), @handle X/Telegram, kode bayar MF-..., atau UUID. Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
@@ -116,15 +127,6 @@
           <p id="unlink-msg" class="msg"></p>
         </details>
 
-        <details class="settings-item" id="bot-token-card">
-          <summary>Token Bot X (DM &amp; Notifikasi)</summary>
-          <p class="meta" style="margin-top: 0.4rem">User token OAuth2 bot X untuk mengirim dan membaca DM. Jika token kedaluwarsa atau di-regenerate di Developer Portal, perbarui di sini tanpa restart server.</p>
-          <div id="bot-token-status" class="meta" style="margin-top: 0.6rem; color: #4ade80;"></div>
-          <label for="bot-token-input" style="margin-top: 0.6rem">Token Bot X Baru</label>
-          <input id="bot-token-input" type="password" placeholder="xcbot_... atau token baru" autocomplete="off" />
-          <button type="button" id="bot-token-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan Token Bot</button>
-          <p id="bot-token-msg" class="msg"></p>
-        </details>
 
         <details class="settings-item" id="follow-cache-card">
           <summary>Simpan hasil follow</summary>

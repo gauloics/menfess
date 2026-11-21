@@ -5,6 +5,7 @@ import type {
   SendPayload,
 } from "@xdevplatform/chat-xdk-server";
 import { env } from "../env.js";
+import { getActiveBotToken } from "./bot-token.js";
 
 /** X Chat conversation ids use ":" in events and "-" in URL paths. */
 export function chatConversationPathId(conversationId: string): string {
@@ -27,9 +28,9 @@ type PublicKeyRecord = {
 
 let sessionPromise: Promise<XChatSession> | null = null;
 
-function authHeaders() {
+function authHeaders(token: string) {
   return {
-    Authorization: `Bearer ${env.xBotToken}`,
+    Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
   };
 }
@@ -75,13 +76,20 @@ async function loadSession(): Promise<XChatSession> {
   return sessionPromise;
 }
 
-async function fetchPublicKeys(userId: string, fetcher: typeof fetch): Promise<PublicKeyRecord[] | { error: string }> {
+async function fetchPublicKeys(userId: string, token: string, fetcher: typeof fetch): Promise<PublicKeyRecord[] | { error: string }> {
   const url = `https://api.x.com/2/users/${encodeURIComponent(userId)}/public_keys?public_key.fields=public_key_version,public_key,signing_public_key,identity_public_key_signature`;
-  const res = await fetcher(url, { headers: authHeaders() });
+  const res = await fetcher(url, { headers: authHeaders(token) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) return { error: errorDetail(json, res.status) };
   return publicKeyRecords(userId, json);
 }
+
+export type SendXChatMessageOptions = {
+  conversationId?: string | null;
+  customFetch?: typeof fetch;
+  session?: XChatSession;
+  botToken?: string;
+};
 
 /**
  * Sends a canned reply on an encrypted X Chat conversation.
@@ -90,13 +98,10 @@ async function fetchPublicKeys(userId: string, fetcher: typeof fetch): Promise<P
 export async function sendXChatMessage(
   recipientUserId: string,
   text: string,
-  options?: {
-    conversationId?: string | null;
-    customFetch?: typeof fetch;
-    session?: XChatSession;
-  },
+  options?: SendXChatMessageOptions,
 ): Promise<{ ok: boolean; conversationId?: string; error?: string }> {
-  if (!env.xBotToken) {
+  const botToken = options?.botToken ?? (await getActiveBotToken());
+  if (!botToken) {
     return { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
   }
   if (!options?.session && (!env.xChatKeysB64 || !env.xChatKeyVersion || !env.xBotUserId)) {
@@ -113,8 +118,8 @@ export async function sendXChatMessage(
 
   try {
     const [botKeys, recipientKeys] = await Promise.all([
-      fetchPublicKeys(env.xBotUserId, fetcher),
-      fetchPublicKeys(recipientUserId, fetcher),
+      fetchPublicKeys(env.xBotUserId, botToken, fetcher),
+      fetchPublicKeys(recipientUserId, botToken, fetcher),
     ]);
     if ("error" in botKeys) return { ok: false, error: botKeys.error };
     if ("error" in recipientKeys) return { ok: false, error: recipientKeys.error };
@@ -142,7 +147,7 @@ export async function sendXChatMessage(
     const keysUrl = `https://api.x.com/2/chat/conversations/${encodeURIComponent(pathId)}/keys`;
     const keysRes = await fetcher(keysUrl, {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders(botToken),
       body: JSON.stringify({
         conversation_key_version: prepared.conversationKeyVersion,
         conversation_participant_keys: prepared.conversationParticipantKeys.map((row) => ({
@@ -179,7 +184,7 @@ export async function sendXChatMessage(
     const messageUrl = `https://api.x.com/2/chat/conversations/${encodeURIComponent(chatConversationPathId(conversationId))}/messages`;
     const messageRes = await fetcher(messageUrl, {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders(botToken),
       body: JSON.stringify({
         message_id: payload.messageId,
         encoded_message_create_event: payload.encodedMessageCreateEvent,

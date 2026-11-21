@@ -82,10 +82,11 @@ export function initSettingsModule(onDataChanged) {
     if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
     if (res.ok && $("unfollow-signup-cost")) $("unfollow-signup-cost").value = String(data.signupCost ?? 1);
     if (res.ok && $("unfollow-event-cost")) $("unfollow-event-cost").value = String(data.eventCost ?? 1);
+    if ($("bot-token-card")) $("bot-token-card").open = true;
     if (res.ok && $("bot-token-status")) {
-      $("bot-token-status").textContent = data.has_x_bot_token
-        ? "✅ Token bot X terkonfigurasi dan aktif"
-        : "⚠️ Token bot X belum terkonfigurasi";
+      $("bot-token-status").innerHTML = data.has_x_bot_token
+        ? '<span style="color: #22c55e;">🟢 Token bot X aktif dan tersimpan terenkripsi.</span>'
+        : '<span style="color: #ef4444;">⚠️ Token bot X belum aktif / kosong di database maupun .env.</span>';
     }
   });
 
