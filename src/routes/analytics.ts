@@ -272,11 +272,14 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
     }
     followChecked = true;
 
-    if (followStatus !== "following") {
+    const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
+    const isFollowApproved = followStatus === "following" || (followStatus === "unknown" && priorInbound);
+
+    if (!isFollowApproved) {
       return notReady({
         followStatus,
         isFollowing: false,
-        hasSentDm: false,
+        hasSentDm: priorInbound,
         followError,
         tokenError: !followChecked,
       });
@@ -299,7 +302,6 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
       });
     }
 
-    const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
     let dmCheck: { hasSent: boolean; error?: string };
     if (priorInbound) {
       dmCheck = { hasSent: true };
@@ -384,7 +386,9 @@ analytics.post("/notifications/verify-bot", requireSender, async (c) => {
     const userAccess = await liveSenderXAccess(resolved.senderId);
     followStatus = (await checkUserFollowsBot(userAccess, env.xBotUserId)).status;
   }
-  if (followStatus !== "following") {
+  const priorInbound = await hasRecordedInboundBotMessage(resolved.credentials.xUserId);
+  const isFollowApproved = followStatus === "following" || (followStatus === "unknown" && priorInbound);
+  if (!isFollowApproved) {
     await revokeBotDmVerified(actor.senderId);
     const settings = await getCreatorNotificationSettings(actor.senderId);
     return c.json({
@@ -392,7 +396,10 @@ analytics.post("/notifications/verify-bot", requireSender, async (c) => {
       verified: false,
       followStatus,
       settings,
-      message: "Follow bot belum terkonfirmasi.",
+      message:
+        followStatus === "not_following"
+          ? "Follow bot belum terkonfirmasi."
+          : "Status follow belum dapat dipastikan oleh X API (tier Free/Basic). Silakan kirim pesan DM halo ke bot terlebih dahulu.",
     }, 409);
   }
 

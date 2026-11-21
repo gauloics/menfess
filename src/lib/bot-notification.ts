@@ -8,7 +8,7 @@ import { unfollowSubscriptionId } from "./x-activity.js";
 import { liveSenderXAccess } from "./sender-x.js";
 import { sendXChatMessage } from "./x-chat.js";
 
-import { getActiveBotToken, setActiveBotToken, BOT_TOKEN_SETTING_KEY } from "./bot-token.js";
+import { getActiveBotToken, setActiveBotToken, getActiveChatKeys, BOT_TOKEN_SETTING_KEY } from "./bot-token.js";
 export { getActiveBotToken, setActiveBotToken, BOT_TOKEN_SETTING_KEY };
 
 export type UnfollowNotificationTarget = {
@@ -25,7 +25,11 @@ export type SendXDmOptions = {
 };
 
 async function deliverBotReply(recipientUserId: string, text: string, options: SendXDmOptions) {
-  if (options.channel === "chat") return sendXChatMessage(recipientUserId, text, options);
+  const botToken = await getActiveBotToken();
+  const chatKeys = await getActiveChatKeys();
+  if (options.channel === "chat" || botToken.startsWith("xcbot_") || Boolean(chatKeys.keysB64)) {
+    return sendXChatMessage(recipientUserId, text, options);
+  }
   return sendXDirectMessage(recipientUserId, text, options);
 }
 
@@ -94,6 +98,12 @@ export async function checkUserSentDm(
   const botToken = await getActiveBotToken();
   if (!botToken) {
     return { hasSent: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi." };
+  }
+
+  // Token xcbot_ adalah token X Chat E2EE dan tidak kompatibel dengan v2 plaintext dm_conversations.
+  // Percayakan deteksi interaksi pada event webhook inbound di database.
+  if (botToken.startsWith("xcbot_")) {
+    return { hasSent: false };
   }
 
   const fetcher = customFetch ?? fetch;

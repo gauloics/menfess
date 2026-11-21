@@ -17,6 +17,9 @@ const publicBaseUrl = (
   process.env.PUBLIC_BASE_URL ??
   (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000")
 ).replace(/\/+$/, "");
+const xActivityWebhookUrl = (
+  process.env.X_ACTIVITY_WEBHOOK_URL ?? `${publicBaseUrl}/x/activity`
+).replace(/\/+$/, "");
 
 export const env = {
   databaseUrl: required("DATABASE_URL"),
@@ -37,6 +40,7 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
   publicBaseUrl,
+  xActivityWebhookUrl,
   confessCreditCost: Number(process.env.CONFESS_CREDIT_COST ?? 0),
   trakteerApiKey: process.env.TRAKTEER_API_KEY ?? "",
   trakteerWebhookSecret: process.env.TRAKTEER_WEBHOOK_SECRET ?? "",

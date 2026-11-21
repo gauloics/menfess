@@ -5,7 +5,7 @@ import type {
   SendPayload,
 } from "@xdevplatform/chat-xdk-server";
 import { env } from "../env.js";
-import { getActiveBotToken } from "./bot-token.js";
+import { getActiveBotToken, getActiveChatKeys } from "./bot-token.js";
 
 /** X Chat conversation ids use ":" in events and "-" in URL paths. */
 export function chatConversationPathId(conversationId: string): string {
@@ -59,14 +59,18 @@ function publicKeyRecords(userId: string, json: unknown): PublicKeyRecord[] {
 }
 
 async function loadSession(): Promise<XChatSession> {
+  const { keysB64, version } = await getActiveChatKeys();
+  if (!keysB64 || !version || !env.xBotUserId) {
+    throw new Error("Kunci X Chat belum dikonfigurasi. Isi X_CHAT_KEYS_B64 dan X_CHAT_KEY_VERSION.");
+  }
   if (!sessionPromise) {
     sessionPromise = (async () => {
       const { createChat } = await import("@xdevplatform/chat-xdk-server");
       const chat = await createChat();
-      const keys = Buffer.from(env.xChatKeysB64, "base64");
-      chat.importKeys({ keys, signingKeyVersion: env.xChatKeyVersion });
+      const keys = Buffer.from(keysB64, "base64");
+      chat.importKeys({ keys, signingKeyVersion: version });
       keys.fill(0);
-      chat.setIdentity({ userId: env.xBotUserId, signingKeyVersion: env.xChatKeyVersion });
+      chat.setIdentity({ userId: env.xBotUserId, signingKeyVersion: version });
       return chat;
     })().catch((err) => {
       sessionPromise = null;
@@ -104,7 +108,8 @@ export async function sendXChatMessage(
   if (!botToken) {
     return { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
   }
-  if (!options?.session && (!env.xChatKeysB64 || !env.xChatKeyVersion || !env.xBotUserId)) {
+  const chatKeys = await getActiveChatKeys();
+  if (!options?.session && (!chatKeys.keysB64 || !chatKeys.version || !env.xBotUserId)) {
     return { ok: false, error: "Kunci X Chat belum dikonfigurasi. Isi X_CHAT_KEYS_B64 dan X_CHAT_KEY_VERSION." };
   }
 

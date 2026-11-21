@@ -514,9 +514,12 @@
     }
 
     function syncDmHint() {
-      const sentence = followNotConfirmed()
-        ? "Follow bot dulu. Status berubah sendiri setelah follow terkonfirmasi."
-        : "Menunggu konfirmasi bot…";
+      let sentence = "Menunggu konfirmasi bot…";
+      if (dmFollowStatus === "not_following") {
+        sentence = "Follow bot dulu. Status berubah sendiri setelah follow terkonfirmasi.";
+      } else if (dmFollowStatus === "unknown") {
+        sentence = "Follow bot atau kirim DM halo ke bot jika status follow belum terdeteksi.";
+      }
       for (const el of [botAutoCheckHint, xdmAutoCheckHint]) {
         if (!el) continue;
         el.innerHTML = `<span class="pulse-dot"></span> ${sentence}`;
