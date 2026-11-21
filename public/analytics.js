@@ -452,7 +452,7 @@
       const cost = unfollowPricing?.signupCost ?? unfollowPricing?.cost ?? 1;
       const perEvent = unfollowPricing?.eventCost ?? 1;
       if (cost > 0 || perEvent > 0) {
-        const confirmMsg = `Daftarkan jejak unfollow? Biaya daftar ${cost} kredit, lalu ${perEvent} kredit setiap ada yang unfollow.`;
+        const confirmMsg = `Daftarkan jejak unfollow? Biaya daftar ${cost} kredit, lalu ${perEvent} poin setiap ada yang unfollow.`;
         if (!confirm(confirmMsg)) {
           return;
         }
@@ -468,10 +468,13 @@
         if (typeof data.credits === "number") {
           currentCredits = data.credits;
         }
+        if (typeof data.points === "number") {
+          currentPoints = data.points;
+        }
         isUnfollowSubscribed = true;
         updateUnfollowBtn(true, unfollowPricing);
         if (cost > 0 && !data.already) {
-          alert(`Berhasil mendaftarkan jejak unfollow! Biaya ${cost} kredit telah terpotong. Sisa kredit: ${data.credits ?? currentCredits}`);
+          alert(`Berhasil mendaftarkan jejak unfollow! Biaya ${cost} kredit telah terpotong. Sisa: ${data.credits ?? currentCredits} kredit · ${data.points ?? currentPoints} poin.`);
         }
       } catch (err) {
         unfollowSubBtn.disabled = false;

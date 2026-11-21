@@ -161,7 +161,7 @@ export function initSettingsModule(onDataChanged) {
     if ($("unfollow-pricing-msg")) {
       $("unfollow-pricing-msg").className = `msg ${res.ok ? "ok" : "err"}`;
       $("unfollow-pricing-msg").textContent = res.ok
-        ? `Tarif disimpan: daftar ${data.signupCost} kredit, tiap unfollow ${data.eventCost} kredit.`
+        ? `Tarif disimpan: daftar ${data.signupCost} kredit, tiap notifikasi ${data.eventCost} poin.`
         : data.message || "Gagal menyimpan.";
     }
   });
