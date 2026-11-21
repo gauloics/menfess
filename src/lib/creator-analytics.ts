@@ -3,6 +3,7 @@ import { db } from "../db/index.js";
 import { accounts, creatorFollowerEvents, creatorNotificationSettings, senderXCredentials, senders } from "../db/schema.js";
 import { accountSenderIds, ensureAccount } from "./accounts.js";
 import { dispatchUnfollowNotification } from "./bot-notification.js";
+import { chargeUnfollowPoint } from "./currency.js";
 import { ApiError } from "./errors.js";
 import { sendGlobalText } from "./global-bot.js";
 import { getUnfollowCosts } from "./unfollow-pricing.js";
@@ -51,17 +52,7 @@ export async function resolveCreatorXSender(senderId: string) {
 
 async function chargeUnfollowCredit(senderId: string): Promise<"charged" | "empty" | "failed"> {
   const { eventCost } = await getUnfollowCosts();
-  if (eventCost <= 0) return "charged";
-  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
-  if (!sender) return "failed";
-  const { account } = await ensureAccount(sender);
-  const [updated] = await db
-    .update(accounts)
-    .set({ credits: sql`${accounts.credits} - ${eventCost}` })
-    .where(and(eq(accounts.id, account.id), gte(accounts.credits, eventCost)))
-    .returning({ credits: accounts.credits });
-  if (!updated) return "failed";
-  return updated.credits <= 0 ? "empty" : "charged";
+  return chargeUnfollowPoint(senderId, eventCost);
 }
 
 /**

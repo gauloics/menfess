@@ -77,9 +77,17 @@
 
           <div class="stats-grid">
             <div class="stat-card">
-              <span class="stat-label">Sisa Kredit</span>
+              <span class="stat-label">🪙 Kredit Menfess</span>
               <div class="stat-val" id="stat-credits">0</div>
-              <span class="stat-hint" id="stat-cost">Memuat biaya...</span>
+              <span class="stat-hint" id="stat-cost">1 kredit / kirim (+11 poin)</span>
+            </div>
+            <div class="stat-card">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span class="stat-label">💎 Poin Tools</span>
+                <button type="button" id="btn-open-convert" class="btn btn-ghost btn-xs" style="padding: 0.15rem 0.45rem; font-size: 0.72rem; color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">🔄 Tukar</button>
+              </div>
+              <div class="stat-val" id="stat-points" style="color: #38bdf8;">0</div>
+              <span class="stat-hint">1 poin / notifikasi unfollow</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Saluran Terhubung</span>
@@ -124,25 +132,33 @@
           <!-- 3 Kartu Layanan Utama -->
           <div class="pricing-grid">
             <div class="pricing-card">
-              <div class="pricing-card-icon">✉️</div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <div class="pricing-card-icon" style="margin: 0;">✉️</div>
+                <span class="pricing-badge-pill" style="margin: 0; background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 0.72rem; padding: 0.15rem 0.5rem;">🔥 Promo Peluncuran</span>
+              </div>
               <h3 class="pricing-card-title">Kirim Menfess</h3>
-              <div class="pricing-card-cost">1 Kredit <small>/ kiriman</small></div>
+              <div class="pricing-card-cost">1 Kredit <small>(Rp 2.500) / kiriman</small></div>
               <ul class="pricing-feature-list">
+                <li><strong>🎁 Bonus 11 Poin Tools</strong> (Beli 10 Gratis 1!)</li>
                 <li>Posting semi-otomatis (antrian aman &amp; tinjauan admin)</li>
                 <li>Identitas pengirim 100% anonim</li>
-                <li>Penyaringan kata terlarang otomatis</li>
+                <li>Penyaringan link / URL otomatis anti-spam</li>
                 <li>Pantau status antrian secara real-time</li>
               </ul>
             </div>
 
             <div class="pricing-card pricing-card-highlight">
-              <div class="pricing-card-icon">🔔</div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <div class="pricing-card-icon" style="margin: 0;">🔔</div>
+                <span class="pricing-badge-pill" style="margin: 0; background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.3); color: #38bdf8; font-size: 0.72rem; padding: 0.15rem 0.5rem;">💎 Tarif Standar</span>
+              </div>
               <h3 class="pricing-card-title">Pelacak Unfollow X</h3>
-              <div class="pricing-card-cost">1 Kredit <small>/ notifikasi</small></div>
+              <div class="pricing-card-cost">1 Poin <small>(Rp 250) / notifikasi</small></div>
               <ul class="pricing-feature-list">
-                <li>1 kredit saat aktivasi langganan</li>
-                <li>Notifikasi real-time saat di-unfollow</li>
-                <li>Dikirim langsung via X Chat &amp; Telegram</li>
+                <li>Tarif standar stabil jangka panjang</li>
+                <li>1 Poin per deteksi notifikasi unfollow</li>
+                <li>Dikirim real-time via Telegram &amp; X Chat E2EE</li>
+                <li>Tukar langsung min. 2 Kredit = 20 Poin</li>
                 <li>Riwayat unfollower tersimpan di dashboard</li>
               </ul>
             </div>
@@ -150,11 +166,11 @@
             <div class="pricing-card">
               <div class="pricing-card-icon">🔗</div>
               <h3 class="pricing-card-title">Tautan Multi-Akun</h3>
-              <div class="pricing-card-cost pricing-card-free">GRATIS <small>(0 Kredit)</small></div>
+              <div class="pricing-card-cost pricing-card-free">GRATIS <small>(0 Kredit / 0 Poin)</small></div>
               <ul class="pricing-feature-list">
                 <li>Hubungkan akun X dengan Telegram</li>
                 <li>Akses lewat Web maupun Telegram Mini App</li>
-                <li>Ganti tautan akun tanpa kehilangan kredit</li>
+                <li>Ganti tautan akun tanpa kehilangan saldo</li>
                 <li>Konfirmasi keamanan instan 2-arah</li>
               </ul>
             </div>
@@ -166,7 +182,7 @@
               <div class="calc-title">
                 <span>⚡ Simulator Top Up Trakteer</span>
               </div>
-              <span class="calc-rate-badge">1 Unit (Rp 5.000) = 2 Kredit</span>
+              <span class="calc-rate-badge">1 Unit (Rp 5.000) = 2 Kredit Menfess</span>
             </div>
 
             <div class="calc-presets">
@@ -186,12 +202,12 @@
 
             <div class="calc-result-grid">
               <div class="calc-res-item">
-                <span class="calc-res-label">Dapat Digunakan Untuk</span>
-                <div class="calc-res-val highlight" id="calc-menfess-val">4x Kirim Menfess</div>
+                <span class="calc-res-label">Pilihan 1: Kirim Menfess (+Bonus)</span>
+                <div class="calc-res-val highlight" id="calc-menfess-val">4x Menfess (+44 Poin Tools)</div>
               </div>
               <div class="calc-res-item">
-                <span class="calc-res-label">Atau Fitur Unfollow</span>
-                <div class="calc-res-val" id="calc-unfollow-val">Aktivasi + 3x Notifikasi</div>
+                <span class="calc-res-label">Pilihan 2: Tukar Langsung ke Tools</span>
+                <div class="calc-res-val" id="calc-unfollow-val">40 Poin (40x Notif Unfollow)</div>
               </div>
             </div>
 
@@ -299,6 +315,24 @@
         </div>
         <p id="pay-pop-msg" class="msg"></p>
         <button type="button" class="btn-ghost" id="pay-pop-close" style="margin-top: 0.8rem; width: 100%;">Tutup</button>
+      </div>
+    </div>
+
+    <div id="convert-pop" class="gate" hidden>
+      <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="convert-pop-title">
+        <h2 id="convert-pop-title" style="margin-top: 0">🔄 Tukar Kredit ke Poin Tools</h2>
+        <p class="meta">Tukar saldo Kredit Menfess Anda langsung menjadi Poin Tools (Rate: 1 Kredit = 10 Poin). Minimal penukaran adalah 2 Kredit (20 Poin).</p>
+        <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; margin: 0.75rem 0; font-size: 0.8rem; line-height: 1.4;">
+          💡 <strong>Tips Untung:</strong> Jika Anda menggunakan 1 Kredit untuk <strong>Kirim Menfess</strong>, Anda otomatis dapat <strong>11 Poin (+1 Poin Ekstra Gratis)</strong> dan tweet Anda terbit!
+        </div>
+        <p class="meta" style="margin-bottom: 0.4rem; font-weight: 600; color: var(--ink);">Pilih Jumlah Kredit yang Ingin Ditukar:</p>
+        <div class="row" style="gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.8rem;">
+          <button type="button" class="btn btn-sm btn-convert-action" data-credits="2">2 Kredit &rarr; 20 Poin</button>
+          <button type="button" class="btn btn-sm btn-convert-action" data-credits="4">4 Kredit &rarr; 40 Poin</button>
+          <button type="button" class="btn btn-sm btn-convert-action" data-credits="6">6 Kredit &rarr; 60 Poin</button>
+        </div>
+        <p id="convert-pop-msg" class="msg"></p>
+        <button type="button" class="btn-ghost" id="convert-pop-close" style="margin-top: 0.5rem; width: 100%;">Tutup</button>
       </div>
     </div>
 

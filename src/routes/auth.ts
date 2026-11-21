@@ -439,6 +439,7 @@ auth.get("/me", requireSender, async (c) => {
     banned_at_platform: identities.some((s) => s.bannedAt),
     bases_banned: [...new Set(bans.map((b) => b.slug))],
     credits: account.credits,
+    points: account.points ?? 0,
     credit_cost: env.confessCreditCost,
     has_x: identities.some((s) => s.channel === "x"),
     needs_x_link: sender.channel === "telegram" && !identities.some((s) => s.channel === "x"),

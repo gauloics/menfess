@@ -6,6 +6,7 @@ import { accounts, senders, webhookEvents } from "../db/schema.js";
 import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
 import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, revokeBotDmVerified, sendTestNotification } from "../lib/bot-notification.js";
+import { convertCreditsToPoints } from "../lib/currency.js";
 import { globalBotLink } from "../lib/global-bot.js";
 import { requireSender } from "../lib/auth.js";
 import {
@@ -49,9 +50,11 @@ analytics.get("/overview", requireSender, async (c) => {
 
   const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
   let userCredits = 0;
+  let userPoints = 0;
   if (sender) {
     const { account } = await ensureAccount(sender);
     userCredits = account.credits;
+    userPoints = account.points ?? 0;
   }
 
   const pricing = await getUnfollowCosts();
@@ -61,6 +64,7 @@ analytics.get("/overview", requireSender, async (c) => {
     unfollowSubscribed: Boolean(subscriptionId),
     pricing,
     userCredits,
+    userPoints,
     unfollows: followerEvents.events.filter((e) => e.eventType === "unfollow"),
     unfollowStats: {
       recentUnfollows: followerEvents.totalUnfollows,
@@ -145,7 +149,23 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
     already: result.already,
     cost,
     credits: currentAcc?.credits ?? account.credits,
+    points: currentAcc?.points ?? account.points ?? 0,
   });
+});
+
+analytics.post("/convert-credits", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const [sender] = await db.select().from(senders).where(eq(senders.id, actor.senderId)).limit(1);
+  if (!sender) throw new ApiError("AUTH_INVALID");
+  const { account } = await ensureAccount(sender);
+
+  const body = (await c.req.json().catch(() => ({}))) as { credits?: number };
+  const creditsToConvert = Number(body.credits);
+
+  const result = await convertCreditsToPoints(account.id, creditsToConvert);
+  return c.json(result);
 });
 
 async function checkTelegramLinked(senderId: string): Promise<boolean> {

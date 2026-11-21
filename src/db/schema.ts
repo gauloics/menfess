@@ -144,9 +144,27 @@ export const platformSettings = pgTable("platform_settings", {
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey(),
   credits: integer("credits").notNull().default(0),
+  points: integer("points").notNull().default(0),
   profileTelegramChatId: bigint("profile_telegram_chat_id", { mode: "bigint" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const currencyTransactions = pgTable(
+  "currency_transactions",
+  {
+    id: uuid("id").primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    currency: text("currency").notNull(), // 'credit' | 'point'
+    amount: integer("amount").notNull(),
+    action: text("action").notNull(), // 'menfess_submit' | 'menfess_reward' | 'convert_exchange' | 'unfollow_charge' | 'admin_adjust'
+    referenceId: text("reference_id"),
+    metadata: jsonb("metadata"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("currency_tx_account_idx").on(t.accountId)],
+);
 
 export const accountDetaches = pgTable("account_detaches", {
   id: uuid("id").primaryKey(),

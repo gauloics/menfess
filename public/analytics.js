@@ -293,6 +293,7 @@
 
   let unfollowPricing = null;
   let currentCredits = 0;
+  let currentPoints = 0;
   let isUnfollowSubscribed = false;
 
   let currentTelegramLinked = false;
@@ -341,11 +342,11 @@
   function refreshCreditDisplay() {
     const creditHint = document.getElementById("user-credits-hint");
     if (creditHint) {
-      creditHint.textContent = `Saldo Anda: ${currentCredits} Kredit`;
+      creditHint.textContent = `Saldo: ${currentCredits} Kredit · ${currentPoints} Poin Tools`;
     }
     const toolbarCredits = document.getElementById("toolbar-credits-text");
     if (toolbarCredits) {
-      toolbarCredits.textContent = `💎 ${currentCredits} Kredit (Topup)`;
+      toolbarCredits.textContent = `🪙 ${currentCredits} Cr · 💎 ${currentPoints} Poin`;
     }
   }
 
@@ -373,7 +374,7 @@
     const signup = pricing?.signupCost ?? pricing?.cost ?? 1;
     const perEvent = pricing?.eventCost ?? 1;
     const price = signup > 0 ? `${signup} kredit daftar` : "Daftar gratis";
-    const each = perEvent > 0 ? `, ${perEvent} kredit tiap unfollow` : "";
+    const each = perEvent > 0 ? `, ${perEvent} poin tiap unfollow` : "";
     unfollowSubBtn.textContent = `Daftarkan jejak unfollow · ${price}${each}`;
   }
 
@@ -383,8 +384,11 @@
       if (!res.ok) return;
       if (typeof data.userCredits === "number") {
         currentCredits = data.userCredits;
-        refreshCreditDisplay();
       }
+      if (typeof data.userPoints === "number") {
+        currentPoints = data.userPoints;
+      }
+      refreshCreditDisplay();
       isUnfollowSubscribed = Boolean(data.unfollowSubscribed);
       unfollowPricing = data.pricing;
       updateUnfollowBtn(data.unfollowSubscribed, data.pricing);

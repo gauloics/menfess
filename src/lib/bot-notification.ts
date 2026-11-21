@@ -212,9 +212,9 @@ export async function dispatchUnfollowNotification(input: {
 
   const billingNote =
     input.billing === "empty"
-      ? "\n\nKredit Anda habis. Jika event unfollow berikutnya masih tidak bisa dipotong, langganan akan dinonaktifkan."
+      ? "\n\n⚠️ Poin Tools Anda habis. Kirim menfess baru untuk mendapatkan 11 Poin gratis, atau tukar kredit ke poin di Studio."
       : input.billing === "stopped"
-        ? "\n\nKredit tidak cukup untuk event ini, jadi langganan pelacak unfollow dimatikan. Isi kredit lalu daftarkan lagi di Studio."
+        ? "\n\n⚠️ Poin Tools tidak cukup untuk event ini, jadi pelacak unfollow dinonaktifkan sementara. Kirim menfess baru (+11 Poin) atau tukar kredit di Studio, lalu aktifkan kembali."
         : "";
   const forced = input.billing === "stopped";
   if (!forced && (!settings || settings.channel === "none")) {

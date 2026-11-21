@@ -48,6 +48,7 @@ const handle = profile.handle ? `@${profile.handle}` : "";
 const name = profile.name || (tg?.initData ? "Telegram" : "");
 const cost = Number(me.data.credit_cost || 0);
 let credits = Number(me.data.credits ?? 0);
+let points = Number(me.data.points ?? 0);
 
 function creditLabel() {
   return cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`;
@@ -64,9 +65,12 @@ function paintCredits() {
     $("stat-credits").textContent = String(credits);
     $("stat-credits").classList.toggle("credit-low", lowCredit);
   }
+  if ($("stat-points")) {
+    $("stat-points").textContent = String(points);
+  }
   const pay = me.data.pay || {};
   if ($("settings-pay-help") && pay.enabled && pay.page_url) {
-    $("settings-pay-help").textContent = `Sisa ${credits} kredit. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
+    $("settings-pay-help").textContent = `Sisa ${credits} kredit · ${points} poin. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
   }
 }
 
@@ -74,8 +78,10 @@ async function refreshCredits() {
   const next = await api("/v1/me");
   if (!next.res.ok) return;
   const n = Number(next.data.credits ?? 0);
-  if (n === credits) return;
+  const p = Number(next.data.points ?? 0);
+  if (n === credits && p === points) return;
   credits = n;
+  points = p;
   paintCredits();
 }
 
@@ -561,19 +567,13 @@ function initCreditCalculator() {
     const u = Math.max(1, Math.min(50, Number(units) || 1));
     const rupiah = (u * 5000).toLocaleString("id-ID");
     const earnedCredits = u * 2;
+    const bonusPoints = earnedCredits * 11;
+    const directPoints = earnedCredits * 10;
 
     if (unitsLabel) unitsLabel.textContent = `${u} Unit (Rp ${rupiah})`;
     if (creditsGain) creditsGain.textContent = `+${earnedCredits} Kredit Menfess`;
-    if (menfessVal) menfessVal.textContent = `${earnedCredits}x Kirim Menfess`;
-
-    if (unfollowVal) {
-      if (earnedCredits === 1) {
-        unfollowVal.textContent = "1x Notifikasi Unfollow";
-      } else {
-        const extraNotifs = earnedCredits - 1;
-        unfollowVal.textContent = `Aktivasi + ${extraNotifs}x Notifikasi`;
-      }
-    }
+    if (menfessVal) menfessVal.textContent = `${earnedCredits}x Menfess (+${bonusPoints} Poin Tools)`;
+    if (unfollowVal) unfollowVal.textContent = `${directPoints} Poin (${directPoints}x Notif Unfollow)`;
 
     presets.forEach((btn) => {
       btn.classList.toggle("active", Number(btn.dataset.units) === u);
@@ -601,6 +601,56 @@ function initCreditCalculator() {
   });
 }
 initCreditCalculator();
+
+$("btn-open-convert")?.addEventListener("click", () => {
+  if (!authed) {
+    showModal("gate");
+    return;
+  }
+  const pop = $("convert-pop");
+  if (pop) {
+    pop.hidden = false;
+    const msg = $("convert-pop-msg");
+    if (msg) {
+      msg.className = "msg";
+      msg.textContent = "";
+    }
+  }
+});
+
+$("convert-pop-close")?.addEventListener("click", () => {
+  const pop = $("convert-pop");
+  if (pop) pop.hidden = true;
+});
+
+document.querySelectorAll(".btn-convert-action").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const cr = Number(btn.dataset.credits);
+    const msg = $("convert-pop-msg");
+    if (msg) {
+      msg.className = "msg";
+      msg.textContent = "Memproses penukaran...";
+    }
+    const res = await api("/v1/analytics/convert-credits", {
+      method: "POST",
+      body: JSON.stringify({ credits: cr }),
+    });
+    if (!res.res.ok) {
+      if (msg) {
+        msg.className = "msg msg-err";
+        msg.textContent = res.data.message || "Gagal melakukan penukaran.";
+      }
+      return;
+    }
+    credits = res.data.credits;
+    points = res.data.points;
+    paintCredits();
+    if (msg) {
+      msg.className = "msg msg-ok";
+      msg.textContent = `Berhasil menukar ${cr} Kredit menjadi ${res.data.pointsAdded} Poin Tools!`;
+    }
+  });
+});
 
 $("pay-claim")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/pay-claim", {

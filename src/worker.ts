@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret } from "./lib/crypto.js";
 import { executeDueDetaches } from "./lib/detach.js";
 import { pruneOldWebhookEvents } from "./lib/webhook-events.js";
 import { env } from "./env.js";
+import { rewardSubmissionPoints } from "./lib/currency.js";
 import { ingestTrakteerHistory } from "./lib/trakteer.js";
 import { postTweet, refreshAccessToken } from "./lib/x-oauth.js";
 
@@ -132,6 +133,9 @@ async function tick() {
         .update(bases)
         .set({ lastPublishedAt: new Date(), updatedAt: new Date() })
         .where(eq(bases.id, base.id));
+      rewardSubmissionPoints(claimed.id, claimed.senderId).catch((err) =>
+        console.error("failed to reward menfess points", claimed.id, err),
+      );
       continue;
     }
 
