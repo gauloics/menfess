@@ -8,6 +8,7 @@ import { unfollowSubscriptionId } from "./x-activity.js";
 import { liveSenderXAccess } from "./sender-x.js";
 import { sendXChatMessage } from "./x-chat.js";
 import { getCreatorNotificationSettings } from "./creator-analytics.js";
+import { ensureAccount } from "./accounts.js";
 
 import { getActiveBotToken, setActiveBotToken, getActiveChatKeys, BOT_TOKEN_SETTING_KEY } from "./bot-token.js";
 export { getActiveBotToken, setActiveBotToken, BOT_TOKEN_SETTING_KEY };
@@ -205,7 +206,15 @@ export async function dispatchUnfollowNotification(input: {
   customFetch?: typeof fetch;
   billing?: "empty" | "stopped";
 }) {
+  const trace: Record<string, unknown> = {
+    senderId: input.senderId,
+    xUserId: input.xUserId,
+    billing: input.billing ?? null,
+    targetUserId: input.unfollowUser.id,
+  };
+
   const settings = await getCreatorNotificationSettings(input.senderId);
+  trace.settings = settings;
 
   const billingNote =
     input.billing === "empty"
@@ -214,56 +223,105 @@ export async function dispatchUnfollowNotification(input: {
         ? "\n\n⚠️ Poin Tools tidak cukup untuk event ini, jadi pelacak unfollow dinonaktifkan sementara. Kirim menfess baru (+11 Poin) atau tukar kredit di Studio, lalu aktifkan kembali."
         : "";
   const forced = input.billing === "stopped";
+  trace.forced = forced;
+
   if (!forced && (!settings || settings.channel === "none")) {
-    return { sentTelegram: false, sentXDm: false };
+    trace.decision = "skip_channel_none";
+    console.warn("[unfollow-notify] Notification skipped: channel is none", trace);
+    return { sentTelegram: false, sentXDm: false, trace };
   }
 
   let sentTelegram = false;
   let sentXDm = false;
   const text = formatUnfollowMessage(input.unfollowUser) + billingNote;
-  const sendTelegram = forced || settings?.channel === "telegram" || settings?.channel === "both";
-  const sendXDm = forced || settings?.channel === "x_dm" || settings?.channel === "both";
+  const sendTelegram = forced || settings.channel === "telegram" || settings.channel === "both";
+  const sendXDm = forced || settings.channel === "x_dm" || settings.channel === "both";
 
   if (sendTelegram) {
-    const [sender] = await db.select().from(senders).where(eq(senders.id, input.senderId)).limit(1);
-    if (sender?.accountId) {
-      const [account] = await db.select().from(accounts).where(eq(accounts.id, sender.accountId)).limit(1);
-      if (account?.profileTelegramChatId && env.globalBotToken) {
+    try {
+      const [sender] = await db.select().from(senders).where(eq(senders.id, input.senderId)).limit(1);
+      let accountId = sender?.accountId ?? (settings as { accountId?: string | null }).accountId ?? null;
+      if (!accountId && sender) {
         try {
-          await sendBotNotice(env.globalBotToken, account.profileTelegramChatId, text);
-          sentTelegram = true;
+          const ensured = await ensureAccount(sender);
+          accountId = ensured.account.id;
         } catch (err) {
-          console.error("[dispatchUnfollowNotification] Failed to dispatch Telegram unfollow notice:", err);
+          console.warn(`[unfollow-notify] Failed to ensureAccount for sender ${input.senderId}:`, err);
         }
-      } else {
-        console.warn(
-          `[dispatchUnfollowNotification] Telegram unfollow notice skipped: profileTelegramChatId=${account?.profileTelegramChatId}, globalBotToken=${Boolean(env.globalBotToken)}`,
-        );
       }
-    } else {
-      console.warn(`[dispatchUnfollowNotification] Sender ${input.senderId} has no accountId for Telegram delivery.`);
+      trace.senderAccountId = accountId;
+
+      if (!accountId) {
+        trace.telegram = "skip_no_account_id";
+        console.warn(`[unfollow-notify] Telegram skipped: no accountId found for sender ${input.senderId}`);
+      } else {
+        const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
+        trace.hasTelegramChatId = Boolean(account?.profileTelegramChatId);
+        trace.hasBotToken = Boolean(env.globalBotToken);
+
+        if (!account?.profileTelegramChatId) {
+          trace.telegram = "skip_no_chat_id";
+          console.warn(`[unfollow-notify] Telegram skipped: account ${accountId} has no profileTelegramChatId`);
+        } else if (!env.globalBotToken) {
+          trace.telegram = "skip_no_bot_token";
+          console.warn("[unfollow-notify] Telegram skipped: GLOBAL_BOT_TOKEN is not configured");
+        } else {
+          try {
+            await sendBotNotice(env.globalBotToken, account.profileTelegramChatId, text);
+            sentTelegram = true;
+            trace.telegram = "sent";
+            console.info(`[unfollow-notify] Telegram notice sent successfully to chat ${account.profileTelegramChatId}`);
+          } catch (err) {
+            trace.telegram = "error";
+            trace.telegramError = err instanceof Error ? err.message : String(err);
+            console.error("[unfollow-notify] Failed to dispatch Telegram unfollow notice:", trace.telegramError);
+          }
+        }
+      }
+    } catch (dbErr) {
+      trace.telegram = "db_error";
+      trace.telegramError = dbErr instanceof Error ? dbErr.message : String(dbErr);
+      console.warn(`[unfollow-notify] Telegram DB lookup error:`, trace.telegramError);
     }
+  } else {
+    trace.telegram = "not_selected";
   }
 
   if (sendXDm) {
-    // Only send if user has completed the opt-in verification
-    if (settings?.xDmVerified && input.xUserId) {
-      const result = await deliverBotReply(input.xUserId, text, {
-        customFetch: input.customFetch,
-        channel: "chat",
-      });
-      sentXDm = result.ok;
-      if (!result.ok) {
-        console.warn(`[dispatchUnfollowNotification] deliverBotReply failed for ${input.xUserId}:`, result.error);
-      }
+    if (!settings.xDmVerified) {
+      trace.xDm = "skip_not_verified";
+      console.warn(`[unfollow-notify] X DM skipped: sender ${input.senderId} xDmVerified is false`);
+    } else if (!input.xUserId) {
+      trace.xDm = "skip_no_x_user";
+      console.warn(`[unfollow-notify] X DM skipped: no xUserId provided`);
     } else {
-      console.info(
-        `[dispatchUnfollowNotification] Skipping X DM for sender ${input.senderId}: xDmVerified=${settings?.xDmVerified}, xUserId=${input.xUserId}`,
-      );
+      try {
+        const result = await deliverBotReply(input.xUserId, text, {
+          customFetch: input.customFetch,
+          channel: "chat",
+        });
+        sentXDm = result.ok;
+        trace.xDm = result.ok ? "sent" : "rejected";
+        trace.xDmResult = result;
+        if (result.ok) {
+          console.info(`[unfollow-notify] X Chat message delivered successfully to ${input.xUserId}`);
+        } else {
+          console.warn(`[unfollow-notify] deliverBotReply rejected for ${input.xUserId}:`, result.error);
+        }
+      } catch (err) {
+        trace.xDm = "error";
+        trace.xDmError = err instanceof Error ? err.message : String(err);
+        console.error("[unfollow-notify] X DM delivery fatal error:", trace.xDmError);
+      }
     }
+  } else {
+    trace.xDm = "not_selected";
   }
 
-  return { sentTelegram, sentXDm };
+  trace.sentTelegram = sentTelegram;
+  trace.sentXDm = sentXDm;
+  console.info("[unfollow-notify] Final dispatch result:", trace);
+  return { sentTelegram, sentXDm, trace };
 }
 
 /**

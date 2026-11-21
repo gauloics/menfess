@@ -13,6 +13,7 @@ import {
   sendTestNotification,
   sendXDirectMessage,
 } from "./bot-notification.js";
+import { mergeNotificationChannel } from "./creator-analytics.js";
 
 test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers", () => {
   const mutualMsg = formatUnfollowMessage({
@@ -278,6 +279,31 @@ test("deliverBotReply prioritizes X Chat E2EE when token starts with xcbot_", as
   } finally {
     env.xBotToken = originalToken;
   }
+});
+
+test("mergeNotificationChannel correctly resolves various channel combinations", () => {
+  assert.equal(mergeNotificationChannel(["none", "none"]), "none");
+  assert.equal(mergeNotificationChannel(["telegram", "none"]), "telegram");
+  assert.equal(mergeNotificationChannel(["none", "x_dm"]), "x_dm");
+  assert.equal(mergeNotificationChannel(["telegram", "x_dm"]), "both");
+  assert.equal(mergeNotificationChannel(["both", "none"]), "both");
+  assert.equal(mergeNotificationChannel([null, undefined, "telegram"]), "telegram");
+});
+
+test("dispatchUnfollowNotification returns structured trace and skips when channel is none", async () => {
+  const res = await dispatchUnfollowNotification({
+    senderId: "00000000-0000-0000-0000-000000000001",
+    xUserId: "target-x-123",
+    unfollowUser: {
+      id: "unfoll-456",
+      username: "unfollower",
+      name: "Unfollower Name",
+    },
+  });
+
+  assert.equal(res.sentTelegram, false);
+  assert.equal(res.sentXDm, false);
+  assert.ok("trace" in res);
 });
 
 after(async () => {

@@ -68,6 +68,8 @@ type UnfollowUser = {
 export async function recordInboundUnfollow(event: {
   data?: {
     event_type?: string;
+    event_uuid?: string;
+    created_at?: string;
     filter?: { direction?: string };
     payload?: { source?: { data?: UnfollowUser }; target?: { data?: UnfollowUser } };
   };
@@ -78,21 +80,36 @@ export async function recordInboundUnfollow(event: {
   const target = event.data.payload?.target?.data;
   if (!source?.id || !target?.id || source.id === target.id) return;
   const creds = await db.select().from(senderXCredentials).where(eq(senderXCredentials.xUserId, target.id));
-  const since = new Date(Date.now() - 7 * 86400_000);
+  const eventTime = event.data?.created_at ? new Date(event.data.created_at) : new Date();
+
   for (const cred of creds) {
-    const [dup] = await db
-      .select({ id: creatorFollowerEvents.id })
+    const [latest] = await db
+      .select({
+        id: creatorFollowerEvents.id,
+        eventType: creatorFollowerEvents.eventType,
+        createdAt: creatorFollowerEvents.createdAt,
+      })
       .from(creatorFollowerEvents)
       .where(
         and(
           eq(creatorFollowerEvents.senderId, cred.senderId),
           eq(creatorFollowerEvents.targetUserId, source.id),
           eq(creatorFollowerEvents.eventType, "unfollow"),
-          gte(creatorFollowerEvents.createdAt, since),
         ),
       )
+      .orderBy(desc(creatorFollowerEvents.createdAt))
       .limit(1);
-    if (dup) continue;
+
+    if (latest) {
+      const gapMs = Math.abs(eventTime.getTime() - latest.createdAt.getTime());
+      if (gapMs < 30_000) {
+        console.warn(
+          `[recordInboundUnfollow] Skipping duplicate unfollow event within 30s (${gapMs}ms) for sender ${cred.senderId}, targetUser ${source.id}.`,
+        );
+        continue;
+      }
+    }
+
     const billing = await chargeUnfollowCredit(cred.senderId);
     await recordFollowerEvent({
       senderId: cred.senderId,
@@ -103,15 +120,8 @@ export async function recordInboundUnfollow(event: {
       targetDisplayName: source.name,
       targetAvatarUrl: source.profile_image_url,
     });
-    if (billing === "failed") {
-      try {
-        await unsubscribeUnfollow(target.id);
-      } catch (err) {
-        console.error("unsubscribe unfollow error:", err);
-      }
-    }
     try {
-      await dispatchUnfollowNotification({
+      const notify = await dispatchUnfollowNotification({
         senderId: cred.senderId,
         xUserId: target.id,
         billing: billing === "failed" ? "stopped" : billing === "empty" ? "empty" : undefined,
@@ -121,59 +131,105 @@ export async function recordInboundUnfollow(event: {
           name: source.name,
         },
       });
+      if (!notify.sentTelegram && !notify.sentXDm) {
+        console.warn("[recordInboundUnfollow] Notification was NOT delivered to any channel:", {
+          senderId: cred.senderId,
+          xUserId: target.id,
+          billing,
+          trace: (notify as { trace?: unknown }).trace,
+        });
+      }
     } catch (err) {
-      console.error("dispatch unfollow notification error:", err);
+      console.error("[recordInboundUnfollow] dispatch unfollow notification error:", err);
+    }
+    if (billing === "failed") {
+      try {
+        await unsubscribeUnfollow(target.id);
+      } catch (err) {
+        console.error("unsubscribe unfollow error:", err);
+      }
     }
   }
+}
+
+export type NotificationChannel = "none" | "telegram" | "x_dm" | "both";
+
+export function mergeNotificationChannel(channels: Array<string | null | undefined>): NotificationChannel {
+  const set = new Set(channels.filter((c): c is string => Boolean(c) && c !== "none"));
+  if (set.has("both") || (set.has("telegram") && set.has("x_dm"))) return "both";
+  if (set.has("telegram")) return "telegram";
+  if (set.has("x_dm")) return "x_dm";
+  return "none";
 }
 
 /**
  * Gets or initializes creator notification settings.
  */
 export async function getCreatorNotificationSettings(senderId: string) {
-  const [row] = await db
-    .select()
-    .from(creatorNotificationSettings)
-    .where(eq(creatorNotificationSettings.senderId, senderId))
-    .limit(1);
+  try {
+    const [row] = await db
+      .select()
+      .from(creatorNotificationSettings)
+      .where(eq(creatorNotificationSettings.senderId, senderId))
+      .limit(1);
 
-  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
-  let linkedVerified = false;
-  let linkedOptinAt: Date | null = null;
-  let resolvedChannel = row?.channel ?? "none";
+    let [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+    let accountId = sender?.accountId ?? null;
+    if (!accountId && sender) {
+      try {
+        const ensured = await ensureAccount(sender);
+        sender = ensured.sender;
+        accountId = ensured.account.id;
+      } catch (err) {
+        console.warn(`[getCreatorNotificationSettings] ensureAccount error for sender ${senderId}:`, err);
+      }
+    }
 
-  if (sender?.accountId) {
-    const siblingIds = await accountSenderIds(sender.accountId);
-    if (siblingIds.length > 0) {
-      const siblings = await db
-        .select()
-        .from(creatorNotificationSettings)
-        .where(inArray(creatorNotificationSettings.senderId, siblingIds));
-      for (const sib of siblings) {
-        if (sib.xDmVerified) {
-          linkedVerified = true;
-          linkedOptinAt = sib.xDmOptinAt;
-        }
-        if (sib.channel && sib.channel !== "none" && resolvedChannel === "none") {
-          resolvedChannel = sib.channel;
+    const siblingChannels: string[] = [];
+    let linkedVerified = false;
+    let linkedOptinAt: Date | null = null;
+    let siblingCount = 0;
+
+    if (accountId) {
+      const siblingIds = await accountSenderIds(accountId);
+      siblingCount = siblingIds.length;
+      if (siblingIds.length > 0) {
+        const siblings = await db
+          .select()
+          .from(creatorNotificationSettings)
+          .where(inArray(creatorNotificationSettings.senderId, siblingIds));
+        for (const sib of siblings) {
+          if (sib.channel) siblingChannels.push(sib.channel);
+          if (sib.xDmVerified) {
+            linkedVerified = true;
+            linkedOptinAt = sib.xDmOptinAt ?? linkedOptinAt;
+          }
         }
       }
     }
-  }
 
-  if (!row) {
+    const resolvedChannel = mergeNotificationChannel([row?.channel, ...siblingChannels]);
+    const isVerified = Boolean(row?.xDmVerified || linkedVerified);
+
     return {
       channel: resolvedChannel,
-      xDmOptinAt: linkedOptinAt,
-      xDmVerified: linkedVerified,
+      xDmOptinAt: row?.xDmOptinAt || linkedOptinAt,
+      xDmVerified: isVerified,
+      accountId,
+      hadOwnRow: Boolean(row),
+      siblingCount,
+    };
+  } catch (err) {
+    console.warn(`[getCreatorNotificationSettings] Database error for sender ${senderId}:`, err);
+    return {
+      channel: "none" as const,
+      xDmOptinAt: null,
+      xDmVerified: false,
+      accountId: null,
+      hadOwnRow: false,
+      siblingCount: 0,
     };
   }
-
-  return {
-    channel: resolvedChannel,
-    xDmOptinAt: row.xDmOptinAt || linkedOptinAt,
-    xDmVerified: row.xDmVerified || linkedVerified,
-  };
 }
 
 /**
