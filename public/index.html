@@ -106,6 +106,120 @@
           <p>Belum ada base yang aktif menerima menfess saat ini.</p>
         </div>
         <div id="base-grid" class="base-grid"></div>
+
+        <!-- Skema Biaya & Kredit Layanan (Option 3 UI Component) -->
+        <section class="pricing-section" id="pricing-hub">
+          <div class="pricing-header">
+            <span class="pricing-badge-pill">🪙 Skema Kredit &amp; Tarif</span>
+            <h2 class="pricing-title">Biaya Layanan Transparan</h2>
+            <p class="pricing-subtitle">Tanpa biaya langganan bulanan tersembunyi. Isi kredit sesuai kebutuhan Anda.</p>
+          </div>
+
+          <!-- 3 Kartu Layanan Utama -->
+          <div class="pricing-grid">
+            <div class="pricing-card">
+              <div class="pricing-card-icon">✉️</div>
+              <h3 class="pricing-card-title">Kirim Menfess</h3>
+              <div class="pricing-card-cost">1 Kredit <small>/ kiriman</small></div>
+              <ul class="pricing-feature-list">
+                <li>Terbit otomatis ke base X pilihan</li>
+                <li>Identitas pengirim 100% anonim</li>
+                <li>Penyaringan kata terlarang otomatis</li>
+                <li>Pantau status antrian secara real-time</li>
+              </ul>
+            </div>
+
+            <div class="pricing-card pricing-card-highlight">
+              <div class="pricing-card-icon">🔔</div>
+              <h3 class="pricing-card-title">Pelacak Unfollow X</h3>
+              <div class="pricing-card-cost">1 Kredit <small>/ notifikasi</small></div>
+              <ul class="pricing-feature-list">
+                <li>1 kredit saat aktivasi langganan</li>
+                <li>Notifikasi real-time saat di-unfollow</li>
+                <li>Dikirim langsung via X Chat &amp; Telegram</li>
+                <li>Riwayat unfollower tersimpan di dashboard</li>
+              </ul>
+            </div>
+
+            <div class="pricing-card">
+              <div class="pricing-card-icon">🔗</div>
+              <h3 class="pricing-card-title">Tautan Multi-Akun</h3>
+              <div class="pricing-card-cost pricing-card-free">GRATIS <small>(0 Kredit)</small></div>
+              <ul class="pricing-feature-list">
+                <li>Hubungkan akun X dengan Telegram</li>
+                <li>Akses lewat Web maupun Telegram Mini App</li>
+                <li>Ganti tautan akun tanpa kehilangan kredit</li>
+                <li>Konfirmasi keamanan instan 2-arah</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Simulator & Kalkulator Kredit Interaktif -->
+          <div class="calc-box">
+            <div class="calc-header">
+              <div class="calc-title">
+                <span>⚡ Simulator Top Up Trakteer</span>
+              </div>
+              <span class="calc-rate-badge">1 Unit (Rp 5.000) = 2 Kredit</span>
+            </div>
+
+            <div class="calc-presets">
+              <button type="button" class="calc-btn-preset" data-units="1">1 Unit (Rp 5k)</button>
+              <button type="button" class="calc-btn-preset active" data-units="2">2 Unit (Rp 10k)</button>
+              <button type="button" class="calc-btn-preset" data-units="5">5 Unit (Rp 25k)</button>
+              <button type="button" class="calc-btn-preset" data-units="10">10 Unit (Rp 50k)</button>
+            </div>
+
+            <div class="calc-slider-wrap">
+              <div class="calc-slider-labels">
+                <span>Jumlah Donasi: <strong id="calc-units-label" style="color: var(--ink);">2 Unit (Rp 10.000)</strong></span>
+                <span id="calc-credits-gain" style="color: #fbbf24; font-weight: 700;">+4 Kredit Menfess</span>
+              </div>
+              <input type="range" id="calc-slider" class="calc-slider" min="1" max="20" value="2" step="1" />
+            </div>
+
+            <div class="calc-result-grid">
+              <div class="calc-res-item">
+                <span class="calc-res-label">Dapat Digunakan Untuk</span>
+                <div class="calc-res-val highlight" id="calc-menfess-val">4x Kirim Menfess</div>
+              </div>
+              <div class="calc-res-item">
+                <span class="calc-res-label">Atau Fitur Unfollow</span>
+                <div class="calc-res-val" id="calc-unfollow-val">Aktivasi + 3x Notifikasi</div>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.6rem; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
+              <span class="meta" style="font-size: 0.78rem;">Masuk otomatis via Webhook Trakteer</span>
+              <button type="button" class="btn btn-sm" id="calc-topup-btn">⚡ Buat Kode Top Up</button>
+            </div>
+          </div>
+
+          <!-- Jaminan & Transparansi -->
+          <div class="trust-grid">
+            <div class="trust-card">
+              <span class="trust-icon">🛡️</span>
+              <div>
+                <div class="trust-title">Kredit Melekat di Akun</div>
+                <div class="trust-desc">Ganti atau lepas akun Telegram tidak akan menghanguskan kredit sumber Anda.</div>
+              </div>
+            </div>
+            <div class="trust-card">
+              <span class="trust-icon">⏳</span>
+              <div>
+                <div class="trust-title">Tanpa Kedaluwarsa</div>
+                <div class="trust-desc">Sisa kredit aktif selamanya dan dapat digunakan kapan saja tanpa batas waktu.</div>
+              </div>
+            </div>
+            <div class="trust-card">
+              <span class="trust-icon">⚡</span>
+              <div>
+                <div class="trust-title">Proses Instan</div>
+                <div class="trust-desc">Donasi terdeteksi otomatis detik itu juga setelah pembayaran berhasil.</div>
+              </div>
+            </div>
+          </div>
+        </section>
       </section>
 
       <!-- Base Confess View -->

@@ -547,6 +547,61 @@ $("pay-copy")?.addEventListener("click", async () => {
   }
 });
 
+function initCreditCalculator() {
+  const slider = $("calc-slider");
+  const unitsLabel = $("calc-units-label");
+  const creditsGain = $("calc-credits-gain");
+  const menfessVal = $("calc-menfess-val");
+  const unfollowVal = $("calc-unfollow-val");
+  const presets = document.querySelectorAll(".calc-btn-preset");
+
+  if (!slider) return;
+
+  function updateCalc(units) {
+    const u = Math.max(1, Math.min(50, Number(units) || 1));
+    const rupiah = (u * 5000).toLocaleString("id-ID");
+    const earnedCredits = u * 2;
+
+    if (unitsLabel) unitsLabel.textContent = `${u} Unit (Rp ${rupiah})`;
+    if (creditsGain) creditsGain.textContent = `+${earnedCredits} Kredit Menfess`;
+    if (menfessVal) menfessVal.textContent = `${earnedCredits}x Kirim Menfess`;
+
+    if (unfollowVal) {
+      if (earnedCredits === 1) {
+        unfollowVal.textContent = "1x Notifikasi Unfollow";
+      } else {
+        const extraNotifs = earnedCredits - 1;
+        unfollowVal.textContent = `Aktivasi + ${extraNotifs}x Notifikasi`;
+      }
+    }
+
+    presets.forEach((btn) => {
+      btn.classList.toggle("active", Number(btn.dataset.units) === u);
+    });
+  }
+
+  slider.addEventListener("input", (e) => {
+    updateCalc(e.target.value);
+  });
+
+  presets.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const u = Number(btn.dataset.units);
+      slider.value = u;
+      updateCalc(u);
+    });
+  });
+
+  $("calc-topup-btn")?.addEventListener("click", () => {
+    if (!authed) {
+      showModal("gate");
+      return;
+    }
+    startPayCode();
+  });
+}
+initCreditCalculator();
+
 $("pay-claim")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/pay-claim", {
     method: "POST",
