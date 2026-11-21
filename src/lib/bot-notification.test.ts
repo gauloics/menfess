@@ -5,9 +5,12 @@ import { env } from "../env.js";
 import {
   checkUserFollowsBot,
   checkUserSentDm,
+  deliverBotReply,
+  dispatchUnfollowNotification,
   formatUnfollowMessage,
   handleInboundBotDm,
   isChannelOperational,
+  sendTestNotification,
   sendXDirectMessage,
 } from "./bot-notification.js";
 
@@ -229,6 +232,49 @@ test("handleInboundBotDm sends Tier 1 onboarding guidance for unregistered users
     assert.match(res.replyText, /\/profil/);
     assert.match(sentUrl ?? "", /dm_conversations\/with\/unknown-x-user-0001\/messages/);
     assert.match(sentBody ?? "", /belum terdaftar/);
+  } finally {
+    env.xBotToken = originalToken;
+  }
+});
+
+test("deliverBotReply routes to legacy endpoint when standard token and no chat keys", async () => {
+  const originalToken = env.xBotToken;
+  const originalKeys = env.xChatKeysB64;
+  try {
+    env.xBotToken = "standard-bearer-token";
+    env.xChatKeysB64 = "";
+
+    let capturedUrl = "";
+    const mockFetch: typeof fetch = async (url) => {
+      capturedUrl = String(url);
+      return new Response(JSON.stringify({ data: { dm_conversation_id: "c-123" } }), { status: 200 });
+    };
+
+    const res = await deliverBotReply("target-user-999", "Test reply", {
+      customFetch: mockFetch,
+      channel: "dm",
+    });
+
+    assert.equal(res.ok, true);
+    assert.match(capturedUrl, /dm_conversations\/with\/target-user-999\/messages/);
+  } finally {
+    env.xBotToken = originalToken;
+    env.xChatKeysB64 = originalKeys;
+  }
+});
+
+test("deliverBotReply prioritizes X Chat E2EE when token starts with xcbot_", async () => {
+  const originalToken = env.xBotToken;
+  try {
+    env.xBotToken = "xcbot_mock_token_123";
+
+    const res = await deliverBotReply("target-user-999", "Test reply", {
+      channel: "chat",
+    });
+
+    // Without chat keys configured, sendXChatMessage fails gracefully with key config message
+    assert.equal(res.ok, false);
+    assert.match(res.error ?? "", /Kunci X Chat belum dikonfigurasi/);
   } finally {
     env.xBotToken = originalToken;
   }

@@ -7,6 +7,7 @@ import { sendBotNotice } from "./telegram.js";
 import { unfollowSubscriptionId } from "./x-activity.js";
 import { liveSenderXAccess } from "./sender-x.js";
 import { sendXChatMessage } from "./x-chat.js";
+import { getCreatorNotificationSettings } from "./creator-analytics.js";
 
 import { getActiveBotToken, setActiveBotToken, getActiveChatKeys, BOT_TOKEN_SETTING_KEY } from "./bot-token.js";
 export { getActiveBotToken, setActiveBotToken, BOT_TOKEN_SETTING_KEY };
@@ -24,7 +25,7 @@ export type SendXDmOptions = {
   channel?: "dm" | "chat";
 };
 
-async function deliverBotReply(recipientUserId: string, text: string, options: SendXDmOptions) {
+export async function deliverBotReply(recipientUserId: string, text: string, options: SendXDmOptions) {
   const botToken = await getActiveBotToken();
   const chatKeys = await getActiveChatKeys();
   if (options.channel === "chat" || botToken.startsWith("xcbot_") || Boolean(chatKeys.keysB64)) {
@@ -204,11 +205,7 @@ export async function dispatchUnfollowNotification(input: {
   customFetch?: typeof fetch;
   billing?: "empty" | "stopped";
 }) {
-  const [settings] = await db
-    .select()
-    .from(creatorNotificationSettings)
-    .where(eq(creatorNotificationSettings.senderId, input.senderId))
-    .limit(1);
+  const settings = await getCreatorNotificationSettings(input.senderId);
 
   const billingNote =
     input.billing === "empty"
@@ -236,19 +233,33 @@ export async function dispatchUnfollowNotification(input: {
           await sendBotNotice(env.globalBotToken, account.profileTelegramChatId, text);
           sentTelegram = true;
         } catch (err) {
-          console.error("Failed to dispatch Telegram unfollow notice:", err);
+          console.error("[dispatchUnfollowNotification] Failed to dispatch Telegram unfollow notice:", err);
         }
+      } else {
+        console.warn(
+          `[dispatchUnfollowNotification] Telegram unfollow notice skipped: profileTelegramChatId=${account?.profileTelegramChatId}, globalBotToken=${Boolean(env.globalBotToken)}`,
+        );
       }
+    } else {
+      console.warn(`[dispatchUnfollowNotification] Sender ${input.senderId} has no accountId for Telegram delivery.`);
     }
   }
 
   if (sendXDm) {
     // Only send if user has completed the opt-in verification
     if (settings?.xDmVerified && input.xUserId) {
-      const result = await sendXDirectMessage(input.xUserId, text, input.customFetch);
+      const result = await deliverBotReply(input.xUserId, text, {
+        customFetch: input.customFetch,
+        channel: "chat",
+      });
       sentXDm = result.ok;
+      if (!result.ok) {
+        console.warn(`[dispatchUnfollowNotification] deliverBotReply failed for ${input.xUserId}:`, result.error);
+      }
     } else {
-      console.info(`Skipping X DM for sender ${input.senderId}: xDmVerified=${settings?.xDmVerified}`);
+      console.info(
+        `[dispatchUnfollowNotification] Skipping X DM for sender ${input.senderId}: xDmVerified=${settings?.xDmVerified}, xUserId=${input.xUserId}`,
+      );
     }
   }
 
@@ -297,10 +308,13 @@ export async function sendTestNotification(
     if (!botToken) {
       xResult = { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
     } else {
-      xResult = await sendXDirectMessage(
+      xResult = await deliverBotReply(
         xUserId,
         "🔔 Tes Notifikasi: Bot X berhasil terhubung dan siap mengirimkan peringatan unfollower ke DM ini.",
-        customFetch,
+        {
+          customFetch,
+          channel: "chat",
+        },
       );
     }
   }

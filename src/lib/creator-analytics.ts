@@ -140,10 +140,11 @@ export async function getCreatorNotificationSettings(senderId: string) {
   const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
   let linkedVerified = false;
   let linkedOptinAt: Date | null = null;
+  let resolvedChannel = row?.channel ?? "none";
 
   if (sender?.accountId) {
     const siblingIds = await accountSenderIds(sender.accountId);
-    if (siblingIds.length > 1) {
+    if (siblingIds.length > 0) {
       const siblings = await db
         .select()
         .from(creatorNotificationSettings)
@@ -152,7 +153,9 @@ export async function getCreatorNotificationSettings(senderId: string) {
         if (sib.xDmVerified) {
           linkedVerified = true;
           linkedOptinAt = sib.xDmOptinAt;
-          break;
+        }
+        if (sib.channel && sib.channel !== "none" && resolvedChannel === "none") {
+          resolvedChannel = sib.channel;
         }
       }
     }
@@ -160,14 +163,14 @@ export async function getCreatorNotificationSettings(senderId: string) {
 
   if (!row) {
     return {
-      channel: "none",
+      channel: resolvedChannel,
       xDmOptinAt: linkedOptinAt,
       xDmVerified: linkedVerified,
     };
   }
 
   return {
-    channel: row.channel,
+    channel: resolvedChannel,
     xDmOptinAt: row.xDmOptinAt || linkedOptinAt,
     xDmVerified: row.xDmVerified || linkedVerified,
   };
@@ -180,28 +183,33 @@ export async function updateCreatorNotificationSettings(senderId: string, channe
   const validChannels = ["none", "telegram", "x_dm", "both"];
   const sanitized = validChannels.includes(channel) ? channel : "none";
 
-  const [existing] = await db
-    .select({ senderId: creatorNotificationSettings.senderId })
-    .from(creatorNotificationSettings)
-    .where(eq(creatorNotificationSettings.senderId, senderId))
-    .limit(1);
+  const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
+  const targetSenderIds = sender?.accountId ? await accountSenderIds(sender.accountId) : [senderId];
 
-  if (existing) {
-    await db
-      .update(creatorNotificationSettings)
-      .set({
+  for (const sId of targetSenderIds) {
+    const [existing] = await db
+      .select({ senderId: creatorNotificationSettings.senderId })
+      .from(creatorNotificationSettings)
+      .where(eq(creatorNotificationSettings.senderId, sId))
+      .limit(1);
+
+    if (existing) {
+      await db
+        .update(creatorNotificationSettings)
+        .set({
+          channel: sanitized,
+          updatedAt: new Date(),
+        })
+        .where(eq(creatorNotificationSettings.senderId, sId));
+    } else {
+      await db.insert(creatorNotificationSettings).values({
+        senderId: sId,
         channel: sanitized,
+        xDmVerified: false,
+        createdAt: new Date(),
         updatedAt: new Date(),
-      })
-      .where(eq(creatorNotificationSettings.senderId, senderId));
-  } else {
-    await db.insert(creatorNotificationSettings).values({
-      senderId,
-      channel: sanitized,
-      xDmVerified: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+      });
+    }
   }
 
   return getCreatorNotificationSettings(senderId);
