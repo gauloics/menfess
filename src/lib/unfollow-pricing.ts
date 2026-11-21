@@ -5,7 +5,9 @@ import { platformSettings } from "../db/schema.js";
 export type UnfollowPricingTier = "free" | "discount" | "full";
 
 export const UNFOLLOW_TIER_KEY = "pricing:unfollow_tier";
+/** Key in platformSettings for unfollow tracker signup cost in Points (default: 1 Poin) */
 export const UNFOLLOW_SIGNUP_COST_KEY = "pricing:unfollow_signup_cost";
+/** Key in platformSettings for unfollow event notification cost in Points (default: 1 Poin) */
 export const UNFOLLOW_EVENT_COST_KEY = "pricing:unfollow_event_cost";
 
 const DEFAULT_UNFOLLOW_COST = 1;

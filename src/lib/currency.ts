@@ -165,3 +165,57 @@ export async function chargeUnfollowPoint(
 
   return updated.points <= 0 ? "empty" : "charged";
 }
+
+/**
+ * Deducts points for unfollow tracker signup/activation.
+ * Throws ApiError if points are insufficient.
+ */
+export async function chargeUnfollowSignup(accountId: string, cost: number) {
+  if (cost <= 0) return { ok: true, debited: false, cost: 0 };
+
+  const [updated] = await db
+    .update(accounts)
+    .set({ points: sql`${accounts.points} - ${cost}` })
+    .where(and(eq(accounts.id, accountId), gte(accounts.points, cost)))
+    .returning({ id: accounts.id, points: accounts.points, credits: accounts.credits });
+
+  if (!updated) {
+    const [acc] = await db.select({ points: accounts.points }).from(accounts).where(eq(accounts.id, accountId)).limit(1);
+    throw new ApiError("INSUFFICIENT_CREDITS", {
+      field: "points",
+      message: `Poin Tools tidak cukup. Membutuhkan ${cost} poin untuk mendaftarkan jejak unfollow. Saldo Anda: ${acc?.points ?? 0} poin. Kirim menfess (+11 poin) atau tukar kredit ke poin terlebih dahulu.`,
+    });
+  }
+
+  await db.insert(currencyTransactions).values({
+    id: crypto.randomUUID(),
+    accountId,
+    currency: "point",
+    amount: -cost,
+    action: "unfollow_signup",
+    metadata: { cost },
+  });
+
+  return { ok: true, debited: true, cost, account: updated };
+}
+
+/**
+ * Refunds points for unfollow tracker signup if webhook subscription fails.
+ */
+export async function refundUnfollowSignup(accountId: string, cost: number) {
+  if (cost <= 0) return;
+
+  await db
+    .update(accounts)
+    .set({ points: sql`${accounts.points} + ${cost}` })
+    .where(eq(accounts.id, accountId));
+
+  await db.insert(currencyTransactions).values({
+    id: crypto.randomUUID(),
+    accountId,
+    currency: "point",
+    amount: cost,
+    action: "unfollow_signup_refund",
+    metadata: { cost },
+  });
+}

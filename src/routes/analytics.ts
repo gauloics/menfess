@@ -6,7 +6,7 @@ import { accounts, senders, webhookEvents } from "../db/schema.js";
 import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
 import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, revokeBotDmVerified, sendTestNotification } from "../lib/bot-notification.js";
-import { convertCreditsToPoints } from "../lib/currency.js";
+import { chargeUnfollowSignup, convertCreditsToPoints, refundUnfollowSignup } from "../lib/currency.js";
 import { globalBotLink } from "../lib/global-bot.js";
 import { requireSender } from "../lib/auth.js";
 import {
@@ -106,6 +106,7 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
       already: true,
       cost: 0,
       credits: account.credits,
+      points: account.points,
     });
   }
 
@@ -114,17 +115,7 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
 
   let debited = false;
   if (cost > 0) {
-    const [updated] = await db
-      .update(accounts)
-      .set({ credits: sql`${accounts.credits} - ${cost}` })
-      .where(and(eq(accounts.id, account.id), gte(accounts.credits, cost)))
-      .returning({ id: accounts.id, credits: accounts.credits });
-
-    if (!updated) {
-      throw new ApiError("INSUFFICIENT_CREDITS", {
-        message: `Kredit tidak cukup. Membutuhkan ${cost} kredit untuk mendaftarkan jejak unfollow. Saldo Anda: ${account.credits} kredit.`,
-      });
-    }
+    await chargeUnfollowSignup(account.id, cost);
     debited = true;
   }
 
@@ -133,15 +124,16 @@ analytics.post("/unfollow-subscription", requireSender, async (c) => {
 
   if (!result.ok) {
     if (debited && cost > 0) {
-      await db
-        .update(accounts)
-        .set({ credits: sql`${accounts.credits} + ${cost}` })
-        .where(eq(accounts.id, account.id));
+      await refundUnfollowSignup(account.id, cost);
     }
     throw new ApiError("UNAVAILABLE", { message: result.message });
   }
 
-  const [currentAcc] = await db.select({ credits: accounts.credits }).from(accounts).where(eq(accounts.id, account.id)).limit(1);
+  const [currentAcc] = await db
+    .select({ credits: accounts.credits, points: accounts.points })
+    .from(accounts)
+    .where(eq(accounts.id, account.id))
+    .limit(1);
 
   return c.json({
     ok: true,
