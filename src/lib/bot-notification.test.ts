@@ -4,14 +4,12 @@ import { sql } from "../db/index.js";
 import { env } from "../env.js";
 import {
   checkUserFollowsBot,
-  checkUserSentDm,
   deliverBotReply,
   dispatchUnfollowNotification,
   formatUnfollowMessage,
   handleInboundBotDm,
   isChannelOperational,
   sendTestNotification,
-  sendXDirectMessage,
 } from "./bot-notification.js";
 import { mergeNotificationChannel } from "./creator-analytics.js";
 
@@ -41,103 +39,19 @@ test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowe
   assert.match(unknownMsg, /Dilarang keras/);
 });
 
-test("sendXDirectMessage handles success and failure HTTP responses", async () => {
+test("deliverBotReply fails-closed when X Chat keys or tokens are not configured", async () => {
   const originalToken = env.xBotToken;
-  try {
-    env.xBotToken = "fake-token";
-
-    let capturedUrl = "";
-    let capturedBody = "";
-
-    const mockSuccessFetch: typeof fetch = async (input, init) => {
-      capturedUrl = String(input);
-      capturedBody = String(init?.body);
-      return new Response(JSON.stringify({ data: { id: "dm-123" } }), { status: 201 });
-    };
-
-    const resSuccess = await sendXDirectMessage("target-user-123", "Hello from bot!", mockSuccessFetch);
-    assert.equal(resSuccess.ok, true);
-    assert.equal(capturedUrl, "https://api.x.com/2/dm_conversations/with/target-user-123/messages");
-    assert.deepEqual(JSON.parse(capturedBody), { text: "Hello from bot!" });
-
-    // Test error response
-    const mockErrorFetch: typeof fetch = async () => {
-      return new Response(JSON.stringify({ detail: "User has blocked the bot." }), { status: 403 });
-    };
-
-    const resError = await sendXDirectMessage("target-user-123", "Hello", mockErrorFetch);
-    assert.equal(resError.ok, false);
-    assert.match(resError.error ?? "", /User has blocked the bot/);
-
-    // Test network throw
-    const mockThrowFetch: typeof fetch = async () => {
-      throw new Error("DNS resolution failure");
-    };
-
-    const resThrow = await sendXDirectMessage("target-user-123", "Hello", mockThrowFetch);
-    assert.equal(resThrow.ok, false);
-    assert.match(resThrow.error ?? "", /DNS resolution failure/);
-  } finally {
-    env.xBotToken = originalToken;
-  }
-});
-
-test("sendXDirectMessage returns error if xBotToken is empty", async () => {
-  const originalToken = env.xBotToken;
+  const originalKeys = env.xChatKeysB64;
   try {
     env.xBotToken = "";
-    const res = await sendXDirectMessage("target-user-123", "Hello");
+    env.xChatKeysB64 = "";
+
+    const res = await deliverBotReply("target-user-123", "Hello from bot!");
     assert.equal(res.ok, false);
-    assert.match(res.error ?? "", /belum dikonfigurasi/);
+    assert.match(res.error ?? "", /X_BOT_BEARER_TOKEN|Kunci X Chat belum dikonfigurasi/);
   } finally {
     env.xBotToken = originalToken;
-  }
-});
-
-test("checkUserSentDm returns true when DM events contain sender messages", async () => {
-  const originalToken = env.xBotToken;
-  try {
-    env.xBotToken = "fake-token";
-
-    // 1. User has sent message
-    const mockFoundFetch: typeof fetch = async () => {
-      return new Response(
-        JSON.stringify({
-          data: [
-            { id: "1", sender_id: "other-user", event_type: "MessageCreate" },
-            { id: "2", sender_id: "target-user-456", event_type: "MessageCreate" },
-          ],
-        }),
-        { status: 200 },
-      );
-    };
-
-    const resFound = await checkUserSentDm("target-user-456", mockFoundFetch);
-    assert.equal(resFound.hasSent, true);
-
-    // 2. User has not sent message (empty or only bot sent)
-    const mockNotFoundFetch: typeof fetch = async () => {
-      return new Response(
-        JSON.stringify({
-          data: [{ id: "1", sender_id: "bot-user", event_type: "MessageCreate" }],
-        }),
-        { status: 200 },
-      );
-    };
-
-    const resNotFound = await checkUserSentDm("target-user-456", mockNotFoundFetch);
-    assert.equal(resNotFound.hasSent, false);
-
-    // 3. API Error
-    const mockErrFetch: typeof fetch = async () => {
-      return new Response(JSON.stringify({ detail: "Rate limit exceeded" }), { status: 429 });
-    };
-
-    const resErr = await checkUserSentDm("target-user-456", mockErrFetch);
-    assert.equal(resErr.hasSent, false);
-    assert.match(resErr.error ?? "", /Rate limit/);
-  } finally {
-    env.xBotToken = originalToken;
+    env.xChatKeysB64 = originalKeys;
   }
 });
 
@@ -214,57 +128,22 @@ test("handleInboundBotDm sends Tier 1 onboarding guidance for unregistered users
   const originalToken = env.xBotToken;
   env.xBotToken = "fake-token";
   try {
-    let sentBody: string | undefined;
-    let sentUrl: string | undefined;
-
-    const mockFetch: typeof fetch = async (url, init) => {
-      sentUrl = String(url);
-      sentBody = init?.body ? String(init.body) : undefined;
-      return new Response(JSON.stringify({ data: { id: "dm-123" } }), { status: 201 });
-    };
-
-    const res = await handleInboundBotDm("unknown-x-user-0001", mockFetch);
+    const res = await handleInboundBotDm("unknown-x-user-0001");
 
     assert.equal(res.tier, 1);
     assert.equal(res.isRegistered, false);
     assert.equal(res.hasUnfollowSub, false);
-    assert.equal(res.replySent, true);
     assert.match(res.replyText, /belum terdaftar di Menfess Studio/i);
     assert.match(res.replyText, /\/profil/);
-    assert.match(sentUrl ?? "", /dm_conversations\/with\/unknown-x-user-0001\/messages/);
-    assert.match(sentBody ?? "", /belum terdaftar/);
+    // Without active X Chat keys in unit test env, delivery fails-closed safely
+    assert.equal(res.replySent, false);
+    assert.match(res.error ?? "", /Kunci X Chat belum dikonfigurasi/);
   } finally {
     env.xBotToken = originalToken;
   }
 });
 
-test("deliverBotReply routes to legacy endpoint when standard token and no chat keys", async () => {
-  const originalToken = env.xBotToken;
-  const originalKeys = env.xChatKeysB64;
-  try {
-    env.xBotToken = "standard-bearer-token";
-    env.xChatKeysB64 = "";
-
-    let capturedUrl = "";
-    const mockFetch: typeof fetch = async (url) => {
-      capturedUrl = String(url);
-      return new Response(JSON.stringify({ data: { dm_conversation_id: "c-123" } }), { status: 200 });
-    };
-
-    const res = await deliverBotReply("target-user-999", "Test reply", {
-      customFetch: mockFetch,
-      channel: "dm",
-    });
-
-    assert.equal(res.ok, true);
-    assert.match(capturedUrl, /dm_conversations\/with\/target-user-999\/messages/);
-  } finally {
-    env.xBotToken = originalToken;
-    env.xChatKeysB64 = originalKeys;
-  }
-});
-
-test("deliverBotReply prioritizes X Chat E2EE when token starts with xcbot_", async () => {
+test("deliverBotReply routes to X Chat E2EE and fails gracefully when keys not configured", async () => {
   const originalToken = env.xBotToken;
   try {
     env.xBotToken = "xcbot_mock_token_123";

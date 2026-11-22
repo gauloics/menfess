@@ -26,67 +26,12 @@ export type SendXDmOptions = {
   channel?: "dm" | "chat";
 };
 
-export async function deliverBotReply(recipientUserId: string, text: string, options: SendXDmOptions) {
-  const botToken = await getActiveBotToken();
-  const chatKeys = await getActiveChatKeys();
-  if (options.channel === "chat" || botToken.startsWith("xcbot_") || Boolean(chatKeys.keysB64)) {
-    return sendXChatMessage(recipientUserId, text, options);
-  }
-  return sendXDirectMessage(recipientUserId, text, options);
-}
-
-/**
- * Sends a Direct Message to a recipient via X API v2 using the bot token.
- * Prefers replying to an active conversation ID if provided, otherwise falls back to 1:1 participant endpoint.
- */
-export async function sendXDirectMessage(
+export async function deliverBotReply(
   recipientUserId: string,
   text: string,
-  options?: SendXDmOptions | typeof fetch,
-): Promise<{ ok: boolean; conversationId?: string; error?: string }> {
-  const botToken = await getActiveBotToken();
-  if (!botToken) {
-    console.warn("X_BOT_BEARER_TOKEN is not configured; skipping X DM dispatch.");
-    return { ok: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi di server." };
-  }
-
-  const customFetch = typeof options === "function" ? options : options?.customFetch;
-  const conversationId = typeof options === "object" ? options?.conversationId : undefined;
-  const fetcher = customFetch ?? fetch;
-
-  const url = conversationId
-    ? `https://api.x.com/2/dm_conversations/${encodeURIComponent(conversationId)}/messages`
-    : `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(recipientUserId)}/messages`;
-
-  try {
-    const res = await fetcher(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${botToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ text }),
-    });
-
-    if (!res.ok) {
-      const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
-      const errMsg = errJson.detail || errJson.title || `X DM API responded with status ${res.status}`;
-      console.error(`Failed to send X DM to ${recipientUserId} (${url}):`, errMsg);
-      return { ok: false, error: errMsg };
-    }
-
-    const resJson = (await res.json().catch(() => ({}))) as {
-      data?: { dm_conversation_id?: string; dm_event_id?: string };
-    };
-
-    return {
-      ok: true,
-      conversationId: resJson.data?.dm_conversation_id,
-    };
-  } catch (err) {
-    console.error(`Network error sending X DM to ${recipientUserId}:`, err);
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  options?: SendXDmOptions,
+) {
+  return sendXChatMessage(recipientUserId, text, options);
 }
 
 /**
@@ -113,55 +58,6 @@ export async function hasRecordedInboundBotMessage(xUserId: string): Promise<boo
   } catch (err) {
     console.warn("[hasRecordedInboundBotMessage] DB lookup error:", err);
     return false;
-  }
-}
-
-/**
- * Checks if a specific user has sent a Direct Message to the bot.
- * Queries GET /2/dm_conversations/with/:participant_id/dm_events using the bot token.
- */
-export async function checkUserSentDm(
-  userXId: string,
-  customFetch?: typeof fetch,
-): Promise<{ hasSent: boolean; error?: string }> {
-  const botToken = await getActiveBotToken();
-  if (!botToken) {
-    return { hasSent: false, error: "X_BOT_BEARER_TOKEN belum dikonfigurasi." };
-  }
-
-  // Token xcbot_ adalah token X Chat E2EE dan tidak kompatibel dengan v2 plaintext dm_conversations.
-  // Percayakan deteksi interaksi pada event webhook inbound di database.
-  if (botToken.startsWith("xcbot_")) {
-    return { hasSent: false };
-  }
-
-  const fetcher = customFetch ?? fetch;
-  const url = `https://api.x.com/2/dm_conversations/with/${encodeURIComponent(userXId)}/dm_events?max_results=10&dm_event.fields=sender_id,text,created_at`;
-
-  try {
-    const res = await fetcher(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${botToken}`,
-      },
-    });
-
-    if (!res.ok) {
-      const errJson = (await res.json().catch(() => ({}))) as { detail?: string; title?: string };
-      const errMsg = errJson.detail || errJson.title || `X API error ${res.status}`;
-      console.error(`[checkUserSentDm] X API error ${res.status} for user ${userXId}:`, errMsg);
-      return { hasSent: false, error: errMsg };
-    }
-
-    const data = (await res.json().catch(() => ({}))) as {
-      data?: Array<{ sender_id?: string; event_type?: string }>;
-    };
-
-    const hasSent = Boolean(data.data?.some((evt) => evt.sender_id === userXId));
-    return { hasSent };
-  } catch (err) {
-    console.error("Network error checking user DM:", err);
-    return { hasSent: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 

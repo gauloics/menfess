@@ -7,7 +7,6 @@ import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
 import {
   checkUserFollowsBot,
-  checkUserSentDm,
   hasRecordedInboundBotMessage,
   isChannelOperational,
   revokeBotDmVerified,
@@ -304,16 +303,7 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
       });
     }
 
-    let dmCheck: { hasSent: boolean; error?: string };
-    if (priorInbound) {
-      dmCheck = { hasSent: true };
-    } else {
-      dmCheck = await checkUserSentDm(resolved.credentials.xUserId);
-      if (dmCheck.error) {
-        console.warn("[verify-status] checkUserSentDm API error:", dmCheck.error);
-      }
-    }
-    if (!dmCheck.hasSent) {
+    if (!priorInbound) {
       return c.json({
         ok: true,
         verified: false,
@@ -321,7 +311,7 @@ analytics.get("/notifications/verify-status", requireSender, async (c) => {
         isFollowing: true,
         telegramLinked,
         hasSentDm: false,
-        dmCheckError: dmCheck.error ?? null,
+        dmCheckError: null,
         settings,
         readiness: {
           telegram: telegramLinked,
