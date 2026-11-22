@@ -4,8 +4,10 @@ import type {
   PreparedConversationChange,
   SendPayload,
 } from "@xdevplatform/chat-xdk-server";
+import { sql } from "../db/index.js";
 import { env } from "../env.js";
-import { getActiveBotToken, getActiveChatKeys } from "./bot-token.js";
+import { getActiveBotToken, getActiveChatKeys, setActiveChatKeys } from "./bot-token.js";
+import { recordApiUsage } from "./api-usage.js";
 
 /** X Chat conversation ids use ":" in events and "-" in URL paths. */
 export function chatConversationPathId(conversationId: string): string {
@@ -128,8 +130,14 @@ export async function sendXChatMessage(
     ]);
     if ("error" in botKeys) return { ok: false, error: botKeys.error };
     if ("error" in recipientKeys) return { ok: false, error: recipientKeys.error };
-    if (botKeys.length === 0 || recipientKeys.length === 0) {
-      return { ok: false, error: "Kunci publik X Chat tidak ditemukan." };
+    if (botKeys.length === 0) {
+      return { ok: false, error: "Kunci publik bot X Chat tidak ditemukan di X." };
+    }
+    if (recipientKeys.length === 0) {
+      return {
+        ok: false,
+        error: "Kunci publik X Chat penerima belum terdaftar (pengguna belum mengaktifkan atau membuka X Chat E2EE di aplikasi X).",
+      };
     }
 
     const verified = [...botKeys, ...recipientKeys].filter((row) =>
@@ -206,5 +214,227 @@ export async function sendXChatMessage(
   } catch (err) {
     console.error(`Network error sending X Chat message to ${recipientUserId}:`, err);
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Auto-register / import X Chat E2EE keys at startup
+// ---------------------------------------------------------------------------
+
+const PROVISIONING_LOCK_ID = 8822319; // Unique advisory lock ID for bot key provisioning
+
+export type EnsureBotChatKeysResult = {
+  ok: boolean;
+  source?: "db" | "env" | "registered";
+  version?: string;
+  error?: string;
+};
+
+/**
+ * Ensures the bot has X Chat E2EE keys ready using a zero-touch cloud flow.
+ *
+ * Implements architectural recommendations from Grok 4.7 & X docs:
+ *  1. Uses Postgres advisory lock to avoid race conditions across multi-instance boots.
+ *  2. Step 1: Check DB (getActiveChatKeys) → if keys exist & valid, session ready.
+ *  3. Step 2: Check env (X_CHAT_KEYS_B64 + X_CHAT_KEY_VERSION) → save to DB & session ready.
+ *  4. Step 3: Check X API (GET /2/users/:id/public_keys):
+ *     - If keys already exist on X but DB/env is empty: FAIL-CLOSED. Do not generate
+ *       new keys to avoid stranding old conversations or corrupting identity.
+ *     - If no keys on X:
+ *       a. Generate keypairs via chat.generateKeypairs()
+ *       b. IMMEDIATELY export private key blob and persist to DB (private key first!)
+ *       c. POST public key to X API
+ *       d. Verify public key fingerprint & record final version
+ *       e. Release lock
+ */
+export async function ensureBotChatKeys(): Promise<EnsureBotChatKeysResult> {
+  const botUserId = env.xBotUserId;
+  if (!botUserId) {
+    return { ok: false, error: "X_BOT_USER_ID belum disetel." };
+  }
+
+  const botToken = await getActiveBotToken();
+  if (!botToken) {
+    return { ok: false, error: "X_BOT_BEARER_TOKEN belum disetel." };
+  }
+
+  // --- Step 1: Check DB (hot path, no lock needed) ---
+  const dbKeys = await getActiveChatKeys();
+  if (dbKeys.keysB64 && dbKeys.version && dbKeys.version !== "pending") {
+    console.log(`[x-chat-keys] Kunci X Chat ditemukan di DB (version: ${dbKeys.version}), siap digunakan.`);
+    sessionPromise = null;
+    return { ok: true, source: "db", version: dbKeys.version };
+  }
+
+  // --- Step 2: Check env seed (fallback) ---
+  if (env.xChatKeysB64 && env.xChatKeyVersion) {
+    console.log("[x-chat-keys] Kunci X Chat ditemukan di env, menyimpan ke DB...");
+    try {
+      await setActiveChatKeys(env.xChatKeysB64, env.xChatKeyVersion);
+      sessionPromise = null;
+      console.log(`[x-chat-keys] Kunci dari env berhasil disimpan ke DB (version: ${env.xChatKeyVersion}).`);
+      return { ok: true, source: "env", version: env.xChatKeyVersion };
+    } catch (err) {
+      console.error("[x-chat-keys] Gagal menyimpan kunci env ke DB:", err);
+      return { ok: true, source: "env", version: env.xChatKeyVersion };
+    }
+  }
+
+  // --- Step 3: Provisioning path with Distributed Advisory Lock ---
+  let hasLock = false;
+  try {
+    try {
+      const lockRes = await sql<{ pg_try_advisory_lock: boolean }[]>`SELECT pg_try_advisory_lock(${PROVISIONING_LOCK_ID});`;
+      hasLock = Boolean(lockRes[0]?.pg_try_advisory_lock);
+    } catch {
+      // If DB doesn't support advisory locks or test mock, proceed with local lock
+      hasLock = true;
+    }
+
+    if (!hasLock) {
+      console.log("[x-chat-keys] Instance lain sedang melakukan provisioning kunci. Menunggu 3 detik...");
+      await new Promise((res) => setTimeout(res, 3000));
+      const retryKeys = await getActiveChatKeys();
+      if (retryKeys.keysB64 && retryKeys.version && retryKeys.version !== "pending") {
+        sessionPromise = null;
+        return { ok: true, source: "db", version: retryKeys.version };
+      }
+      return { ok: false, error: "Menunggu provisioning kunci dari instance lain selesai." };
+    }
+
+    // Re-check DB under lock
+    const currentKeys = await getActiveChatKeys();
+    if (currentKeys.keysB64 && currentKeys.version && currentKeys.version !== "pending") {
+      sessionPromise = null;
+      return { ok: true, source: "db", version: currentKeys.version };
+    }
+
+    // Check X API for existing public keys
+    console.log("[x-chat-keys] Tidak ada kunci di DB/env. Memeriksa X API...");
+    const checkUrl = `https://api.x.com/2/users/${encodeURIComponent(botUserId)}/public_keys?public_key.fields=public_key_version,public_key_fingerprint,public_key`;
+    const checkRes = await fetch(checkUrl, {
+      headers: { Authorization: `Bearer ${botToken}`, "Content-Type": "application/json" },
+    });
+    await recordApiUsage({
+      provider: "x",
+      operation: "x.chat.keys.check",
+      source: "Auto-register kunci chat",
+      units: 1,
+      httpStatus: checkRes.status,
+      detail: `GET /2/users/${botUserId}/public_keys`,
+    });
+
+    if (checkRes.ok) {
+      const checkJson = (await checkRes.json().catch(() => ({}))) as { data?: unknown[] };
+      const existingKeys = Array.isArray(checkJson.data) ? checkJson.data : [];
+
+      if (existingKeys.length > 0) {
+        // FAIL-CLOSED: Kunci publik ada di X, tetapi private key blob tidak ada di DB/env.
+        // Jangan generate baru agar tidak menimpa identitas bot yang sudah terdaftar.
+        console.error(
+          `[x-chat-keys] ❌ GAGAL: Bot memiliki ${existingKeys.length} kunci publik aktif di X, ` +
+          `namun private key blob tidak ditemukan di DB atau environment variable.\n` +
+          `Solusi:\n` +
+          `1. Jalankan 'npx tsx scripts/export-x-chat-keys.ts' dengan X_BOT_JUICEBOX_PIN untuk mengekstrak kunci privat bot dari Juicebox.\n` +
+          `2. Atau masukkan X_CHAT_KEYS_B64 dan X_CHAT_KEY_VERSION ke env Railway.`
+        );
+        return {
+          ok: false,
+          error: "Kunci publik sudah terdaftar di X namun private key blob tidak ada di server. Ekspor kunci via Juicebox PIN.",
+        };
+      }
+    } else if (checkRes.status !== 404) {
+      const errJson = await checkRes.json().catch(() => ({}));
+      console.warn("[x-chat-keys] Respons tidak terduga saat memeriksa kunci publik di X:", checkRes.status, errJson);
+    }
+
+    // --- Fresh Registration: Urutan Aman (Private Key Dulu, Publish Kemudian) ---
+    console.log("[x-chat-keys] Belum ada kunci di X. Melakukan inisialisasi keypair baru...");
+
+    const { createChat } = await import("@xdevplatform/chat-xdk-server");
+    const chat = await createChat();
+    const registration = chat.generateKeypairs();
+    const pk = registration.publicKey;
+
+    // 1. Ekspor & amankan private key blob ke DB sebelum melakukan HTTP POST ke X
+    const blob = Buffer.from(chat.exportKeys()).toString("base64");
+    await setActiveChatKeys(blob, "pending");
+    console.log("[x-chat-keys] Private key blob berhasil dienkripsi dan diamankan ke database (status: pending).");
+
+    // 2. Publikasikan public key ke X API
+    const registerRes = await fetch(
+      `https://api.x.com/2/users/${encodeURIComponent(botUserId)}/public_keys`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${botToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          public_key: {
+            identity_public_key_signature: pk.identityPublicKeySignature,
+            public_key: pk.publicKey,
+            public_key_fingerprint: pk.publicKeyFingerprint,
+            registration_method: pk.registrationMethod,
+            signing_public_key: pk.signingPublicKey,
+            signing_public_key_signature: pk.signingPublicKeySignature,
+          },
+        }),
+      },
+    );
+    await recordApiUsage({
+      provider: "x",
+      operation: "x.chat.keys.register",
+      source: "Auto-register kunci chat",
+      units: 1,
+      httpStatus: registerRes.status,
+      detail: `POST /2/users/${botUserId}/public_keys`,
+    });
+
+    const registerJson = (await registerRes.json().catch(() => ({}))) as {
+      data?: { public_key_version?: string; version?: string };
+      detail?: string;
+      title?: string;
+    };
+
+    if (!registerRes.ok) {
+      const errMsg = registerJson.detail || registerJson.title || `Registrasi kunci publik ditolak (${registerRes.status}).`;
+      console.error("[x-chat-keys] ❌ Gagal mendaftarkan kunci ke X:", errMsg);
+      return { ok: false, error: errMsg };
+    }
+
+    // 3. Tentukan version yang sah dari respons atau list X API
+    let version = registerJson.data?.public_key_version || registerJson.data?.version || "";
+    if (!version) {
+      const listedRes = await fetch(
+        `https://api.x.com/2/users/${encodeURIComponent(botUserId)}/public_keys?public_key.fields=public_key_version,public_key_fingerprint`,
+        { headers: { Authorization: `Bearer ${botToken}` } },
+      );
+      const listedJson = (await listedRes.json().catch(() => ({}))) as {
+        data?: Array<{ public_key_version?: string; public_key_fingerprint?: string }>;
+      };
+      const match = listedJson.data?.find(
+        (row) => row.public_key_fingerprint === pk.publicKeyFingerprint,
+      );
+      version = match?.public_key_version || "1";
+    }
+
+    // 4. Update status ke version final yang sudah terpublikasi
+    await setActiveChatKeys(blob, version);
+    sessionPromise = null;
+
+    console.log(`[x-chat-keys] 🎉 Kunci X Chat E2EE berhasil didaftarkan dan diaktifkan (version: ${version}).`);
+    return { ok: true, source: "registered", version };
+  } catch (err) {
+    console.error("[x-chat-keys] ❌ Error saat auto-provisioning kunci:", err);
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (hasLock) {
+      try {
+        await sql`SELECT pg_advisory_unlock(${PROVISIONING_LOCK_ID});`;
+      } catch {
+        // non-fatal
+      }
+    }
   }
 }

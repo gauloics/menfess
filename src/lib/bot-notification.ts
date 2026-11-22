@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { accounts, creatorNotificationSettings, platformSettings, senders, senderXCredentials } from "../db/schema.js";
+import { accounts, creatorNotificationSettings, platformSettings, senders, senderXCredentials, webhookEvents } from "../db/schema.js";
 import { env } from "../env.js";
 import { decryptSecret, encryptSecret } from "./crypto.js";
 import { sendBotNotice } from "./telegram.js";
@@ -86,6 +86,33 @@ export async function sendXDirectMessage(
   } catch (err) {
     console.error(`Network error sending X DM to ${recipientUserId}:`, err);
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Checks if a specific user has sent an inbound message (DM or X Chat) to the bot
+ * by inspecting recorded inbound webhook events in the database.
+ */
+export async function hasRecordedInboundBotMessage(xUserId: string): Promise<boolean> {
+  if (!xUserId) return false;
+  try {
+    const since = new Date(Date.now() - 30 * 86400_000);
+    const [row] = await db
+      .select({ id: webhookEvents.id })
+      .from(webhookEvents)
+      .where(
+        and(
+          eq(webhookEvents.source, "x_activity"),
+          gte(webhookEvents.createdAt, since),
+          inArray(webhookEvents.eventType, ["chat.received", "dm.received", "direct_message"]),
+          sql`${webhookEvents.payload}::text like ${"%" + xUserId + "%"}`,
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  } catch (err) {
+    console.warn("[hasRecordedInboundBotMessage] DB lookup error:", err);
+    return false;
   }
 }
 
@@ -288,7 +315,19 @@ export async function dispatchUnfollowNotification(input: {
   }
 
   if (sendXDm) {
-    if (!settings.xDmVerified) {
+    let canSendX = settings.xDmVerified;
+    if (!canSendX && input.xUserId) {
+      const hasInbound = await hasRecordedInboundBotMessage(input.xUserId);
+      if (hasInbound) {
+        canSendX = true;
+        await markBotDmVerified(input.senderId).catch(() => {});
+      } else if (forced || settings.channel === "x_dm" || settings.channel === "both") {
+        // Break circular dependency: user explicitly opted in to X DM, allow delivery attempt
+        canSendX = true;
+      }
+    }
+
+    if (!canSendX) {
       trace.xDm = "skip_not_verified";
       console.warn(`[unfollow-notify] X DM skipped: sender ${input.senderId} xDmVerified is false`);
     } else if (!input.xUserId) {
@@ -304,6 +343,7 @@ export async function dispatchUnfollowNotification(input: {
         trace.xDm = result.ok ? "sent" : "rejected";
         trace.xDmResult = result;
         if (result.ok) {
+          await markBotDmVerified(input.senderId).catch(() => {});
           console.info(`[unfollow-notify] X Chat message delivered successfully to ${input.xUserId}`);
         } else {
           console.warn(`[unfollow-notify] deliverBotReply rejected for ${input.xUserId}:`, result.error);
@@ -541,20 +581,18 @@ export async function handleInboundBotDm(
     .limit(1);
   const dmChannelOn = notifySettings?.channel === "x_dm" || notifySettings?.channel === "both";
 
-  // not_following and unknown are both not confirmed. Never mark verified or send the success text.
-  if (followStatus !== "following") {
+  // Tri-State Follow Check & Smart Inbound Fallback:
+  // If followStatus === "not_following" (explicitly not following), revoke verified and prompt to follow (Tier 3A).
+  // If followStatus === "following" OR "unknown", this active inbound message acts as soft-pass (Tier 3B).
+  if (followStatus === "not_following") {
     try {
       await revokeBotDmVerified(senderRow.senderId);
     } catch (markErr) {
       console.warn("[bot-notification] revoke inbound dm verified failed:", markErr);
     }
     const profileUrl = `https://x.com/${encodeURIComponent(botUser)}`;
-    const followLine =
-      followStatus === "not_following"
-        ? `akun Anda belum mem-follow @${botUser}`
-        : `follow ke @${botUser} belum terkonfirmasi`;
     const replyText =
-      `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif, tetapi ${followLine}. Saluran DM belum diaktifkan.\n\n` +
+      `Halo ${userHandle}! Langganan pelacak unfollow Anda sudah aktif, tetapi akun Anda belum mem-follow @${botUser}. Saluran DM belum diaktifkan.\n\n` +
       `Buka profil bot lalu tekan Follow di halaman itu. Setelah follow, kirim pesan ini lagi:\n` +
       `👉 ${profileUrl}\n\n` +
       `Jika sudah follow dan status tetap belum terkonfirmasi, login ulang di Studio supaya izin baru aktif:\n` +
@@ -625,7 +663,7 @@ export async function revokeBotDmVerified(senderId: string) {
   await writeBotDmVerified(senderId, false);
 }
 
-async function markBotDmVerified(senderId: string) {
+export async function markBotDmVerified(senderId: string) {
   await writeBotDmVerified(senderId, true);
 }
 

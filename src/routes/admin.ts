@@ -37,6 +37,8 @@ import { getUnfollowCosts, getUnfollowPricingTier, setUnfollowCosts, setUnfollow
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { calculatePagination, formatUserCrmItem } from "../lib/admin-crm.js";
 import { getActiveBotToken, setActiveBotToken } from "../lib/bot-notification.js";
+import { ensureBotActivitySubscriptions } from "../lib/x-activity.js";
+import { ensureBotChatKeys } from "../lib/x-chat.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -672,6 +674,16 @@ admin.post("/bot-token", async (c) => {
   const body = z.object({ token: z.string().min(10) }).parse(await c.req.json());
   await setActiveBotToken(body.token.trim());
   return c.json({ ok: true, message: "Token bot X berhasil diperbarui." });
+});
+
+admin.post("/x/sync-subscriptions", async (c) => {
+  const result = await ensureBotActivitySubscriptions();
+  return c.json(result);
+});
+
+admin.post("/x/sync-chat-keys", async (c) => {
+  const result = await ensureBotChatKeys();
+  return c.json(result);
 });
 
 admin.get("/trakteer/history", async (c) => {

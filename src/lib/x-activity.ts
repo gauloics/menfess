@@ -231,3 +231,134 @@ export async function unsubscribeUnfollow(xUserId: string) {
   await db.delete(platformSettings).where(eq(platformSettings.key, unfollowKey(xUserId)));
   return { ok: true as const };
 }
+
+function botChatKey(xBotUserId: string) {
+  return `bot_chat_sub:${xBotUserId}`;
+}
+
+function botDmKey(xBotUserId: string) {
+  return `bot_dm_sub:${xBotUserId}`;
+}
+
+export async function botChatSubscriptionId(xBotUserId: string) {
+  const [row] = await db.select().from(platformSettings).where(eq(platformSettings.key, botChatKey(xBotUserId))).limit(1);
+  return row?.value ?? null;
+}
+
+export async function botDmSubscriptionId(xBotUserId: string) {
+  const [row] = await db.select().from(platformSettings).where(eq(platformSettings.key, botDmKey(xBotUserId))).limit(1);
+  return row?.value ?? null;
+}
+
+export async function createBotChatSubscription(token: string, botUserId: string, webhookId: string) {
+  const res = await xFetch(token, "/2/activity/subscriptions", {
+    method: "POST",
+    body: JSON.stringify({
+      event_type: "chat.received",
+      filter: {
+        user_id: botUserId,
+        qualifiers: { conversation_type: "direct" },
+      },
+      webhook_id: webhookId,
+      tag: "bot-chat-received",
+    }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    data?: { subscription?: { subscription_id?: string } };
+    title?: string;
+    detail?: string;
+  };
+  if (res.ok && json.data?.subscription?.subscription_id) return { id: json.data.subscription.subscription_id, error: null };
+  if (res.status === 409 || res.status === 400) {
+    const existing = await findSubscription(token, botUserId, "chat.received");
+    if (existing) return { id: existing, error: null };
+  }
+  console.error("xaa bot chat subscribe error:", res.status, json);
+  return { id: null, error: json.detail || json.title || `X menolak langganan chat (${res.status}).` };
+}
+
+export async function createBotDmSubscription(token: string, botUserId: string, webhookId: string) {
+  const res = await xFetch(token, "/2/activity/subscriptions", {
+    method: "POST",
+    body: JSON.stringify({
+      event_type: "dm.received",
+      filter: { user_id: botUserId },
+      webhook_id: webhookId,
+      tag: "bot-dm-received",
+    }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    data?: { subscription?: { subscription_id?: string } };
+    title?: string;
+    detail?: string;
+  };
+  if (res.ok && json.data?.subscription?.subscription_id) return { id: json.data.subscription.subscription_id, error: null };
+  if (res.status === 409 || res.status === 400) {
+    const existing = await findSubscription(token, botUserId, "dm.received");
+    if (existing) return { id: existing, error: null };
+  }
+  console.error("xaa bot dm subscribe error:", res.status, json);
+  return { id: null, error: json.detail || json.title || `X menolak langganan dm (${res.status}).` };
+}
+
+export async function ensureBotActivitySubscriptions() {
+  const botUserId = env.xBotUserId;
+  if (!botUserId) {
+    console.warn("[x-activity] X_BOT_USER_ID belum disetel; skip ensureBotActivitySubscriptions.");
+    return { ok: false, message: "X_BOT_USER_ID belum disetel." };
+  }
+
+  const bearer = await appBearer();
+  if (!bearer) {
+    console.warn("[x-activity] App Bearer belum tersedia; skip ensureBotActivitySubscriptions.");
+    return { ok: false, message: "Bearer token belum siap." };
+  }
+
+  const webhookId = await ensureWebhook(bearer);
+  if (!webhookId) {
+    console.warn("[x-activity] Webhook belum siap; skip ensureBotActivitySubscriptions.");
+    return { ok: false, message: "Webhook ID belum siap." };
+  }
+
+  // 1. Subscribe chat.received
+  let chatSub = await createBotChatSubscription(bearer, botUserId, webhookId);
+  if (!chatSub.id) {
+    const { getActiveBotToken } = await import("./bot-token.js");
+    const botToken = await getActiveBotToken();
+    if (botToken) {
+      chatSub = await createBotChatSubscription(botToken, botUserId, webhookId);
+    }
+  }
+
+  if (chatSub.id) {
+    await db
+      .insert(platformSettings)
+      .values({ key: botChatKey(botUserId), value: chatSub.id })
+      .onConflictDoUpdate({ target: platformSettings.key, set: { value: chatSub.id } });
+  }
+
+  // 2. Subscribe dm.received
+  let dmSub = await createBotDmSubscription(bearer, botUserId, webhookId);
+  if (!dmSub.id) {
+    const { getActiveBotToken } = await import("./bot-token.js");
+    const botToken = await getActiveBotToken();
+    if (botToken) {
+      dmSub = await createBotDmSubscription(botToken, botUserId, webhookId);
+    }
+  }
+
+  if (dmSub.id) {
+    await db
+      .insert(platformSettings)
+      .values({ key: botDmKey(botUserId), value: dmSub.id })
+      .onConflictDoUpdate({ target: platformSettings.key, set: { value: dmSub.id } });
+  }
+
+  return {
+    ok: Boolean(chatSub.id || dmSub.id),
+    chatSubscriptionId: chatSub.id,
+    dmSubscriptionId: dmSub.id,
+    chatError: chatSub.error,
+    dmError: dmSub.error,
+  };
+}

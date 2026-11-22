@@ -1,11 +1,18 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { accounts, senders, webhookEvents } from "../db/schema.js";
+import { accounts, senders } from "../db/schema.js";
 import { env } from "../env.js";
 import { ensureAccount } from "../lib/accounts.js";
-import { checkUserFollowsBot, checkUserSentDm, isChannelOperational, revokeBotDmVerified, sendTestNotification } from "../lib/bot-notification.js";
+import {
+  checkUserFollowsBot,
+  checkUserSentDm,
+  hasRecordedInboundBotMessage,
+  isChannelOperational,
+  revokeBotDmVerified,
+  sendTestNotification,
+} from "../lib/bot-notification.js";
 import { chargeUnfollowSignup, convertCreditsToPoints, refundUnfollowSignup } from "../lib/currency.js";
 import { globalBotLink } from "../lib/global-bot.js";
 import { requireSender } from "../lib/auth.js";
@@ -20,23 +27,6 @@ import { ApiError } from "../lib/errors.js";
 import { liveSenderXAccess } from "../lib/sender-x.js";
 import { getUnfollowCosts } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
-
-async function hasRecordedInboundBotMessage(xUserId: string) {
-  const since = new Date(Date.now() - 30 * 86400_000);
-  const [row] = await db
-    .select({ id: webhookEvents.id })
-    .from(webhookEvents)
-    .where(
-      and(
-        eq(webhookEvents.source, "x_activity"),
-        gte(webhookEvents.createdAt, since),
-        inArray(webhookEvents.eventType, ["chat.received", "dm.received", "direct_message"]),
-        sql`${webhookEvents.payload}::text like ${"%" + xUserId + "%"}`,
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
-}
 
 export const analytics = new Hono();
 
