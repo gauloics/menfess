@@ -8,8 +8,10 @@ if (tg?.initData) {
   tg.expand();
 }
 
-const X_LOGIN_HINT =
-  "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
+const isTg = Boolean(tg?.initData);
+const TG_LOGIN_HINT =
+  "Gunakan username, email, atau nomor ponsel dan kata sandi akun X. Tombol 'Login Google' tidak didukung di Telegram Mini App karena tidak akan kembali ke aplikasi.";
+const X_LOGIN_HINT = isTg ? TG_LOGIN_HINT : "";
 
 const pathBase = location.pathname.startsWith("/b/")
   ? decodeURIComponent(location.pathname.slice(3).split("/")[0])
@@ -114,7 +116,31 @@ function paintAuth() {
     });
     if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
-    $("auth-slot").innerHTML = `<div class="guest-auth"><a class="btn" href="${loginHref()}">Masuk dengan X</a><a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a></div><p class="meta" style="margin-top:0.6rem">${esc(X_LOGIN_HINT)}</p>`;
+    const hintHtml = isTg ? `<p class="meta" style="margin-top:0.6rem">${esc(TG_LOGIN_HINT)}</p>` : "";
+    $("auth-slot").innerHTML = `
+      <div class="guest-auth">
+        <label class="terms-agreement">
+          <input type="checkbox" id="guest-terms-chk" />
+          <span>Saya menyetujui <a href="/terms" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="/privacy" target="_blank" rel="noopener">Kebijakan Privasi</a></span>
+        </label>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <a class="btn disabled" id="guest-login-btn" href="${loginHref()}" aria-disabled="true">Masuk dengan X</a>
+          <a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a>
+        </div>
+        ${hintHtml}
+      </div>`;
+    const termsChk = $("guest-terms-chk");
+    const loginBtn = $("guest-login-btn");
+    termsChk?.addEventListener("change", () => {
+      const agreed = Boolean(termsChk.checked);
+      if (agreed) {
+        loginBtn.classList.remove("disabled");
+        loginBtn.removeAttribute("aria-disabled");
+      } else {
+        loginBtn.classList.add("disabled");
+        loginBtn.setAttribute("aria-disabled", "true");
+      }
+    });
   }
 }
 
@@ -267,7 +293,7 @@ function paintLinkCard() {
   if ($("link-card")) $("link-card").open = needsX;
   if (needsX) {
     setLinkActions("need");
-    $("link-status").textContent = X_LOGIN_HINT;
+    $("link-status").textContent = isTg ? TG_LOGIN_HINT : "Tautkan akun X Anda untuk mengaktifkan seluruh fitur.";
     $("claim-label").textContent = "Atau kode dari web (setelah masuk X)";
   } else if (me.data.channel === "x" && !hasTelegram) {
     setLinkActions("optional");
@@ -367,13 +393,13 @@ function openPendingXAuth() {
 function showXLinkReady() {
   hideModal("settings-pop");
   $("gate-title").textContent = "Buka login X";
-  $("gate-body").textContent = X_LOGIN_HINT;
+  $("gate-body").textContent = isTg ? TG_LOGIN_HINT : "Tautkan akun X Anda untuk melanjutkan.";
   $("gate-claim-wrap").hidden = false;
   $("gate-login").hidden = true;
   const openX = $("gate-open-x");
   openX.hidden = false;
-  openX.disabled = false;
   openX.textContent = "Buka di browser ↗";
+  syncGateTerms();
   const dismiss = $("gate-dismiss");
   dismiss.textContent = "Nanti";
   showModal("gate");
@@ -436,7 +462,7 @@ async function startTelegramXLink() {
     }
     pendingXAuthUrl = data.authorize_url;
     xLinkSentToChat = Boolean(data.sent_to_chat);
-    showFeedback(X_LOGIN_HINT, true);
+    if (isTg) showFeedback(TG_LOGIN_HINT, true);
     showXLinkReady();
   } catch {
     showFeedback("Terjadi kesalahan koneksi.", false);
@@ -462,6 +488,25 @@ function hideModal(id) {
   el.classList.remove("is-open");
 }
 
+function syncGateTerms() {
+  const agreed = Boolean($("gate-terms-chk")?.checked);
+  const login = $("gate-login");
+  const openX = $("gate-open-x");
+  if (login) {
+    if (agreed) {
+      login.classList.remove("disabled");
+      login.removeAttribute("aria-disabled");
+    } else {
+      login.classList.add("disabled");
+      login.setAttribute("aria-disabled", "true");
+    }
+  }
+  if (openX) {
+    openX.disabled = !agreed;
+  }
+}
+$("gate-terms-chk")?.addEventListener("change", syncGateTerms);
+
 function openGate() {
   if (pendingXAuthUrl) {
     showXLinkReady();
@@ -473,18 +518,19 @@ function openGate() {
   const claimWrap = $("gate-claim-wrap");
   login.href = loginHref();
   if (!authed) {
-    $("gate-title").textContent = "Perlu akun X";
-    $("gate-body").textContent = X_LOGIN_HINT;
+    $("gate-title").textContent = "Perlu Akun X";
+    $("gate-body").textContent = isTg ? TG_LOGIN_HINT : "Masuk dengan akun X Anda untuk melanjutkan.";
     claimWrap.hidden = true;
     login.hidden = false;
     openX.hidden = true;
   } else {
     $("gate-title").textContent = "Wajib Tautkan Akun X";
-    $("gate-body").textContent = X_LOGIN_HINT;
+    $("gate-body").textContent = isTg ? TG_LOGIN_HINT : "Tautkan akun X Anda untuk melanjutkan.";
     claimWrap.hidden = false;
     login.hidden = Boolean(tg?.initData);
     openX.hidden = !tg?.initData;
   }
+  syncGateTerms();
   showModal("gate");
 }
 

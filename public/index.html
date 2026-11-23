@@ -42,7 +42,7 @@
         <div class="banner-icon" aria-hidden="true">⚠️</div>
         <div class="banner-content">
           <strong>Wajib Tautkan Akun X</strong>
-          <p class="banner-desc">Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.</p>
+          <p class="banner-desc" id="home-x-warn-desc">Tautkan akun X Anda untuk mulai mengirim menfess.</p>
         </div>
         <button type="button" class="btn btn-sm btn-warn" id="home-x-link-btn">Tautkan Akun X</button>
       </section>
@@ -289,7 +289,11 @@
     <div id="gate" class="gate" hidden>
       <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
         <h2 id="gate-title" style="margin-top: 0">Perlu Akun X</h2>
-        <p class="sub" id="gate-body">Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.</p>
+        <p class="sub" id="gate-body">Masuk dengan akun X Anda untuk melanjutkan.</p>
+        <label class="terms-agreement" id="gate-terms-label">
+          <input type="checkbox" id="gate-terms-chk" />
+          <span>Saya menyetujui <a href="/terms" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="/privacy" target="_blank" rel="noopener">Kebijakan Privasi</a></span>
+        </label>
         <div id="gate-claim-wrap" hidden>
           <label for="gate-claim">Atau masukkan kode taut 6 digit</label>
           <input id="gate-claim" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
@@ -364,7 +368,7 @@
         </details>
         <details class="settings-item" id="link-card">
           <summary id="link-title">Tautan Telegram</summary>
-          <p class="meta" id="link-status">Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.</p>
+          <p class="meta" id="link-status">Tautkan akun Anda.</p>
           <div class="row" style="margin-top: 0.55rem">
             <button type="button" class="btn btn-sm" id="open-x-link" hidden>Buka login X</button>
             <button type="button" class="btn-ghost btn-sm" id="make-code">Buat kode taut</button>

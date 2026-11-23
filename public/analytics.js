@@ -259,22 +259,45 @@
     }
   }
 
+  const isTg = Boolean(tg?.initData);
+  const TG_LOGIN_HINT =
+    "Gunakan username, email, atau nomor ponsel dan kata sandi akun X. Tombol 'Login Google' tidak didukung di Telegram Mini App karena tidak akan kembali ke aplikasi.";
+
+  const warnTermsChk = document.getElementById("warn-terms-chk");
+  function syncWarnTerms() {
+    const agreed = Boolean(warnTermsChk?.checked);
+    if (agreed) {
+      warnActionBtn.classList.remove("disabled");
+      warnActionBtn.removeAttribute("aria-disabled");
+    } else {
+      warnActionBtn.classList.add("disabled");
+      warnActionBtn.setAttribute("aria-disabled", "true");
+    }
+  }
+  warnTermsChk?.addEventListener("change", syncWarnTerms);
+
   function showGuestState() {
     renderAuthProfile(null);
     paintTelegramWarn(null);
     warnTitle.textContent = "Login X Diperlukan";
-    warnDesc.textContent = "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
+    warnDesc.textContent = isTg
+      ? TG_LOGIN_HINT
+      : "Silakan masuk dengan akun X untuk mengakses profil dan pengaturan.";
     warnActionBtn.textContent = "Masuk dengan X";
     warnActionBtn.href = "/v1/auth/x/start?return_to=/profil";
+    syncWarnTerms();
     studioAuthWarn.hidden = false;
     studioContent.hidden = true;
   }
 
   function showNeedXLink() {
     warnTitle.textContent = "Tautkan Akun X Anda";
-    warnDesc.textContent = "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.";
+    warnDesc.textContent = isTg
+      ? TG_LOGIN_HINT
+      : "Silakan tautkan akun X Anda untuk melanjutkan.";
     warnActionBtn.textContent = "Tautkan Akun X Sekarang";
     warnActionBtn.href = "/";
+    syncWarnTerms();
     studioAuthWarn.hidden = false;
     studioContent.hidden = true;
   }
@@ -284,6 +307,7 @@
     warnDesc.textContent = "Token akses X Anda sudah tidak valid atau kedaluwarsa. Silakan masuk kembali dengan akun X untuk memulihkan koneksi bot.";
     warnActionBtn.textContent = "Masuk Ulang dengan X";
     warnActionBtn.href = `/v1/auth/x/start?return_to=${encodeURIComponent(location.pathname + location.search)}`;
+    syncWarnTerms();
     studioAuthWarn.hidden = false;
   }
 

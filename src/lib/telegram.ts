@@ -189,7 +189,7 @@ export async function sendBotPromptWithCancel(
 export async function sendXLoginButton(token: string, chatId: number, authorizeUrl: string) {
   const json = await botCall(token, "sendMessage", {
     chat_id: chatId,
-    text: "Masuk dengan kata sandi akun X. Login Google tidak bekerja di Mini App Telegram: tombol itu membuka browser lain dan tidak kembali ke aplikasi.",
+    text: "Gunakan username, email, atau nomor ponsel dan kata sandi akun X. Tombol 'Login Google' tidak didukung di Telegram Mini App karena tidak akan kembali ke aplikasi.",
     reply_markup: {
       inline_keyboard: [[{ text: "Masuk dengan X", url: authorizeUrl }]],
     },
