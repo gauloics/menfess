@@ -106,14 +106,31 @@ export async function checkUserFollowsBot(
  * Formats a clean, readable unfollow alert message with privacy & X rules disclaimer.
  */
 export function formatUnfollowMessage(unfollow: UnfollowNotificationTarget): string {
-  const handle = unfollow.username ? `@${unfollow.username.replace(/^@/, "")}` : "";
-  const displayName = unfollow.name && handle ? `${unfollow.name} (${handle})` : unfollow.name || handle || "Seseorang";
+  const cleanUsername = unfollow.username ? unfollow.username.replace(/^@/, "").trim() : "";
+  const handleMention = cleanUsername ? `@${cleanUsername}` : "";
+
+  let accountLabel = "Seseorang";
+  if (handleMention && unfollow.name) {
+    accountLabel = `${handleMention} (${unfollow.name})`;
+  } else if (handleMention) {
+    accountLabel = handleMention;
+  } else if (unfollow.name) {
+    accountLabel = unfollow.name;
+  }
+
   const mutualBadge = unfollow.isMutual ? " [Mutual]" : "";
-  const link = unfollow.username ? `\nhttps://x.com/${unfollow.username.replace(/^@/, "")}` : "";
+
+  const profileUrl = cleanUsername
+    ? `https://x.com/${cleanUsername}`
+    : unfollow.id
+      ? `https://x.com/i/user/${unfollow.id}`
+      : null;
+
+  const linkBlock = profileUrl ? `\n\n🔗 Profil:\n${profileUrl}` : "";
 
   return (
     `🔔 Notifikasi Unfollower X\n\n` +
-    `Akun ${displayName}${mutualBadge} telah berhenti mengikuti akun Anda di X.${link}\n\n` +
+    `Akun ${accountLabel}${mutualBadge} telah berhenti mengikuti akun Anda di X.${linkBlock}\n\n` +
     `⚠️ Catatan Privasi & Aturan X:\n` +
     `Informasi ini hanya untuk catatan pribadi Anda. Dilarang keras menggunakan informasi ini untuk menyerang, melecehkan, atau merundung pengguna tersebut karena menyalahi Peraturan X.`
   );
@@ -535,10 +552,31 @@ export async function handleInboundBotDm(
     };
   }
 
+  // Query user point balance
+  let userPoints = 0;
+  try {
+    const [accData] = await db
+      .select({ points: accounts.points })
+      .from(senders)
+      .leftJoin(accounts, eq(senders.accountId, accounts.id))
+      .where(eq(senders.id, senderRow.senderId))
+      .limit(1);
+    if (accData?.points != null) {
+      userPoints = accData.points;
+    }
+  } catch (err) {
+    console.warn("[bot-notification] Failed to query points for handleInboundBotDm:", err);
+  }
+
   const replyText =
-    `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan Anda telah mem-follow @${botUser}.\n\n` +
-    `Saluran Bot X (DM) sudah dipilih. Notifikasi unfollow akan masuk ke DM ini.\n` +
-    `👉 ${baseUrl}/profil`;
+    `Halo ${userHandle}! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan akun Anda telah mem-follow @${botUser}.\n\n` +
+    `📊 Status Akun Anda:\n` +
+    `• Saldo Poin Tools: ${userPoints} Poin\n` +
+    `• Saluran Notifikasi DM: Aktif\n\n` +
+    `ℹ️ Informasi Fitur:\n` +
+    `Saat ini belum ada fitur lain yang dapat dilakukan melalui bot ini selain notifikasi unfollow otomatis.\n\n` +
+    `💡 Ada saran atau permintaan fitur baru? Silakan kirimkan DM langsung ke akun @AE_Confess.\n\n` +
+    `Kelola akun Anda di Studio:\n👉 ${baseUrl}/profil`;
 
   const sendRes = await deliverBotReply(senderXId, replyText, sendOpts);
   return {

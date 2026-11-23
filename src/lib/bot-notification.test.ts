@@ -13,28 +13,36 @@ import {
 } from "./bot-notification.js";
 import { mergeNotificationChannel } from "./creator-analytics.js";
 
-test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers", () => {
+test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers and handles id fallback", () => {
   const mutualMsg = formatUnfollowMessage({
     username: "alice",
     name: "Alice in Wonderland",
     isMutual: true,
   });
-  assert.match(mutualMsg, /@alice/);
-  assert.match(mutualMsg, /Alice in Wonderland/);
+  assert.match(mutualMsg, /@alice \(Alice in Wonderland\)/);
   assert.match(mutualMsg, /\[Mutual\]/);
-  assert.match(mutualMsg, /https:\/\/x\.com\/alice/);
+  assert.match(mutualMsg, /🔗 Profil:\nhttps:\/\/x\.com\/alice/);
 
   const nonMutualMsg = formatUnfollowMessage({
     username: "bob",
     name: "Bob",
     isMutual: false,
   });
-  assert.match(nonMutualMsg, /@bob/);
+  assert.match(nonMutualMsg, /@bob \(Bob\)/);
   assert.doesNotMatch(nonMutualMsg, /\[Mutual\]/);
-  assert.match(nonMutualMsg, /https:\/\/x\.com\/bob/);
+  assert.match(nonMutualMsg, /🔗 Profil:\nhttps:\/\/x\.com\/bob/);
+
+  // Fallback to numeric user ID if username is absent
+  const idFallbackMsg = formatUnfollowMessage({
+    id: "987654321",
+    name: "Charlie",
+  });
+  assert.match(idFallbackMsg, /Charlie/);
+  assert.match(idFallbackMsg, /https:\/\/x\.com\/i\/user\/987654321/);
 
   const unknownMsg = formatUnfollowMessage({});
   assert.match(unknownMsg, /Seseorang/);
+  assert.doesNotMatch(unknownMsg, /🔗 Profil:/);
   assert.match(unknownMsg, /Catatan Privasi & Aturan X/);
   assert.match(unknownMsg, /Dilarang keras/);
 });
