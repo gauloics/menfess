@@ -64,7 +64,7 @@ body {
   }
 }
 
-/* â”€â”€ App Header â”€â”€ */
+/* ── App Header ── */
 .app-header {
   margin-bottom: 1.25rem;
 }
@@ -117,7 +117,7 @@ h1 {
   text-decoration: none;
 }
 
-/* â”€â”€ Admin Top Navigation â”€â”€ */
+/* ── Admin Top Navigation ── */
 .admin-header {
   display: flex;
   justify-content: space-between;
@@ -174,7 +174,7 @@ h1 {
   flex-shrink: 0;
 }
 
-/* â”€â”€ Profile & Auth Card â”€â”€ */
+/* ── Profile & Auth Card ── */
 .who {
   display: flex;
   align-items: flex-start;
@@ -270,7 +270,7 @@ h1 {
   color: var(--danger) !important;
 }
 
-/* â”€â”€ Generic Containers & Rows â”€â”€ */
+/* ── Generic Containers & Rows ── */
 .row {
   display: flex;
   gap: 0.75rem;
@@ -303,7 +303,7 @@ h1 {
   font-weight: 700;
 }
 
-/* â”€â”€ Forms, Inputs & Controls â”€â”€ */
+/* ── Forms, Inputs & Controls ── */
 label {
   display: block;
   font-size: 0.82rem;
@@ -362,7 +362,7 @@ textarea {
   line-height: 1.5;
 }
 
-/* â”€â”€ Buttons â”€â”€ */
+/* ── Buttons ── */
 button, .btn {
   appearance: none;
   border: 0;
@@ -465,7 +465,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   filter: brightness(1.15);
 }
 
-/* â”€â”€ Messages & Status â”€â”€ */
+/* ── Messages & Status ── */
 .msg {
   margin: 0.6rem 0 0;
   font-size: 0.9rem;
@@ -474,7 +474,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .msg.err { color: var(--danger); }
 .msg.ok { color: var(--ok); }
 
-/* â”€â”€ Callout Banners â”€â”€ */
+/* ── Callout Banners ── */
 .banner {
   display: flex;
   align-items: center;
@@ -529,7 +529,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   flex-shrink: 0;
 }
 
-/* â”€â”€ Stats Dashboard Grid â”€â”€ */
+/* ── Stats Dashboard Grid ── */
 .stats-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -589,7 +589,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   align-items: center;
 }
 
-/* â”€â”€ Pay Box â”€â”€ */
+/* ── Pay Box ── */
 .pay-box {
   background: rgba(245, 158, 11, 0.06);
   border: 1px solid rgba(245, 158, 11, 0.22);
@@ -620,7 +620,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   flex-wrap: wrap;
 }
 
-/* â”€â”€ Section Titles â”€â”€ */
+/* ── Section Titles ── */
 .section-header-row {
   display: flex;
   align-items: center;
@@ -636,7 +636,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   color: var(--ink);
 }
 
-/* â”€â”€ Base Selection Cards (Grid) â”€â”€ */
+/* ── Base Selection Cards (Grid) ── */
 .base-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -733,7 +733,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   color: var(--accent);
 }
 
-/* â”€â”€ Rules Box & Form Controls â”€â”€ */
+/* ── Rules Box & Form Controls ── */
 .rules-box {
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -800,7 +800,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   flex-wrap: wrap;
 }
 
-/* â”€â”€ Meta & Empty States â”€â”€ */
+/* ── Meta & Empty States ── */
 .meta { font-size: 0.85rem; color: var(--muted); }
 .mono { font-family: var(--mono); }
 
@@ -818,7 +818,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   margin-bottom: 0.5rem;
 }
 
-/* â”€â”€ Status badges â”€â”€ */
+/* ── Status badges ── */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -837,7 +837,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .badge-cancelled  { background: rgba(255, 255, 255, 0.08); color: var(--muted);  border: 1px solid rgba(255, 255, 255, 0.12); }
 .badge-deleted    { background: rgba(255, 255, 255, 0.08); color: var(--muted);  border: 1px solid rgba(255, 255, 255, 0.12); }
 
-/* â”€â”€ Informational Chips â”€â”€ */
+/* ── Informational Chips ── */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -858,7 +858,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .chip-tg      { background: #229ed9; color: #fff; border: 1px solid #229ed9; font-weight: 650; }
 .chip-operator{ background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); font-weight: 650; }
 
-/* â”€â”€ Modal & Gates â”€â”€ */
+/* ── Modal & Gates ── */
 .gate {
   position: fixed;
   inset: 0;
@@ -905,23 +905,23 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .settings-item summary::-webkit-details-marker { display: none; }
 
 .settings-item summary::after {
-  content: "ï¼‹";
+  content: "+";
   float: right;
   color: var(--muted);
   font-weight: 500;
   font-size: 1.1rem;
 }
 
-.settings-item[open] summary::after { content: "â€“"; }
+.settings-item[open] summary::after { content: "\2013"; }
 
-/* â”€â”€ Modal animations â”€â”€ */
+/* ── Modal animations ── */
 @keyframes gate-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gate-slide { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 .gate.is-open { animation: gate-fade 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
 .gate.is-open > .gate-card { animation: gate-slide 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
 
-/* â”€â”€ Submit spinner â”€â”€ */
+/* ── Submit spinner ── */
 @keyframes spin { to { transform: rotate(360deg); } }
 .btn-spinner {
   display: inline-block;
@@ -935,7 +935,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   margin-right: 0.35em;
 }
 
-/* â”€â”€ Admin base section & Summary â”€â”€ */
+/* ── Admin base section & Summary ── */
 .base-section {
   background: var(--panel-card);
   border: 1px solid var(--line);
@@ -961,7 +961,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .base-summary::-webkit-details-marker { display: none; }
 
 .base-summary::after {
-  content: "â–¸";
+  content: "\25B8";
   color: var(--muted);
   font-size: 1.1rem;
   transition: transform 0.18s ease;
@@ -1010,7 +1010,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-/* â”€â”€ Confess items â”€â”€ */
+/* ── Confess items ── */
 .confess-item {
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid var(--line);
@@ -1063,7 +1063,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   cursor: default;
 }
 
-/* â”€â”€ Blacklist word chip â”€â”€ */
+/* ── Blacklist word chip ── */
 .word-chip {
   display: inline-flex;
   align-items: center;
@@ -1091,7 +1091,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   opacity: 1;
 }
 
-/* â”€â”€ Toast notifications â”€â”€ */
+/* ── Toast notifications ── */
 .toast-container {
   position: fixed;
   bottom: 1.5rem;
@@ -1120,7 +1120,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
 .toast-err { background: rgba(153, 27, 27, 0.92); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.4); }
 .toast-out { animation: toast-out 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
-/* â”€â”€ Pricing & Credit Hub â”€â”€ */
+/* ── Pricing & Credit Hub ── */
 .pricing-section {
   margin-top: 2.5rem;
   padding-top: 2rem;
@@ -1222,7 +1222,7 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   line-height: 1.35;
 }
 .pricing-feature-list li::before {
-  content: "âœ“";
+  content: "\2713";
   color: var(--ok);
   font-weight: 700;
   font-size: 0.85rem;
