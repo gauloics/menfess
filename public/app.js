@@ -116,19 +116,25 @@ function paintAuth() {
     });
     if ($("settings-session")) $("settings-session").hidden = Boolean(tg?.initData);
   } else {
-    const hintHtml = isTg ? `<p class="meta" style="margin-top:0.6rem">${esc(TG_LOGIN_HINT)}</p>` : "";
+    const descText = isTg ? esc(TG_LOGIN_HINT) : "Silakan masuk dengan akun X untuk mengirim menfess dan mengelola kredit.";
     $("auth-slot").innerHTML = `
-      <div class="guest-auth">
-        <label class="terms-agreement">
-          <input type="checkbox" id="guest-terms-chk" />
-          <span>Saya menyetujui <a href="/terms" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="/privacy" target="_blank" rel="noopener">Kebijakan Privasi</a></span>
-        </label>
-        <div style="display:flex; gap:0.5rem; align-items:center;">
-          <a class="btn disabled" id="guest-login-btn" href="${loginHref()}" aria-disabled="true">Masuk dengan X</a>
-          <a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a>
+      <section class="banner banner-warn" id="guest-auth-card">
+        <div class="banner-icon" aria-hidden="true">🔒</div>
+        <div class="banner-content">
+          <strong>Login X Diperlukan</strong>
+          <p class="banner-desc">${descText}</p>
         </div>
-        ${hintHtml}
-      </div>`;
+        <div class="banner-actions">
+          <label class="terms-agreement" style="margin:0; font-size:0.78rem;">
+            <input type="checkbox" id="guest-terms-chk" />
+            <span>Saya menyetujui <a href="/terms" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="/privacy" target="_blank" rel="noopener">Kebijakan Privasi</a></span>
+          </label>
+          <div style="display:flex; gap:0.5rem; align-items:center; width:100%; justify-content:flex-end; flex-wrap:wrap;">
+            <a class="btn btn-sm btn-warn disabled" id="guest-login-btn" href="${loginHref()}" style="text-decoration:none; white-space:nowrap;" aria-disabled="true">Masuk dengan X</a>
+            <a class="btn-ghost btn-sm profile-link" href="/profil" style="white-space:nowrap;">Profil</a>
+          </div>
+        </div>
+      </section>`;
     const termsChk = $("guest-terms-chk");
     const loginBtn = $("guest-login-btn");
     termsChk?.addEventListener("change", () => {

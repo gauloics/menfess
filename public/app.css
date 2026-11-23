@@ -521,6 +521,22 @@ button:disabled, .btn:disabled, .btn.disabled, .btn[aria-disabled="true"] {
   color: var(--ink-secondary);
   line-height: 1.45;
 }
+.banner-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .banner-actions {
+    align-items: flex-start !important;
+    width: 100%;
+    margin-top: 0.65rem;
+  }
+}
+
 
 .btn-warn {
   background: var(--accent);
