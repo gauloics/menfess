@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "../db/index.js";
-import { bases } from "../db/schema.js";
+import { accounts, bases, senders } from "../db/schema.js";
+import { unfollowSubscriptionId } from "../lib/x-activity.js";
+import { getCreatorNotificationSettings } from "../lib/creator-analytics.js";
 import { accountHasX, claimLinkCode, ensureAccount, issueLinkCode } from "../lib/accounts.js";
 import { upsertSender } from "../lib/auth.js";
 import { env } from "../env.js";
@@ -310,7 +312,44 @@ async function handleTelegramUpdate(token: string, update: TgUpdate, fallbackSlu
 
   const hasX = await accountHasX(account.id);
   if (hasX) {
-    await sendBotGuidance(token, chatId, slug, { hasX: true });
+    let unfollowSubActive = false;
+    let tgChannelActive = false;
+    let xHandle: string | null = null;
+
+    try {
+      const [xSender] = await db
+        .select({ id: senders.id, platformSubject: senders.platformSubject, handle: senders.handle })
+        .from(senders)
+        .where(and(eq(senders.accountId, account.id), eq(senders.channel, "x")))
+        .limit(1);
+
+      if (xSender) {
+        xHandle = xSender.handle;
+        if (xSender.platformSubject) {
+          const subId = await unfollowSubscriptionId(xSender.platformSubject).catch(() => null);
+          unfollowSubActive = Boolean(subId);
+        }
+        const settings = await getCreatorNotificationSettings(xSender.id).catch(() => null);
+        tgChannelActive = settings?.channel === "telegram" || settings?.channel === "both";
+      }
+    } catch (err) {
+      console.warn("[telegram] Failed to resolve unfollow status for account:", err);
+    }
+
+    const [freshAcc] = await db
+      .select({ points: accounts.points })
+      .from(accounts)
+      .where(eq(accounts.id, account.id))
+      .limit(1);
+
+    await sendBotGuidance(token, chatId, slug, {
+      hasX: true,
+      unfollowSubActive,
+      tgChannelActive,
+      userPoints: freshAcc?.points ?? account.points ?? 0,
+      xHandle,
+      tgUsername: message.from?.username,
+    });
     return;
   }
 

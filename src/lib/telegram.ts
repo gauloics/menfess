@@ -91,36 +91,62 @@ function formKeyboard(slug?: string) {
   };
 }
 
-export async function sendBotGuidance(
-  token: string,
-  chatId: number,
+export type BotGuidanceOptions = {
+  hasX: boolean;
+  notice?: string;
+  linkCode?: string;
+  unfollowSubActive?: boolean;
+  tgChannelActive?: boolean;
+  userPoints?: number;
+  xHandle?: string | null;
+  tgUsername?: string | null;
+};
+
+export function formatTelegramGuidance(
   slug: string | undefined,
-  input: { hasX: boolean; notice?: string; linkCode?: string },
-) {
+  input: BotGuidanceOptions,
+): { text: string; buttonText: string; url: string; parseMode?: "HTML" } {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
   const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
 
   if (input.notice) {
-    await botCall(token, "sendMessage", {
-      chat_id: chatId,
+    return {
       text: input.notice,
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [[{ text: "🚀 Buka Mini App", web_app: { url } }]],
-      },
-    });
-    return;
+      buttonText: "🚀 Buka Mini App",
+      url,
+      parseMode: "HTML",
+    };
+  }
+
+  // When all unfollow tracker prerequisites are met for Telegram
+  if (input.hasX && input.unfollowSubActive && input.tgChannelActive) {
+    const greetingUser = input.tgUsername ? `@${input.tgUsername.replace(/^@/, "")}` : "Kak";
+    const xUser = input.xHandle ? `@${input.xHandle.replace(/^@/, "")}` : "akun X Anda";
+    const points = input.userPoints ?? 0;
+
+    const text =
+      `Halo ${greetingUser}! 🎉 Sempurna! Akun Telegram Anda telah tertaut dengan ${xUser} dan langganan pelacak unfollow aktif.\n\n` +
+      `📊 Status Akun Anda:\n` +
+      `• Saldo Poin Tools: ${points} Poin\n` +
+      `• Saluran Notifikasi Telegram: Aktif\n\n` +
+      `ℹ️ Informasi Fitur:\n` +
+      `Saat ini belum ada fitur lain yang dapat dilakukan melalui chat bot ini selain menerima notifikasi unfollow otomatis dan pengiriman menfess melalui Mini App.\n\n` +
+      `💡 Ada saran atau permintaan fitur baru? Silakan kirimkan DM langsung ke akun @AE_Confess di X.\n\n` +
+      `Kelola akun atau kirim menfess di Studio:\n👉 ${publicUrl}/profil`;
+
+    return {
+      text,
+      buttonText: "🚀 Buka Mini App",
+      url,
+    };
   }
 
   if (input.hasX) {
-    await botCall(token, "sendMessage", {
-      chat_id: chatId,
+    return {
       text: "✅ Akun Anda sudah tertaut dengan X. Kirim menfess lewat Mini App/form, bukan lewat chat ini.",
-      reply_markup: {
-        inline_keyboard: [[{ text: "🚀 Buka Form Menfess", web_app: { url } }]],
-      },
-    });
-    return;
+      buttonText: "🚀 Buka Form Menfess",
+      url,
+    };
   }
 
   const codeBlock = input.linkCode
@@ -129,15 +155,43 @@ export async function sendBotGuidance(
 
   const text = `👋 Halo! Akun Telegram ini <b>belum tertaut</b> dengan akun X.${codeBlock}\n\n💡 <i>Punya kode dari web?</i> Klik tombol di bawah atau ketik /tautkan`;
 
+  return {
+    text,
+    buttonText: "🚀 Buka Mini App",
+    url,
+    parseMode: "HTML",
+  };
+}
+
+export async function sendBotGuidance(
+  token: string,
+  chatId: number,
+  slug: string | undefined,
+  input: BotGuidanceOptions,
+) {
+  const guidance = formatTelegramGuidance(slug, input);
+
+  if (!input.hasX && !input.notice) {
+    await botCall(token, "sendMessage", {
+      chat_id: chatId,
+      text: guidance.text,
+      parse_mode: guidance.parseMode,
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: guidance.buttonText, web_app: { url: guidance.url } }],
+          [{ text: "🔗 Masukkan Kode dari Web", callback_data: "link:prompt" }],
+        ],
+      },
+    });
+    return;
+  }
+
   await botCall(token, "sendMessage", {
     chat_id: chatId,
-    text,
-    parse_mode: "HTML",
+    text: guidance.text,
+    ...(guidance.parseMode ? { parse_mode: guidance.parseMode } : {}),
     reply_markup: {
-      inline_keyboard: [
-        [{ text: "🚀 Buka Mini App", web_app: { url } }],
-        [{ text: "🔗 Masukkan Kode dari Web", callback_data: "link:prompt" }],
-      ],
+      inline_keyboard: [[{ text: guidance.buttonText, web_app: { url: guidance.url } }]],
     },
   });
 }

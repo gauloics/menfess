@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import { parseAndVerifyInitData } from "./telegram-init.js";
-import { isCancelCommand, isTautanCommand, startPayload, tautanCode } from "./telegram.js";
+import { formatTelegramGuidance, isCancelCommand, isTautanCommand, startPayload, tautanCode } from "./telegram.js";
 
 function sign(botToken: string, fields: Record<string, string>) {
   const params = new URLSearchParams(fields);
@@ -59,4 +59,34 @@ test("startPayload parses /start arguments correctly", () => {
   assert.equal(startPayload("/start taut_123456"), "taut_123456");
   assert.equal(startPayload("/start base-alpha"), "base-alpha");
   assert.equal(startPayload("/start"), null);
+});
+
+test("formatTelegramGuidance responds with points and AE_Confess guidance when all unfollow conditions are met", () => {
+  const result = formatTelegramGuidance(undefined, {
+    hasX: true,
+    unfollowSubActive: true,
+    tgChannelActive: true,
+    userPoints: 25,
+    xHandle: "alice_x",
+    tgUsername: "alice_tg",
+  });
+
+  assert.match(result.text, /Halo @alice_tg!/);
+  assert.match(result.text, /@alice_x/);
+  assert.match(result.text, /Saldo Poin Tools: 25 Poin/);
+  assert.match(result.text, /Saluran Notifikasi Telegram: Aktif/);
+  assert.match(result.text, /belum ada fitur lain yang dapat dilakukan melalui chat bot ini/);
+  assert.match(result.text, /DM langsung ke akun @AE_Confess/);
+  assert.equal(result.buttonText, "🚀 Buka Mini App");
+});
+
+test("formatTelegramGuidance falls back gracefully when user has X but unfollow sub is not active", () => {
+  const result = formatTelegramGuidance(undefined, {
+    hasX: true,
+    unfollowSubActive: false,
+    tgChannelActive: false,
+  });
+
+  assert.match(result.text, /Akun Anda sudah tertaut dengan X/);
+  assert.equal(result.buttonText, "🚀 Buka Form Menfess");
 });
