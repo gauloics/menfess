@@ -1,4 +1,4 @@
-﻿-- Migration 0024: Creator AI Content Generation (Grok 4.7)
+-- Migration 0024: Creator AI Content Generation (Grok 4.7)
 
 CREATE TABLE IF NOT EXISTS creator_ai_personas (
   sender_id uuid PRIMARY KEY REFERENCES senders(id) ON DELETE CASCADE,

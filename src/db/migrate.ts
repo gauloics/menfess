@@ -20,7 +20,8 @@ export async function applyMigrations() {
       SELECT filename FROM schema_migrations WHERE filename = ${filename}
     `;
     if (applied) continue;
-    const body = await readFile(path.join(migrationsDir, filename), "utf8");
+    const raw = await readFile(path.join(migrationsDir, filename), "utf8");
+    const body = raw.replace(/^\uFEFF+/, "");
     await sql.begin(async (tx) => {
       await tx.unsafe(body);
       await tx`INSERT INTO schema_migrations (filename) VALUES (${filename})`;
