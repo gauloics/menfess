@@ -1036,6 +1036,50 @@
 
         <div id="unfollow-list" style="margin-top: 1rem;"></div>
       </div>
+
+      <!-- AI Daily Content Idea Generator Card (Grok Beta) -->
+      <div class="card" id="ai-content-card" style="margin-top: 1.25rem;">
+        <div class="card-header-row">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <h3 style="margin: 0; font-size: 1.05rem;">💡 Ide Konten Harian (Grok AI)</h3>
+              <span id="ai-beta-badge" style="font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">Beta</span>
+              <span id="ai-persona-badge" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);">Memeriksa persona…</span>
+            </div>
+            <p class="meta" style="margin: 0.25rem 0 0;">
+              Analisis otomatis gaya tweet Anda dikombinasikan dengan topik tren lokal di X hari ini.
+            </p>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+            <button type="button" class="btn btn-sm" id="ai-generate-btn" style="background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%); color: #fff; font-weight: 600;">
+              ✨ Dapatkan 3 Ide Hari Ini
+            </button>
+            <span id="ai-quota-hint" class="meta" style="font-size: 0.75rem; color: #34d399;">1x Gratis Hari Ini</span>
+          </div>
+        </div>
+
+        <!-- Persona Summary & Refresh Sub-strip -->
+        <div id="ai-persona-strip" style="margin-top: 0.85rem; padding: 0.6rem 0.85rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="font-size: 0.8rem; color: var(--muted);">
+            <span style="font-weight: 600; color: var(--text);">Gaya Terdeteksi:</span> <span id="ai-persona-text">Memuat…</span>
+          </div>
+          <button type="button" class="btn-ghost btn-sm" id="ai-refresh-persona-btn" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-pill);" title="Perbarui gaya dari tweet terbaru (Biaya 11 poin)">
+            🔄 Refresh Gaya (11 Poin)
+          </button>
+        </div>
+
+        <!-- Generated Ideas Result Container -->
+        <div id="ai-ideas-container" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.85rem;" hidden>
+          <!-- 3 Angles will be rendered here dynamically -->
+        </div>
+
+        <!-- Loading State Skeleton -->
+        <div id="ai-ideas-loading" style="margin-top: 1rem; padding: 1.5rem; text-align: center;" hidden>
+          <div style="display: inline-block; width: 24px; height: 24px; border: 3px solid rgba(56, 189, 248, 0.3); border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+          <p class="meta" style="margin-top: 0.65rem; font-size: 0.85rem;">Grok sedang membaca tren X dan meracik 3 ide terbaik untuk Anda…</p>
+        </div>
+      </div>
+
     </div>
   </main>
 

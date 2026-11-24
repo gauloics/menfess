@@ -1,3 +1,4 @@
+import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview } from "../lib/grok-content.js";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -439,4 +440,37 @@ analytics.post("/notifications/test-send", requireSender, async (c) => {
     ok: true,
     results,
   });
+});
+
+/**
+ * AI Daily Content Idea Generator Routes (Grok Beta)
+ */
+analytics.get("/ai-content/overview", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const overview = await getAiContentOverview(actor.senderId);
+  return c.json(overview);
+});
+
+analytics.post("/ai-content/generate", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const schema = z.object({
+    idempotencyKey: z.string().optional(),
+  });
+  const body = schema.parse(await c.req.json().catch(() => ({})));
+  const idempotencyKey = body.idempotencyKey || crypto.randomUUID();
+
+  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey);
+  return c.json(result);
+});
+
+analytics.post("/ai-content/refresh-persona", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const result = await forceRefreshCreatorPersona(actor.senderId);
+  return c.json(result);
 });

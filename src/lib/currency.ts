@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+﻿import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accounts, currencyTransactions, senders } from "../db/schema.js";
 import { ApiError } from "./errors.js";
@@ -217,5 +217,60 @@ export async function refundUnfollowSignup(accountId: string, cost: number) {
     amount: cost,
     action: "unfollow_signup_refund",
     metadata: { cost },
+  });
+}
+
+/**
+ * Deducts points for AI Content Generator usage (repeat generation or forced refresh).
+ */
+export async function chargeAiContentPoints(accountId: string, cost: number, action: string, referenceId?: string) {
+  if (cost <= 0) return { ok: true, debited: false, cost };
+
+  const [updated] = await db
+    .update(accounts)
+    .set({ points: sql`${accounts.points} - ${cost}` })
+    .where(and(eq(accounts.id, accountId), gte(accounts.points, cost)))
+    .returning({ id: accounts.id, points: accounts.points, credits: accounts.credits });
+
+  if (!updated) {
+    const [acc] = await db.select({ points: accounts.points }).from(accounts).where(eq(accounts.id, accountId)).limit(1);
+    throw new ApiError("INSUFFICIENT_CREDITS", {
+      field: "points",
+      message: `Poin tidak cukup. Membutuhkan ${cost} poin untuk menjalankan AI Content Generator. Saldo Anda: ${acc?.points ?? 0} poin. Kirim menfess (+11 poin) atau tukar kredit ke poin terlebih dahulu.`,
+    });
+  }
+
+  await db.insert(currencyTransactions).values({
+    id: crypto.randomUUID(),
+    accountId,
+    currency: "point",
+    amount: -cost,
+    action,
+    referenceId: referenceId ?? null,
+    metadata: { cost },
+  });
+
+  return { ok: true, debited: true, cost, account: updated };
+}
+
+/**
+ * Refunds points for AI Content Generator if generation or persona refresh fails.
+ */
+export async function refundAiContentPoints(accountId: string, cost: number, action: string, referenceId?: string, reason?: string) {
+  if (cost <= 0) return;
+
+  await db
+    .update(accounts)
+    .set({ points: sql`${accounts.points} + ${cost}` })
+    .where(eq(accounts.id, accountId));
+
+  await db.insert(currencyTransactions).values({
+    id: crypto.randomUUID(),
+    accountId,
+    currency: "point",
+    amount: cost,
+    action: `${action}_refund`,
+    referenceId: referenceId ?? null,
+    metadata: { cost, reason },
   });
 }

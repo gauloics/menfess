@@ -1,4 +1,4 @@
-import {
+﻿import {
   bigint,
   boolean,
   customType,
@@ -440,4 +440,47 @@ export const creatorNotificationSettings = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("creator_notif_channel_idx").on(t.channel)],
+);
+
+export const creatorAiPersonas = pgTable(
+  "creator_ai_personas",
+  {
+    senderId: uuid("sender_id")
+      .primaryKey()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    xUserId: text("x_user_id").notNull(),
+    bio: text("bio"),
+    locationHint: text("location_hint"),
+    personaSummary: jsonb("persona_summary"),
+    sampleTweets: jsonb("sample_tweets").$type<string[]>().default([]),
+    status: text("status").notNull().default("ready"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("creator_ai_personas_expires_idx").on(t.expiresAt)],
+);
+
+export const creatorAiGenerations = pgTable(
+  "creator_ai_generations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    kind: text("kind").notNull().default("generate"),
+    billing: text("billing").notNull(),
+    pointsCost: integer("points_cost").notNull().default(0),
+    status: text("status").notNull(),
+    angles: jsonb("angles"),
+    personaSnapshot: jsonb("persona_snapshot"),
+    errorCode: text("error_code"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("creator_ai_generations_sender_idempotency_idx").on(t.senderId, t.idempotencyKey),
+    index("creator_ai_generations_sender_created_idx").on(t.senderId, t.createdAt),
+  ],
 );

@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+﻿import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,4 +52,7 @@ export const env = {
   xBotUsername: (process.env.X_BOT_USERNAME ?? "").replace(/^@/, ""),
   xChatKeysB64: process.env.X_CHAT_KEYS_B64 ?? "",
   xChatKeyVersion: process.env.X_CHAT_KEY_VERSION ?? "",
+  xaiApiKey: process.env.XAI_API_KEY ?? "",
+  xaiModel: process.env.XAI_MODEL ?? "grok-2",
+  xaiBaseUrl: (process.env.XAI_BASE_URL ?? "https://api.x.ai/v1").replace(/\/+$/, ""),
 };

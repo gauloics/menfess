@@ -312,7 +312,7 @@
   }
 
   async function loadStudio() {
-    await Promise.all([loadUnfollows(), loadNotificationSettings()]);
+    await Promise.all([loadUnfollows(), loadNotificationSettings(), loadAiContentStudio()]);
   }
 
   let unfollowPricing = null;
@@ -1203,6 +1203,191 @@
         topupClaimBtn.textContent = "Klaim";
       }
     });
+
+    
+  /* ========================================================
+     AI Daily Content Idea Generator (Grok Beta) Studio Logic
+     ======================================================== */
+  let aiContentPricing = null;
+  let aiLatestIdeas = null;
+
+  function renderAiIdeas(angles) {
+    const container = document.getElementById("ai-ideas-container");
+    if (!container) return;
+    if (!angles || !Array.isArray(angles) || angles.length === 0) {
+      container.hidden = true;
+      return;
+    }
+
+    container.innerHTML = "";
+    angles.forEach((item, index) => {
+      const angleColors = {
+        humor: { bg: "rgba(56, 189, 248, 0.12)", color: "#38bdf8", border: "rgba(56, 189, 248, 0.3)" },
+        discussion: { bg: "rgba(168, 85, 247, 0.12)", color: "#c084fc", border: "rgba(168, 85, 247, 0.3)" },
+        hot_take: { bg: "rgba(251, 191, 36, 0.12)", color: "#fbbf24", border: "rgba(251, 191, 36, 0.3)" },
+      };
+      const theme = angleColors[item.angle] || angleColors.humor;
+      const charCount = (item.tweetText || "").length;
+
+      const card = document.createElement("div");
+      card.style.cssText = "background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.6rem;";
+
+      card.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;">
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            <span style="font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: ${theme.bg}; color: ${theme.color}; border: 1px solid ${theme.border};">
+              ${escapeHtml(item.title || item.angle)}
+            </span>
+            <span class="meta" style="font-size: 0.75rem;">${charCount} / 280 karakter</span>
+          </div>
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" class="btn-ghost btn-sm copy-idea-btn" data-idx="${index}" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-pill);">
+              📋 Salin
+            </button>
+            <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(item.tweetText || '')}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="padding: 0.2rem 0.65rem; font-size: 0.75rem; text-decoration: none; border-radius: var(--radius-pill); background: #1d9bf0; color: #fff;">
+              🚀 Buka di X
+            </a>
+          </div>
+        </div>
+        <div style="font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; color: var(--text); background: rgba(0,0,0,0.15); padding: 0.65rem 0.8rem; border-radius: var(--radius-sm); border-left: 3px solid ${theme.color};">
+          ${escapeHtml(item.tweetText || '')}
+        </div>
+        <div style="font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 0.3rem;">
+          <span>🔥 <em>${escapeHtml(item.trendContext || '')}</em></span>
+        </div>
+      `;
+
+      const copyBtn = card.querySelector(".copy-idea-btn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard.writeText(item.tweetText || "").then(() => {
+            const orig = copyBtn.textContent;
+            copyBtn.textContent = "✅ Tersalin!";
+            setTimeout(() => { copyBtn.textContent = orig; }, 1800);
+          }).catch(() => {
+            alert("Gagal menyalin otomatis. Silakan salin teks secara manual.");
+          });
+        });
+      }
+
+      container.appendChild(card);
+    });
+
+    container.hidden = false;
+  }
+
+  async function loadAiContentStudio() {
+    const badge = document.getElementById("ai-persona-badge");
+    const personaText = document.getElementById("ai-persona-text");
+    const quotaHint = document.getElementById("ai-quota-hint");
+    const genBtn = document.getElementById("ai-generate-btn");
+
+    try {
+      const { res, data } = await api("/v1/analytics/ai-content/overview");
+      if (!res.ok || !data.ok) return;
+
+      aiContentPricing = data.pricing;
+      aiLatestIdeas = data.latestIdeas;
+
+      if (badge && personaText) {
+        if (data.persona) {
+          if (data.persona.status === "cold_start") {
+            badge.textContent = "❄️ Cold Start";
+            badge.style.color = "#38bdf8";
+            personaText.textContent = "Ide disesuaikan dari bio & tren lokal (belum ada tweet lama).";
+          } else {
+            badge.textContent = "🟢 Siap";
+            badge.style.color = "#34d399";
+            const summary = data.persona.summary || {};
+            personaText.textContent = `${summary.tone || "Santai"} · ${summary.stylePattern || "Relatable"}`;
+          }
+        } else {
+          badge.textContent = "⚪ Belum Dianalisis";
+          personaText.textContent = "Klik 'Dapatkan 3 Ide' untuk menganalisis tweet Anda.";
+        }
+      }
+
+      if (quotaHint && genBtn) {
+        if (data.freeEligibleToday) {
+          quotaHint.textContent = "1x Gratis Hari Ini";
+          quotaHint.style.color = "#34d399";
+          genBtn.textContent = "✨ Dapatkan 3 Ide Hari Ini";
+        } else {
+          const cost = data.pricing?.repeatCost || 11;
+          quotaHint.textContent = `Biaya: ${cost} Poin`;
+          quotaHint.style.color = "#fbbf24";
+          genBtn.textContent = `✨ Generate Lagi (${cost} Poin)`;
+        }
+      }
+
+      if (data.latestIdeas && Array.isArray(data.latestIdeas)) {
+        renderAiIdeas(data.latestIdeas);
+      }
+    } catch (err) {
+      console.warn("Failed to load AI content studio overview:", err);
+    }
+  }
+
+  // Setup AI Content Action Listeners
+  const aiGenBtn = document.getElementById("ai-generate-btn");
+  if (aiGenBtn) {
+    aiGenBtn.addEventListener("click", async () => {
+      aiGenBtn.disabled = true;
+      const loading = document.getElementById("ai-ideas-loading");
+      const container = document.getElementById("ai-ideas-container");
+      if (loading) loading.hidden = false;
+      if (container) container.hidden = true;
+
+      try {
+        const { res, data } = await api("/v1/analytics/ai-content/generate", {
+          method: "POST",
+          body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
+        });
+
+        if (!res.ok || !data.ok) {
+          alert(data?.message || "Gagal menghasilkan ide konten. Silakan coba sesaat lagi.");
+          return;
+        }
+
+        renderAiIdeas(data.angles);
+        await Promise.all([loadAiContentStudio(), loadStudio()]);
+      } catch (err) {
+        alert("Terjadi kesalahan jaringan saat memanggil Grok AI.");
+      } finally {
+        if (loading) loading.hidden = true;
+        aiGenBtn.disabled = false;
+      }
+    });
+  }
+
+  const aiRefreshPersonaBtn = document.getElementById("ai-refresh-persona-btn");
+  if (aiRefreshPersonaBtn) {
+    aiRefreshPersonaBtn.addEventListener("click", async () => {
+      const confirmed = confirm("Perbarui gaya persona dengan membaca tweet terbaru Anda? Biaya: 11 Poin.");
+      if (!confirmed) return;
+
+      aiRefreshPersonaBtn.disabled = true;
+      const origText = aiRefreshPersonaBtn.textContent;
+      aiRefreshPersonaBtn.textContent = "Memperbarui…";
+
+      try {
+        const { res, data } = await api("/v1/analytics/ai-content/refresh-persona", { method: "POST" });
+        if (!res.ok || !data.ok) {
+          alert(data?.message || "Gagal memperbarui persona.");
+          return;
+        }
+
+        alert("Persona gaya berhasil diperbarui!");
+        await Promise.all([loadAiContentStudio(), loadStudio()]);
+      } catch {
+        alert("Gagal menghubungi server untuk memperbarui persona.");
+      } finally {
+        aiRefreshPersonaBtn.disabled = false;
+        aiRefreshPersonaBtn.textContent = origText;
+      }
+    });
+  }
+
 
     // Start initialization
     initAuth();
