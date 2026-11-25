@@ -198,7 +198,7 @@ test("dispatchUnfollowNotification returns structured trace and skips when chann
 });
 
 
-test("extractXChatEntities accurately extracts UTF-8 byte offsets for URLs and Mentions", () => {
+test("extractXChatEntities accurately extracts UTF-16 char indices for URLs and Mentions including emoji", () => {
   const text = "Halo @alice! Kunjungi https://x.com/alice dan https://menfess.id/profil untuk info.";
   const entities = extractXChatEntities(text);
 
@@ -207,14 +207,31 @@ test("extractXChatEntities accurately extracts UTF-8 byte offsets for URLs and M
   assert.deepEqual(entities[1], [22, 41, "url"]); // https://x.com/alice
   assert.deepEqual(entities[2], [46, 71, "url"]); // https://menfess.id/profil
 
-  // Multibyte (emoji) character offset verification
+  // Multibyte (emoji) UTF-16 char index verification
   const emojiText = "🔔 Halo @bob! Cek https://x.com/bob";
   const emojiEntities = extractXChatEntities(emojiText);
-  // '🔔' is 4 bytes in UTF-8
   assert.equal(emojiEntities.length, 2);
-  assert.equal(emojiEntities[0][2], "mention");
-  assert.equal(emojiEntities[1][2], "url");
-  assert.equal(emojiEntities[1][1] - emojiEntities[1][0], "https://x.com/bob".length);
+  assert.deepEqual(emojiEntities[0], [8, 12, "mention"]);
+  assert.deepEqual(emojiEntities[1], [18, 35, "url"]);
+  assert.equal(emojiText.slice(emojiEntities[0][0], emojiEntities[0][1]), "@bob");
+  assert.equal(emojiText.slice(emojiEntities[1][0], emojiEntities[1][1]), "https://x.com/bob");
+
+  // Full Tier 3B reply with multiple emojis
+  const tier3bText =
+    "Halo @ae_confess! 🎉 Sempurna! Langganan pelacak unfollow Anda aktif dan akun Anda telah mem-follow @AE_menfess_bot.\n\n" +
+    "📊 Status Akun Anda:\n• Saldo Poin Tools: 8 Poin\n• Saluran Notifikasi DM: Aktif\n\n" +
+    "💡 Ada saran atau permintaan fitur baru? Silakan kirimkan DM langsung ke akun @AE_Confess.\n\n" +
+    "Kelola akun Anda di Studio:\n👉 https://g-menfess.up.railway.app/profil";
+  const tier3bEntities = extractXChatEntities(tier3bText);
+  assert.deepEqual(
+    tier3bEntities.map(([s, e, t]) => [tier3bText.slice(s, e), t]),
+    [
+      ["@ae_confess", "mention"],
+      ["@AE_menfess_bot", "mention"],
+      ["@AE_Confess", "mention"],
+      ["https://g-menfess.up.railway.app/profil", "url"],
+    ],
+  );
 });
 
 test("normalizeInboundDmEvents ignores chat.received events to prevent double processing", () => {

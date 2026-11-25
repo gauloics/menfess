@@ -98,16 +98,15 @@ export type SendXChatMessageOptions = {
 };
 
 /**
- * Sends a canned reply on an encrypted X Chat conversation.
- * Refuses to fall back to the plaintext DM endpoint.
- */
-/**
- * Automatically extracts rich-text entities (URLs and mentions) with exact UTF-8 byte offsets
- * required by the X Chat XDK protocol (@xdevplatform/chat-xdk-server) so that clients render them clickable.
+ * Extracts rich-text entities (URLs and mentions) from a message string using
+ * UTF-16 code-unit indices (JavaScript string `.index` / `.length`), which is
+ * what X Chat clients use when slicing message text to render clickable entities.
+ *
+ * Using raw UTF-8 byte offsets shifts every entity after multi-byte characters
+ * (such as emoji) and corrupts rendered mentions/URLs in the client.
  */
 export function extractXChatEntities(text: string): [number, number, string][] {
   if (!text) return [];
-  const encoder = new TextEncoder();
   const entities: [number, number, string][] = [];
 
   // 1. Detect URLs (strip trailing punctuation like . , ! ? ; :)
@@ -116,11 +115,10 @@ export function extractXChatEntities(text: string): [number, number, string][] {
   while ((match = urlRegex.exec(text)) !== null) {
     const rawUrl = match[0].replace(/[.,!?;:]+$/, "");
     if (!rawUrl) continue;
-    const startChar = match.index;
-    const endChar = startChar + rawUrl.length;
-    const startByte = encoder.encode(text.slice(0, startChar)).length;
-    const endByte = encoder.encode(text.slice(0, endChar)).length;
-    entities.push([startByte, endByte, "url"]);
+    // Use UTF-16 char indices directly (JavaScript string .index)
+    const start = match.index;
+    const end = start + rawUrl.length;
+    entities.push([start, end, "url"]);
   }
 
   // 2. Detect Mentions (@username)
@@ -128,16 +126,18 @@ export function extractXChatEntities(text: string): [number, number, string][] {
   while ((match = mentionRegex.exec(text)) !== null) {
     const prefixLen = match[1].length;
     const mentionStr = match[2];
-    const startChar = match.index + prefixLen;
-    const endChar = startChar + mentionStr.length;
-    const startByte = encoder.encode(text.slice(0, startChar)).length;
-    const endByte = encoder.encode(text.slice(0, endChar)).length;
-    entities.push([startByte, endByte, "mention"]);
+    const start = match.index + prefixLen;
+    const end = start + mentionStr.length;
+    entities.push([start, end, "mention"]);
   }
 
   return entities.sort((a, b) => a[0] - b[0]);
 }
 
+/**
+ * Sends a canned reply on an encrypted X Chat conversation.
+ * Refuses to fall back to the plaintext DM endpoint.
+ */
 export async function sendXChatMessage(
   recipientUserId: string,
   text: string,
