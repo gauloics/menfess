@@ -1549,6 +1549,74 @@
     });
   }
 
+
+  /* ========================================================
+     Studio Segmented Tab Navigation Logic
+     ======================================================== */
+  const VALID_STUDIO_TABS = ["unfollow", "ideas", "saveability"];
+
+  function switchStudioTab(tabKey, updateHash = true) {
+    const key = VALID_STUDIO_TABS.includes(tabKey) ? tabKey : "unfollow";
+    const tabBtns = document.querySelectorAll(".studio-tab-btn");
+    const panels = document.querySelectorAll(".studio-tool-panel");
+
+    let targetPanelId = null;
+    tabBtns.forEach((btn) => {
+      const isMatch = btn.getAttribute("data-tab") === key;
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      if (isMatch) {
+        targetPanelId = btn.getAttribute("data-target");
+      }
+    });
+
+    panels.forEach((panel) => {
+      panel.hidden = panel.id !== targetPanelId;
+    });
+
+    try {
+      localStorage.setItem("studio_active_tab", key);
+    } catch {}
+
+    if (updateHash && window.location.hash !== "#" + key) {
+      history.replaceState(null, "", "#" + key);
+    }
+  }
+
+  function initStudioTabs() {
+    const tabBtns = document.querySelectorAll(".studio-tab-btn");
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tabKey = btn.getAttribute("data-tab");
+        if (tabKey) switchStudioTab(tabKey, true);
+      });
+    });
+
+    const hashKey = (window.location.hash || "").replace(/^#/, "");
+    let initialTab = "unfollow";
+    if (VALID_STUDIO_TABS.includes(hashKey)) {
+      initialTab = hashKey;
+    } else {
+      try {
+        const saved = localStorage.getItem("studio_active_tab");
+        if (saved && VALID_STUDIO_TABS.includes(saved)) {
+          initialTab = saved;
+        }
+      } catch {}
+    }
+
+    switchStudioTab(initialTab, Boolean(hashKey));
+
+    window.addEventListener("hashchange", () => {
+      const nextHash = (window.location.hash || "").replace(/^#/, "");
+      if (VALID_STUDIO_TABS.includes(nextHash)) {
+        switchStudioTab(nextHash, false);
+      }
+    });
+  }
+
+  initStudioTabs();
+
     // Start initialization
     initAuth();
   }) ();

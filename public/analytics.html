@@ -806,6 +806,63 @@
       color: #34d399;
       font-weight: 750;
     }
+
+    /* Studio Segmented Tab Navigation */
+    .studio-nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: var(--surface-2);
+      padding: 0.35rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      margin-bottom: 1.15rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .studio-nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .studio-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.95rem;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 550;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .studio-tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .studio-tab-btn.active {
+      background: var(--panel-card);
+      color: var(--text);
+      border-color: var(--line-hover);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      font-weight: 650;
+    }
+
+    .tab-pill-badge {
+      font-size: 0.65rem;
+      font-weight: 750;
+      padding: 0.1rem 0.45rem;
+      border-radius: var(--radius-pill);
+      letter-spacing: 0.02em;
+    }
   </style>
 </head>
 
@@ -893,7 +950,26 @@
 
     <!-- Main Studio View -->
     <div id="studio-content" hidden>
-      <div class="card">
+      <!-- Studio Creator Tools Tab Navigation -->
+      <nav class="studio-nav-tabs" role="tablist" aria-label="Navigasi Tool Kreator">
+        <button type="button" class="studio-tab-btn active" role="tab" aria-selected="true" data-tab="unfollow" data-target="unfollow-tracker-panel">
+          <span class="tab-icon">🔍</span>
+          <span class="tab-label">Unfoll Tracker</span>
+        </button>
+        <button type="button" class="studio-tab-btn" role="tab" aria-selected="false" data-tab="ideas" data-target="ai-content-panel">
+          <span class="tab-icon">💡</span>
+          <span class="tab-label">Ide Konten</span>
+          <span class="tab-pill-badge" style="background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">Beta</span>
+        </button>
+        <button type="button" class="studio-tab-btn" role="tab" aria-selected="false" data-tab="saveability" data-target="saveability-coach-panel">
+          <span class="tab-icon">🔖</span>
+          <span class="tab-label">Saveability Coach</span>
+          <span class="tab-pill-badge" style="background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3);">New</span>
+        </button>
+      </nav>
+
+      <!-- Panel 1: Unfoll Tracker -->
+      <div class="card studio-tool-panel" id="unfollow-tracker-panel">
         <div class="card-header-row">
           <div>
             <h3 style="margin: 0; font-size: 1.05rem;">Unfoll Tracker</h3>
@@ -1038,7 +1114,8 @@
       </div>
 
       <!-- AI Daily Content Idea Generator Card (Grok Beta) -->
-      <div class="card" id="ai-content-card" style="margin-top: 1.25rem;">
+      <!-- Panel 2: AI Content Generator -->
+      <div class="card studio-tool-panel" id="ai-content-panel" hidden>
         <div class="card-header-row">
           <div>
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
@@ -1081,7 +1158,8 @@
       </div>
 
       <!-- Standalone Bookmark / Saveability Coach Card (Ide 4 OCR) -->
-      <div class="card" id="saveability-coach-card" style="margin-top: 1.25rem;">
+      <!-- Panel 3: Saveability Coach -->
+      <div class="card studio-tool-panel" id="saveability-coach-panel" hidden>
         <div class="card-header-row">
           <div>
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
