@@ -393,6 +393,32 @@ export type InboundBotDmResult = {
  *   - 3A: Follow is not confirmed (not_following or unknown) — ask to follow, do not mark verified.
  *   - 3B: connection_status includes following — mark xDmVerified, then continue the DM channel flow.
  */
+export const INBOUND_REPLY_DEBOUNCE_MS = 10_000;
+const lastInboundReplyTimes = new Map<string, number>();
+
+export function shouldThrottleInboundReply(senderXId: string, now: number = Date.now()): boolean {
+  if (!senderXId) return false;
+  if (lastInboundReplyTimes.size > 500) {
+    for (const [k, v] of lastInboundReplyTimes.entries()) {
+      if (now - v > 60_000) lastInboundReplyTimes.delete(k);
+    }
+  }
+  const last = lastInboundReplyTimes.get(senderXId);
+  if (last && now - last < INBOUND_REPLY_DEBOUNCE_MS) {
+    return true;
+  }
+  lastInboundReplyTimes.set(senderXId, now);
+  return false;
+}
+
+export function resetInboundReplyThrottle(senderXId?: string) {
+  if (senderXId) {
+    lastInboundReplyTimes.delete(senderXId);
+  } else {
+    lastInboundReplyTimes.clear();
+  }
+}
+
 export async function handleInboundBotDm(
   senderXId: string,
   options?: SendXDmOptions | typeof fetch,
@@ -401,6 +427,21 @@ export async function handleInboundBotDm(
   const conversationId = typeof options === "object" ? options?.conversationId : undefined;
   const channel = typeof options === "object" ? options?.channel : undefined;
   const sendOpts: SendXDmOptions = { conversationId, customFetch, channel };
+
+  if (shouldThrottleInboundReply(senderXId)) {
+    console.warn(
+      `[bot-notification] Throttled duplicate inbound reply for ${senderXId} within ${INBOUND_REPLY_DEBOUNCE_MS}ms window`,
+    );
+    return {
+      tier: 3,
+      senderXId,
+      isRegistered: true,
+      hasUnfollowSub: true,
+      replySent: false,
+      replyText: "",
+      error: "duplicate_throttled",
+    };
+  }
 
   const botUser = env.xBotUsername || "menfess_bot";
   const baseUrl = env.publicBaseUrl || "https://menfess.id";

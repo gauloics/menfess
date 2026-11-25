@@ -60,11 +60,14 @@ export function normalizeInboundChatEvent(event: unknown): NormalizedDmEvent | n
 export function normalizeInboundDmEvents(event: unknown): NormalizedDmEvent[] {
   if (!event || typeof event !== "object") return [];
 
-  const results: NormalizedDmEvent[] = [];
-  const seenKeys = new Set<string>();
-
   const rawEvent = event as Record<string, unknown>;
   const data = rawEvent.data as Record<string, unknown> | undefined;
+
+  // Never treat chat.received events as legacy DM events to prevent duplicate inbound processing
+  if (data?.event_type === "chat.received") return [];
+
+  const results: NormalizedDmEvent[] = [];
+  const seenKeys = new Set<string>();
   const dataPayload = data?.payload as Record<string, unknown> | undefined;
 
   // 1. Account Activity v2: event.data.payload.direct_message_events
@@ -226,31 +229,7 @@ activityRoutes.post("/x/activity", async (c) => {
     await confirmActivityPost(event as { data?: { event_type?: string; payload?: { text?: string } } });
     await recordInboundUnfollow(event as Parameters<typeof recordInboundUnfollow>[0]);
 
-    // Inbound Direct Message detection & feedback
-    const normalizedDms = normalizeInboundDmEvents(event);
-    console.log(`[x/activity] Inbound DM scan: ${normalizedDms.length} messages found`);
-
-    for (const dm of normalizedDms) {
-      if (dm.senderId && dm.senderId !== env.xBotUserId) {
-        console.log(
-          `[x/activity] Inbound DM received from sender: ${dm.senderId} (conv: ${dm.conversationId ?? "with/:id"})`,
-        );
-
-        const dmResult = await handleInboundBotDm(dm.senderId, {
-          conversationId: dm.conversationId,
-        }).catch((err) => {
-          console.error(`[x/activity] handleInboundBotDm fatal error for ${dm.senderId}:`, err);
-          return null;
-        });
-
-        if (dmResult) {
-          console.log(
-            `[x/activity] DM reply result for ${dm.senderId}: Tier=${dmResult.tier}${dmResult.subTier ? ` (${dmResult.subTier})` : ""}, sent=${dmResult.replySent}${dmResult.error ? `, err=${dmResult.error}` : ""}`,
-          );
-        }
-      }
-    }
-
+    // Inbound Chat & Direct Message handling (mutually exclusive)
     const chat = normalizeInboundChatEvent(event);
     if (chat) {
       console.log(
@@ -267,6 +246,31 @@ activityRoutes.post("/x/activity", async (c) => {
         console.log(
           `[x/activity] Chat reply result for ${chat.senderId}: Tier=${chatResult.tier}${chatResult.subTier ? ` (${chatResult.subTier})` : ""}, sent=${chatResult.replySent}${chatResult.error ? `, err=${chatResult.error}` : ""}`,
         );
+      }
+    } else {
+      // Inbound legacy Direct Message scan (only when not a chat.received event)
+      const normalizedDms = normalizeInboundDmEvents(event);
+      console.log(`[x/activity] Inbound DM scan: ${normalizedDms.length} messages found`);
+
+      for (const dm of normalizedDms) {
+        if (dm.senderId && dm.senderId !== env.xBotUserId) {
+          console.log(
+            `[x/activity] Inbound DM received from sender: ${dm.senderId} (conv: ${dm.conversationId ?? "with/:id"})`,
+          );
+
+          const dmResult = await handleInboundBotDm(dm.senderId, {
+            conversationId: dm.conversationId,
+          }).catch((err) => {
+            console.error(`[x/activity] handleInboundBotDm fatal error for ${dm.senderId}:`, err);
+            return null;
+          });
+
+          if (dmResult) {
+            console.log(
+              `[x/activity] DM reply result for ${dm.senderId}: Tier=${dmResult.tier}${dmResult.subTier ? ` (${dmResult.subTier})` : ""}, sent=${dmResult.replySent}${dmResult.error ? `, err=${dmResult.error}` : ""}`,
+            );
+          }
+        }
       }
     }
 

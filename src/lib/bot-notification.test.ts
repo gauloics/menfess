@@ -9,8 +9,12 @@ import {
   formatUnfollowMessage,
   handleInboundBotDm,
   isChannelOperational,
+  resetInboundReplyThrottle,
+  shouldThrottleInboundReply,
   sendTestNotification,
 } from "./bot-notification.js";
+import { extractXChatEntities } from "./x-chat.js";
+import { normalizeInboundDmEvents } from "../routes/activity.js";
 import { mergeNotificationChannel } from "./creator-analytics.js";
 
 test("formatUnfollowMessage formats messages for mutual and non-mutual unfollowers and handles id fallback", () => {
@@ -191,6 +195,60 @@ test("dispatchUnfollowNotification returns structured trace and skips when chann
   assert.equal(res.sentTelegram, false);
   assert.equal(res.sentXDm, false);
   assert.ok("trace" in res);
+});
+
+
+test("extractXChatEntities accurately extracts UTF-8 byte offsets for URLs and Mentions", () => {
+  const text = "Halo @alice! Kunjungi https://x.com/alice dan https://menfess.id/profil untuk info.";
+  const entities = extractXChatEntities(text);
+
+  assert.equal(entities.length, 3);
+  assert.deepEqual(entities[0], [5, 11, "mention"]); // @alice
+  assert.deepEqual(entities[1], [22, 41, "url"]); // https://x.com/alice
+  assert.deepEqual(entities[2], [46, 71, "url"]); // https://menfess.id/profil
+
+  // Multibyte (emoji) character offset verification
+  const emojiText = "🔔 Halo @bob! Cek https://x.com/bob";
+  const emojiEntities = extractXChatEntities(emojiText);
+  // '🔔' is 4 bytes in UTF-8
+  assert.equal(emojiEntities.length, 2);
+  assert.equal(emojiEntities[0][2], "mention");
+  assert.equal(emojiEntities[1][2], "url");
+  assert.equal(emojiEntities[1][1] - emojiEntities[1][0], "https://x.com/bob".length);
+});
+
+test("normalizeInboundDmEvents ignores chat.received events to prevent double processing", () => {
+  const chatEvent = {
+    data: {
+      event_type: "chat.received",
+      event_uuid: "uuid-1234",
+      payload: {
+        sender_id: "998877",
+        conversation_id: "998877:112233",
+        id: "msg-001",
+      },
+    },
+  };
+
+  const results = normalizeInboundDmEvents(chatEvent);
+  assert.equal(results.length, 0); // Must be empty!
+});
+
+test("shouldThrottleInboundReply prevents rapid duplicate replies within debounce window", () => {
+  const senderId = "test-x-sender-duplicate-999";
+  resetInboundReplyThrottle(senderId);
+
+  // First attempt should not throttle
+  const first = shouldThrottleInboundReply(senderId);
+  assert.equal(first, false);
+
+  // Immediate second attempt should throttle
+  const second = shouldThrottleInboundReply(senderId);
+  assert.equal(second, true);
+
+  // Reset allows next attempt
+  resetInboundReplyThrottle(senderId);
+  assert.equal(shouldThrottleInboundReply(senderId), false);
 });
 
 after(async () => {
