@@ -1,3 +1,4 @@
+import { isAllowlistedAdmin } from "../lib/admin-x.js";
 import { auditSaveabilityDraft, getSaveabilityOverview } from "../lib/saveability-coach.js";
 import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview } from "../lib/grok-content.js";
 import { and, eq } from "drizzle-orm";
@@ -31,6 +32,15 @@ import { getUnfollowCosts } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
 
 export const analytics = new Hono();
+
+// [TEMPORARY_ADMIN_GATE] Hapus helper ini dan pemanggilannya jika semua tool siap dipublikasikan ke semua user
+async function requireTemporaryAdminSender(senderId: string) {
+  const resolved = await resolveCreatorXSender(senderId);
+  if (!isAllowlistedAdmin(resolved.credentials.xUserId)) {
+    throw new ApiError("AUTH_NOT_ADMIN", { message: "Fitur ini sementara hanya dapat diakses oleh Admin." });
+  }
+}
+
 
 analytics.get("/overview", requireSender, async (c) => {
   const actor = c.get("actor");
@@ -450,6 +460,7 @@ analytics.post("/notifications/test-send", requireSender, async (c) => {
 analytics.get("/ai-content/overview", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const overview = await getAiContentOverview(actor.senderId);
   return c.json(overview);
@@ -458,6 +469,7 @@ analytics.get("/ai-content/overview", requireSender, async (c) => {
 analytics.post("/ai-content/generate", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const schema = z.object({
     idempotencyKey: z.string().optional(),
@@ -472,6 +484,7 @@ analytics.post("/ai-content/generate", requireSender, async (c) => {
 analytics.post("/ai-content/refresh-persona", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const result = await forceRefreshCreatorPersona(actor.senderId);
   return c.json(result);
@@ -483,6 +496,7 @@ analytics.post("/ai-content/refresh-persona", requireSender, async (c) => {
 analytics.get("/saveability/overview", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const overview = await getSaveabilityOverview(actor.senderId);
   return c.json(overview);
@@ -491,6 +505,7 @@ analytics.get("/saveability/overview", requireSender, async (c) => {
 analytics.post("/saveability/audit", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const schema = z.object({
     text: z.string().min(1).max(4000),
@@ -504,6 +519,7 @@ analytics.post("/saveability/audit", requireSender, async (c) => {
 analytics.post("/visibility", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const resolved = await resolveCreatorXSender(actor.senderId);
   let handle = (resolved.credentials.xUsername ?? "").replace(/^@/, "").trim();

@@ -110,6 +110,17 @@
       }
 
       currentUser = data;
+      // [TEMPORARY_ADMIN_GATE] Hapus blok ini saat tool siap dipublikasikan ke semua user
+      isAdminUser = Boolean(data.is_admin);
+      if (isAdminUser) {
+        const nav = document.getElementById("studio-nav-tabs");
+        if (nav) nav.hidden = false;
+        document.querySelectorAll('.studio-tab-btn[data-tab="ideas"], .studio-tab-btn[data-tab="saveability"], .studio-tab-btn[data-tab="visibility"]').forEach((btn) => {
+          btn.hidden = false;
+        });
+            } else {
+        switchStudioTab("unfollow", false);
+      }
       if (typeof data.credits === "number") {
         currentCredits = data.credits;
         refreshCreditDisplay();
@@ -312,10 +323,15 @@
   }
 
   async function loadStudio() {
-    await Promise.all([loadUnfollows(), loadNotificationSettings(), loadAiContentStudio(), loadSaveabilityStudio()]);
+    const tasks = [loadUnfollows(), loadNotificationSettings()];
+    if (isAdminUser) {
+      tasks.push(loadAiContentStudio(), loadSaveabilityStudio());
+    }
+    await Promise.all(tasks);
   }
 
   let unfollowPricing = null;
+  let isAdminUser = false; // [TEMPORARY_ADMIN_GATE]
   let currentCredits = 0;
   let currentPoints = 0;
   let isUnfollowSubscribed = false;
@@ -1620,7 +1636,7 @@
   const VALID_STUDIO_TABS = ["unfollow", "ideas", "saveability", "visibility"];
 
   function switchStudioTab(tabKey, updateHash = true) {
-    const key = VALID_STUDIO_TABS.includes(tabKey) ? tabKey : "unfollow";
+    const key = (isAdminUser && VALID_STUDIO_TABS.includes(tabKey)) ? tabKey : "unfollow"; // [TEMPORARY_ADMIN_GATE]
     const tabBtns = document.querySelectorAll(".studio-tab-btn");
     const panels = document.querySelectorAll(".studio-tool-panel");
 

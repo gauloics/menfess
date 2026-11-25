@@ -461,6 +461,8 @@ auth.get("/me", requireSender, async (c) => {
     unlink_grace_hours: await unlinkGraceHours(),
     detach,
     instant_detach: await instantDetachView(account.id),
+    // [TEMPORARY_ADMIN_GATE] Expose is_admin flag for gated Studio tools
+    is_admin: identities.some((s) => s.channel === "x" && Boolean(s.platformSubject) && isAllowlistedAdmin(s.platformSubject!)),
     telegram_linked: Boolean(account.profileTelegramChatId),
     telegram_bot_url: globalBotLink(),
   });
