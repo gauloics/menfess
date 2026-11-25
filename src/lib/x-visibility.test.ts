@@ -7,6 +7,7 @@ import {
   parseSuggestion,
   parseTimelineTweets,
   parseUser,
+  parseVisibleStatusIds,
   rememberVisibilityCheck,
   visibilityCooldownSec,
 } from "./x-visibility.js";
@@ -22,6 +23,30 @@ const publicUser = {
     },
   },
 };
+
+test("parseUser reads the current user_result_by_screen_name payload", () => {
+  const user = parseUser(
+    {
+      data: {
+        user_result_by_screen_name: {
+          result: {
+            __typename: "User",
+            rest_id: "99",
+            legacy: { screen_name: "ada", protected: false },
+          },
+        },
+      },
+    },
+    "ada",
+  );
+  assert.equal(user.state, "public");
+  if (user.state === "public") assert.equal(user.id, "99");
+});
+
+test("parseVisibleStatusIds reads tweet ids from a logged-out profile page", () => {
+  const html = '<a href="/jack/status/2123089023963169120">x</a><a href="/jack/status/2123089023963169120">dup</a>';
+  assert.deepEqual(parseVisibleStatusIds(html), ["2123089023963169120"]);
+});
 
 test("parseUser reads a public profile", () => {
   const user = parseUser(publicUser, "ada");

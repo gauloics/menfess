@@ -262,7 +262,7 @@ export function buildVisibilityReport(input: {
             "search_suggestion",
             "unknown",
             "Saran pencarian tidak bisa dicek",
-            "X sedang menolak pengecekan. Coba lagi.",
+            "Saran pencarian dari tampilan tamu sedang ditutup X, jadi hasilnya tidak bisa dipastikan.",
           );
 
   let searchRow: VisibilityCheck;
@@ -285,7 +285,7 @@ export function buildVisibilityReport(input: {
       "search",
       "unknown",
       "Larangan pencarian tidak bisa dipastikan",
-      "X sedang menolak pengecekan. Coba lagi.",
+      "Pencarian dari tampilan tamu sedang ditutup X, jadi hasilnya tidak bisa dipastikan.",
     );
   } else if (input.searchIds.length === 0) {
     searchRow = row(
@@ -322,8 +322,8 @@ export function parseUser(json: unknown, fallbackHandle: string): UserProbe {
   const handle = fallbackHandle.replace(/^@/, "");
   const root = asRecord(json);
   const data = asRecord(root?.data);
-  const user = asRecord(data?.user);
-  const result = asRecord(user?.result);
+  const bucket = asRecord(data?.user) ?? asRecord(data?.user_result_by_screen_name);
+  const result = asRecord(bucket?.result);
   if (!result) return { state: "error", handle };
   const typename = String(result.__typename ?? "");
   const reason = String(result.reason ?? "");
@@ -450,6 +450,10 @@ function searchInstructions(json: unknown): unknown[] | null {
   const search = asRecord(asRecord(asRecord(json)?.data)?.search_by_raw_query);
   const instructions = asRecord(asRecord(search?.search_timeline)?.timeline)?.instructions;
   return Array.isArray(instructions) ? instructions : null;
+}
+
+export function parseVisibleStatusIds(html: string): string[] {
+  return [...new Set([...html.matchAll(/status\/(\d{6,})/g)].map((match) => match[1]))].slice(0, 10);
 }
 
 export function parseSearchIds(json: unknown, userId: string): string[] | null {
@@ -589,6 +593,16 @@ function scriptRank(url: string) {
   return 2;
 }
 
+function harvestRelay(source: string, into: Map<string, string>) {
+  const pattern =
+    /id:`([A-Za-z0-9_-]{10,80})`,metadata:\{[^}]{0,200}\},name:`([A-Za-z0-9_]+)`,operationKind:`query`/g;
+  for (const match of source.matchAll(pattern)) {
+    const name = match[2] ?? "";
+    const id = match[1] ?? "";
+    if (name && id && !into.has(name)) into.set(name, id);
+  }
+}
+
 async function discoverQueryIds() {
   const ids = new Map<string, string>(queryCache?.ids ?? []);
   const home = await fetch("https://x.com/", {
@@ -610,6 +624,33 @@ async function discoverQueryIds() {
     if (!res?.ok) continue;
     harvest(await res.text(), ids);
   }
+  queryCache = { at: Date.now(), ids };
+  const entryUrls = [...new Set(html.match(/https:\/\/abs\.twimg\.com\/x-web\/x-web\/entry-client[^"'\\\s]+\.js/g) ?? [])];
+  const assetUrls = new Set<string>();
+  for (const entryUrl of entryUrls) {
+    const entryRes = await fetch(entryUrl, {
+      headers: { "user-agent": UA },
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => null);
+    if (!entryRes?.ok) continue;
+    const entryText = await entryRes.text();
+    harvest(entryText, ids);
+    harvestRelay(entryText, ids);
+    const base = entryUrl.slice(0, entryUrl.lastIndexOf("/") + 1);
+    for (const match of entryText.matchAll(/assets\/[A-Za-z0-9._-]+\.js/g)) assetUrls.add(base + match[0]);
+  }
+  await Promise.all(
+    [...assetUrls].slice(0, 15).map(async (url) => {
+      const assetRes = await fetch(url, {
+        headers: { "user-agent": UA },
+        signal: AbortSignal.timeout(20_000),
+      }).catch(() => null);
+      if (!assetRes?.ok) return;
+      const assetText = await assetRes.text();
+      harvest(assetText, ids);
+      harvestRelay(assetText, ids);
+    }),
+  );
   queryCache = { at: Date.now(), ids };
   if (!ids.has("UserByScreenName")) throw new Error("query-ids");
 }
@@ -642,8 +683,6 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
   const id = await resolveQueryId(op);
   const url = new URL(`https://x.com/i/api/graphql/${id}/${op}`);
   url.searchParams.set("variables", JSON.stringify(variables));
-  url.searchParams.set("features", JSON.stringify(featureState));
-  url.searchParams.set("fieldToggles", JSON.stringify(FIELD_TOGGLES));
   let token = await guestToken();
   let res = await fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
   if (res.status === 401 || res.status === 403) {
@@ -656,7 +695,21 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
     queryCache = null;
     return gql(op, variables, idRetry + 1, featureRetry);
   }
-  const gap = missingFeatures(json);
+  let currentRes = res;
+  let current = json;
+  const variablesState = { ...variables };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const errors = Array.isArray(asRecord(current)?.errors) ? (asRecord(current)?.errors as unknown[]) : [];
+    const path = asRecord(errors[0])?.path;
+    const missing = Array.isArray(path) ? String(path[path.length - 1] ?? "") : "";
+    if (currentRes.status !== 422 || !missing || Object.hasOwn(variablesState, missing)) break;
+    variablesState[missing] = false;
+    const retryUrl = new URL(`https://x.com/i/api/graphql/${id}/${op}`);
+    retryUrl.searchParams.set("variables", JSON.stringify(variablesState));
+    currentRes = await fetch(retryUrl, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
+    current = (await currentRes.json().catch(() => null)) as unknown;
+  }
+  const gap = missingFeatures(current);
   if (gap.length && featureRetry < 2) {
     let added = false;
     for (const name of gap) {
@@ -665,10 +718,10 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
         added = true;
       }
     }
-    if (added) return gql(op, variables, idRetry, featureRetry + 1);
+    if (added) return gql(op, variablesState, idRetry, featureRetry + 1);
   }
-  if (!res.ok && json == null) throw new Error(`gql ${op}`);
-  return json;
+  if (!currentRes.ok && current == null) throw new Error(`gql ${op}`);
+  return current;
 }
 
 async function safeCall<T>(fn: () => Promise<T>): Promise<T | null> {
@@ -684,7 +737,9 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
   try {
     const userJson = await gql("UserByScreenName", {
       screen_name: clean,
+      screenName: clean,
       withSafetyModeUserFields: true,
+      withIdentity: true,
     });
     const user = parseUser(userJson, clean);
     if (user.state !== "public") return buildVisibilityReport({ handle: clean, user });
@@ -724,8 +779,7 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
     ]);
 
     const suggestion = suggestionJson ? parseSuggestion(suggestionJson, user.id, user.handle) : "unknown";
-    const originals = timeline ? timeline.originals : null;
-    const searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
+    let originals = timeline ? timeline.originals : null;
     let replySamples: ReplySample[] | null = null;
     if (timeline) {
       replySamples = [];
@@ -746,7 +800,22 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
         );
         replySamples.push(detail ? classifyReply(detail, reply.id) : "error");
       }
+    } else {
+      const profileHtml = await safeCall(async () => {
+        const res = await fetch(`https://x.com/${encodeURIComponent(user.handle)}`, {
+          headers: { "user-agent": UA, accept: "text/html" },
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) return null;
+        return res.text();
+      });
+      if (profileHtml) {
+        originals = parseVisibleStatusIds(profileHtml);
+        replySamples = [];
+      }
     }
+
+    const searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
 
     return buildVisibilityReport({
       handle: user.handle,
