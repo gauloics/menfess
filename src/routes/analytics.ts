@@ -1,3 +1,4 @@
+import { auditSaveabilityDraft, getSaveabilityOverview } from "../lib/saveability-coach.js";
 import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview } from "../lib/grok-content.js";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -473,4 +474,28 @@ analytics.post("/ai-content/refresh-persona", requireSender, async (c) => {
 
   const result = await forceRefreshCreatorPersona(actor.senderId);
   return c.json(result);
+});
+
+/**
+ * Standalone Bookmark / Saveability Coach Routes (Ide 4 OCR)
+ */
+analytics.get("/saveability/overview", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const overview = await getSaveabilityOverview(actor.senderId);
+  return c.json(overview);
+});
+
+analytics.post("/saveability/audit", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const schema = z.object({
+    text: z.string().min(1).max(4000),
+  });
+  const body = schema.parse(await c.req.json().catch(() => ({})));
+
+  const result = await auditSaveabilityDraft(actor.senderId, body.text);
+  return c.json({ ok: true, ...result });
 });

@@ -1080,6 +1080,95 @@
         </div>
       </div>
 
+      <!-- Standalone Bookmark / Saveability Coach Card (Ide 4 OCR) -->
+      <div class="card" id="saveability-coach-card" style="margin-top: 1.25rem;">
+        <div class="card-header-row">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <h3 style="margin: 0; font-size: 1.05rem;">🔖 Bookmark / Saveability Coach</h3>
+              <span style="font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3);">Tool Mandiri</span>
+            </div>
+            <p class="meta" style="margin: 0.25rem 0 0;">
+              Uji daya simpan draf tweet atau thread pribadi Anda sebelum diposting. Cek skor utilitas, spesifisitas, dan anti-bait.
+            </p>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+            <button type="button" class="btn btn-sm" id="saveability-audit-btn" style="background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); color: #fff; font-weight: 600;">
+              🔍 Audit Draf Tweet
+            </button>
+            <span id="saveability-quota-hint" class="meta" style="font-size: 0.75rem; color: #34d399;">1x Cek Gratis Hari Ini</span>
+          </div>
+        </div>
+
+        <!-- Input Area for Draft / Thread -->
+        <div style="margin-top: 0.85rem;">
+          <textarea id="saveability-input-text" rows="4" style="width: 100%; box-sizing: border-box; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.75rem; font-size: 0.88rem; line-height: 1.45; font-family: inherit; resize: vertical;" placeholder="Tempel atau ketik draf tweet Anda di sini... (Untuk thread, pisahkan tiap tweet dengan enter ganda)"></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem;">
+            <span class="meta" style="font-size: 0.75rem;">💡 Tip: Tweet dengan checklist, angka, dan tips praktis memiliki tingkat bookmark tertinggi.</span>
+            <span id="saveability-char-count" class="meta" style="font-size: 0.75rem;">0 karakter</span>
+          </div>
+        </div>
+
+        <!-- Loading State Skeleton -->
+        <div id="saveability-loading" style="margin-top: 1rem; padding: 1.25rem; text-align: center;" hidden>
+          <div style="display: inline-block; width: 22px; height: 22px; border: 3px solid rgba(168, 85, 247, 0.3); border-top-color: #a855f7; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+          <p class="meta" style="margin-top: 0.5rem; font-size: 0.82rem;">Menganalisis rumus utilitas, spesifisitas, dan mendeteksi pola anti-bait…</p>
+        </div>
+
+        <!-- Results Container -->
+        <div id="saveability-result-container" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.85rem;" hidden>
+          <!-- Score Summary Box -->
+          <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 90px; text-align: center; border-right: 1px solid var(--line); padding-right: 1rem;">
+              <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700;">Saveability</span>
+              <span id="saveability-score-num" style="font-size: 2.2rem; font-weight: 800; color: #a855f7; line-height: 1.1;">--</span>
+              <span id="saveability-score-label" style="font-size: 0.72rem; color: #34d399; font-weight: 600;">Layak Simpan</span>
+            </div>
+            <!-- Sub-breakdown Bars -->
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 0.45rem; min-width: 200px;">
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.2rem;">
+                  <span>📐 Utilitas (Framework / Checklist - 40%)</span>
+                  <span id="saveability-util-val" style="font-weight: 600;">--/100</span>
+                </div>
+                <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+                  <div id="saveability-util-bar" style="height: 100%; width: 0%; background: #38bdf8; transition: width 0.5s;"></div>
+                </div>
+              </div>
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.2rem;">
+                  <span>🎯 Spesifisitas (Angka &amp; Contoh Konkret - 35%)</span>
+                  <span id="saveability-spec-val" style="font-weight: 600;">--/100</span>
+                </div>
+                <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+                  <div id="saveability-spec-bar" style="height: 100%; width: 0%; background: #a855f7; transition: width 0.5s;"></div>
+                </div>
+              </div>
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.2rem;">
+                  <span>🌲 Daya Tahan Waktu (Evergreen Value - 25%)</span>
+                  <span id="saveability-ever-val" style="font-weight: 600;">--/100</span>
+                </div>
+                <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+                  <div id="saveability-ever-bar" style="height: 100%; width: 0%; background: #34d399; transition: width 0.5s;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Warnings Box (Anti-bait / Self-repeat) -->
+          <div id="saveability-warnings-box" style="display: flex; flex-direction: column; gap: 0.4rem;" hidden></div>
+
+          <!-- Line-by-Line Targeted Edits -->
+          <div style="background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+            <h4 style="margin: 0 0 0.6rem; font-size: 0.92rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span>✍️ Saran Perbaikan Baris (Agar Memancing Bookmark):</span>
+            </h4>
+            <div id="saveability-edits-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </main>
 

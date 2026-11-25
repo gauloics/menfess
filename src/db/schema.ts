@@ -452,6 +452,7 @@ export const creatorAiPersonas = pgTable(
     bio: text("bio"),
     locationHint: text("location_hint"),
     personaSummary: jsonb("persona_summary"),
+    styleCard: jsonb("style_card"),
     sampleTweets: jsonb("sample_tweets").$type<string[]>().default([]),
     status: text("status").notNull().default("ready"),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
@@ -482,5 +483,28 @@ export const creatorAiGenerations = pgTable(
   (t) => [
     uniqueIndex("creator_ai_generations_sender_idempotency_idx").on(t.senderId, t.idempotencyKey),
     index("creator_ai_generations_sender_created_idx").on(t.senderId, t.createdAt),
+  ],
+);
+
+export const saveabilityAudits = pgTable(
+  "saveability_audits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => senders.id, { onDelete: "cascade" }),
+    inputHash: text("input_hash").notNull(),
+    inputText: text("input_text").notNull(),
+    score: integer("score").notNull(),
+    breakdown: jsonb("breakdown").notNull(),
+    edits: jsonb("edits").notNull().default([]),
+    warnings: jsonb("warnings").notNull().default([]),
+    billing: text("billing").notNull(),
+    pointsCost: integer("points_cost").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("saveability_audits_sender_idx").on(t.senderId, t.createdAt),
+    index("saveability_audits_hash_idx").on(t.senderId, t.inputHash),
   ],
 );

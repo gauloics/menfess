@@ -312,7 +312,7 @@
   }
 
   async function loadStudio() {
-    await Promise.all([loadUnfollows(), loadNotificationSettings(), loadAiContentStudio()]);
+    await Promise.all([loadUnfollows(), loadNotificationSettings(), loadAiContentStudio(), loadSaveabilityStudio()]);
   }
 
   let unfollowPricing = null;
@@ -1388,6 +1388,166 @@
     });
   }
 
+
+    
+  /* ========================================================
+     Bookmark / Saveability Coach (Ide 4 OCR) Studio Logic
+     ======================================================== */
+  function renderSaveabilityResult(result) {
+    const container = document.getElementById("saveability-result-container");
+    if (!container || !result) return;
+
+    const scoreNum = document.getElementById("saveability-score-num");
+    const scoreLabel = document.getElementById("saveability-score-label");
+    const utilVal = document.getElementById("saveability-util-val");
+    const utilBar = document.getElementById("saveability-util-bar");
+    const specVal = document.getElementById("saveability-spec-val");
+    const specBar = document.getElementById("saveability-spec-bar");
+    const everVal = document.getElementById("saveability-ever-val");
+    const everBar = document.getElementById("saveability-ever-bar");
+    const warningsBox = document.getElementById("saveability-warnings-box");
+    const editsList = document.getElementById("saveability-edits-list");
+
+    const score = result.score || 0;
+    if (scoreNum) scoreNum.textContent = score;
+
+    if (scoreLabel) {
+      if (score >= 75) {
+        scoreLabel.textContent = "🌟 Sangat Layak Simpan";
+        scoreLabel.style.color = "#34d399";
+      } else if (score >= 50) {
+        scoreLabel.textContent = "👍 Cukup Berpotensi";
+        scoreLabel.style.color = "#38bdf8";
+      } else {
+        scoreLabel.textContent = "⚠️ Butuh Perbaikan";
+        scoreLabel.style.color = "#fbbf24";
+      }
+    }
+
+    const bd = result.breakdown || { utility: 0, specificity: 0, evergreen: 0 };
+    if (utilVal && utilBar) {
+      utilVal.textContent = `${bd.utility}/100`;
+      utilBar.style.width = `${Math.min(100, Math.max(0, bd.utility))}%`;
+    }
+    if (specVal && specBar) {
+      specVal.textContent = `${bd.specificity}/100`;
+      specBar.style.width = `${Math.min(100, Math.max(0, bd.specificity))}%`;
+    }
+    if (everVal && everBar) {
+      everVal.textContent = `${bd.evergreen}/100`;
+      everBar.style.width = `${Math.min(100, Math.max(0, bd.evergreen))}%`;
+    }
+
+    // Warnings
+    if (warningsBox) {
+      warningsBox.innerHTML = "";
+      if (Array.isArray(result.warnings) && result.warnings.length > 0) {
+        result.warnings.forEach((w) => {
+          const wDiv = document.createElement("div");
+          wDiv.style.cssText = "background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); color: #fbbf24; border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 0.4rem;";
+          wDiv.innerHTML = `<span>⚠️</span> <span>${escapeHtml(w.message || w)}</span>`;
+          warningsBox.appendChild(wDiv);
+        });
+        warningsBox.hidden = false;
+      } else {
+        warningsBox.hidden = true;
+      }
+    }
+
+    // Edits
+    if (editsList) {
+      editsList.innerHTML = "";
+      if (Array.isArray(result.edits) && result.edits.length > 0) {
+        result.edits.forEach((e) => {
+          const item = document.createElement("div");
+          item.style.cssText = "background: rgba(0,0,0,0.2); border-left: 3px solid #a855f7; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; font-size: 0.82rem;";
+          item.innerHTML = `
+            <div style="font-weight: 600; color: #c084fc; margin-bottom: 0.2rem; font-size: 0.75rem;">
+              Tweet ${e.tweetIndex || 1}, Baris ${e.line || 1}
+            </div>
+            <div style="color: var(--text); margin-bottom: 0.2rem;">${escapeHtml(e.problem)}</div>
+            <div style="color: #34d399; font-size: 0.78rem;">👉 ${escapeHtml(e.suggestion)}</div>
+          `;
+          editsList.appendChild(item);
+        });
+      } else {
+        editsList.innerHTML = '<div class="meta" style="font-size: 0.8rem;">Tidak ada saran perbaikan kritis. Draf sudah sangat rapi!</div>';
+      }
+    }
+
+    container.hidden = false;
+  }
+
+  async function loadSaveabilityStudio() {
+    const quotaHint = document.getElementById("saveability-quota-hint");
+    try {
+      const { res, data } = await api("/v1/analytics/saveability/overview");
+      if (!res.ok || !data.ok) return;
+
+      if (quotaHint) {
+        if (data.freeEligibleToday) {
+          quotaHint.textContent = "1x Cek Gratis Hari Ini";
+          quotaHint.style.color = "#34d399";
+        } else {
+          quotaHint.textContent = "Biaya: 1 Poin";
+          quotaHint.style.color = "#fbbf24";
+        }
+      }
+
+      if (data.lastAudit) {
+        renderSaveabilityResult(data.lastAudit);
+      }
+    } catch (err) {
+      console.warn("Failed to load Saveability overview:", err);
+    }
+  }
+
+  // Setup Saveability Actions
+  const saveabilityInput = document.getElementById("saveability-input-text");
+  const saveabilityCharCount = document.getElementById("saveability-char-count");
+  if (saveabilityInput && saveabilityCharCount) {
+    saveabilityInput.addEventListener("input", () => {
+      saveabilityCharCount.textContent = `${saveabilityInput.value.length} karakter`;
+    });
+  }
+
+  const saveabilityBtn = document.getElementById("saveability-audit-btn");
+  if (saveabilityBtn) {
+    saveabilityBtn.addEventListener("click", async () => {
+      const text = saveabilityInput ? saveabilityInput.value.trim() : "";
+      if (!text) {
+        alert("Tempel atau ketik draf tweet Anda terlebih dahulu di kotak teks.");
+        if (saveabilityInput) saveabilityInput.focus();
+        return;
+      }
+
+      saveabilityBtn.disabled = true;
+      const loading = document.getElementById("saveability-loading");
+      const container = document.getElementById("saveability-result-container");
+      if (loading) loading.hidden = false;
+      if (container) container.hidden = true;
+
+      try {
+        const { res, data } = await api("/v1/analytics/saveability/audit", {
+          method: "POST",
+          body: JSON.stringify({ text }),
+        });
+
+        if (!res.ok || !data.ok) {
+          alert(data?.message || "Gagal mengaudit draf. Silakan coba lagi.");
+          return;
+        }
+
+        renderSaveabilityResult(data);
+        await Promise.all([loadSaveabilityStudio(), loadStudio()]);
+      } catch (err) {
+        alert("Terjadi kesalahan jaringan saat mengaudit draf.");
+      } finally {
+        if (loading) loading.hidden = true;
+        saveabilityBtn.disabled = false;
+      }
+    });
+  }
 
     // Start initialization
     initAuth();

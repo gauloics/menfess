@@ -16,11 +16,36 @@ export interface ContentAngle {
   trendContext: string;
 }
 
-export interface PersonaSummary {
-  tone: string;
-  vocabulary: string[];
-  topics: string[];
-  stylePattern: string;
+export interface StyleCard {
+  version: 1;
+  niche: string;
+  theses: string[];
+  register: {
+    address: string;
+    formality: "casual" | "neutral";
+  };
+  case_mode: "lower" | "sentence";
+  punctuation: {
+    emoji: "rare" | "none" | "normal";
+    exclamation_max: number;
+    ellipsis: "rare" | "normal";
+    hashtag: "never";
+  };
+  particles: {
+    prefer: string[];
+    avoid: string[];
+  };
+  hooks: {
+    allowed_patterns: string[];
+    banned_openers: string[];
+  };
+  negative_space: string[];
+}
+
+export interface TrendGateResult {
+  decision: "connect" | "on_niche";
+  trendTitle?: string;
+  reason: string;
 }
 
 /**
@@ -69,35 +94,141 @@ export async function fetchUserOriginalTweets(accessToken: string, xUserId: stri
 }
 
 /**
- * Extracts persona summary from sample tweets, bio, and location.
+ * Extracts a deterministic Style Card from sample tweets and bio.
  */
-export function extractPersonaSummaryLocally(tweets: string[], bio?: string | null): PersonaSummary {
-  if (tweets.length === 0) {
-    return {
-      tone: "santai & netral (cold start)",
-      vocabulary: ["wkwk", "menfess", "guys"],
-      topics: [bio || "keseharian & tren"],
-      stylePattern: "singkat & relatable",
-    };
+export function extractStyleCardLocally(tweets: string[], bio?: string | null): StyleCard {
+  const isColdStart = tweets.length === 0;
+  const sampleCombined = tweets.join(" ");
+
+  // 1. Detect Case Mode: if > 60% tweets don't start with uppercase or are lowercase
+  const lowercaseCount = tweets.filter((t) => t === t.toLowerCase() || !/^[A-Z]/.test(t)).length;
+  const isLowercaseAesthetic = !isColdStart && lowercaseCount / tweets.length >= 0.5;
+
+  // 2. Detect Register & Address
+  const usesGue = /\b(gue|gw|lu|elo)\b/i.test(sampleCombined);
+  const usesAku = /\b(aku|kamu)\b/i.test(sampleCombined);
+  const address = usesGue ? "lu/lo" : usesAku ? "kamu" : "kalian";
+
+  // 3. Detect Preferred Particles
+  const preferParticles: string[] = [];
+  if (/\bwkwk\b/i.test(sampleCombined)) preferParticles.push("wkwk");
+  if (/\b(bjir|anjir)\b/i.test(sampleCombined)) preferParticles.push("bjir");
+  if (/\b(sih|deh|kok)\b/i.test(sampleCombined)) preferParticles.push("sih", "deh");
+  if (preferParticles.length === 0) preferParticles.push("sih", "wkwk");
+
+  // 4. Formulate Theses & Niche
+  const niche = bio ? bio.slice(0, 40) : "keseharian & obrolan santai";
+  const theses: string[] = [];
+  if (tweets.length > 0) {
+    theses.push(`Gaya observasi personal seputar ${niche}`);
+    if (tweets.some((t) => t.includes("?"))) theses.push("Suka melempar pertanyaan santai ke audiens");
+  } else {
+    theses.push("Curhat & pandangan santai warga X");
   }
 
-  const sampleCombined = tweets.join(" ").toLowerCase();
-  const usesSlang = /(wkwk|bjir|anjir|nder|sender|plis|gaes|fomo|capek|curhat)/.test(sampleCombined);
-  const isQuestioning = tweets.some((t) => t.includes("?"));
-  const avgLength = Math.round(tweets.reduce((acc, t) => acc + t.length, 0) / tweets.length);
-
   return {
-    tone: usesSlang ? "santai, kasual, sedikit jenaka khas warga X" : "relatable, ekspresif, hangat",
-    vocabulary: usesSlang ? ["wkwk", "bjir", "curhat", "sender"] : ["teman-teman", "hari ini", "rasanya"],
-    topics: bio ? [bio.slice(0, 50)] : ["kehidupan sehari-hari", "obrolan santai"],
-    stylePattern: isQuestioning
-      ? `interaktif (rata-rata ${avgLength} karakter, gemar bertanya)`
-      : `one-liner reflektif (rata-rata ${avgLength} karakter)`,
+    version: 1,
+    niche,
+    theses,
+    register: {
+      address,
+      formality: "casual",
+    },
+    case_mode: isLowercaseAesthetic ? "lower" : "sentence",
+    punctuation: {
+      emoji: "rare",
+      exclamation_max: 1,
+      ellipsis: "normal",
+      hashtag: "never",
+    },
+    particles: {
+      prefer: preferParticles,
+      avoid: ["bestie", "literally", "no cap", "guys sekalian"],
+    },
+    hooks: {
+      allowed_patterns: ["observasi singkat", "pertanyaan santai", "cerita kejadian hari ini"],
+      banned_openers: [
+        "Dalam dunia yang serba cepat",
+        "Pernahkah kalian merasa",
+        "Sebagai manusia biasa",
+        "Tahukah kamu bahwa",
+        "Thread ini akan membahas",
+      ],
+    },
+    negative_space: [
+      "Dilarang menutup dengan CTA klise 'setuju ga?' atau 'komen di bawah'",
+      "Dilarang membuat kalimat motivasi/inspiratif ala motivator",
+      "Dilarang memakai hashtag (#)",
+      "Dilarang memakai pembuka klise 'Pernahkah kalian'",
+    ],
   };
 }
 
 /**
- * Ensures creator persona is cached in database with 7-day TTL.
+ * Trend Gate: Fail-closed logic.
+ * Only connects if trend meaningfully matches user niche/theses.
+ */
+export function evaluateTrendGate(styleCard: StyleCard): TrendGateResult {
+  const nicheLower = styleCard.niche.toLowerCase();
+
+  // Curated active pulse angles in X Indonesia
+  const candidateTrends = [
+    { tag: "Dinamika Kerja & Lembur", keywords: ["kerja", "kantor", "karir", "gaji", "bos", "scbd", "hustle", "budak"] },
+    { tag: "Cuaca & Realitas Kosan", keywords: ["hujan", "kos", "kuliah", "mahasiswa", "kampus", "tugas", "tidur"] },
+    { tag: "Gaya Hidup & Self Reward", keywords: ["jajan", "kopi", "liburan", "healing", "belanja", "dompet", "makan"] },
+  ];
+
+  for (const c of candidateTrends) {
+    if (c.keywords.some((kw) => nicheLower.includes(kw))) {
+      return {
+        decision: "connect",
+        trendTitle: c.tag,
+        reason: `Topik tren '${c.tag}' cocok dengan niche '${styleCard.niche}'.`,
+      };
+    }
+  }
+
+  // Fail-closed fallback: purely on-niche without forcing a trend
+  return {
+    decision: "on_niche",
+    reason: "Tidak ada tren hari ini yang nyambung murni dengan niche pengguna. Menulis draf on-niche asli.",
+  };
+}
+
+/**
+ * Deterministic post-validator: enforces StyleCard rules on raw LLM output.
+ */
+export function sanitizeTweetWithStyleCard(rawTweet: string, styleCard: StyleCard): string {
+  let cleaned = rawTweet.trim();
+
+  // 1. Strip unwanted quotes
+  cleaned = cleaned.replace(/^["']|["']$/g, "").trim();
+
+  // 2. Strip hashtags if hashtag === "never"
+  if (styleCard.punctuation.hashtag === "never") {
+    cleaned = cleaned.replace(/#[a-zA-Z0-9_]+/g, "").trim();
+  }
+
+  // 3. Strip banned openers
+  for (const banned of styleCard.hooks.banned_openers) {
+    if (cleaned.toLowerCase().startsWith(banned.toLowerCase())) {
+      cleaned = cleaned.slice(banned.length).replace(/^[,:\s]+/, "").trim();
+    }
+  }
+
+  // 4. Strip robotic CTA endings
+  cleaned = cleaned.replace(/[,.?!~]*\s*(setuju\s*ga\??|gimana\s*menurut\s*kalian\??|komen\s*di\s*bawah\??)\s*$/i, "").trim();
+
+  // 5. Apply Lowercase Aesthetic if enabled
+  if (styleCard.case_mode === "lower") {
+    cleaned = cleaned.toLowerCase();
+  }
+
+  return cleaned;
+}
+
+/**
+ * Ensures creator persona & StyleCard is cached in database with 7-day TTL.
  */
 export async function ensureCreatorPersona(senderId: string, forceRefresh = false) {
   const [existing] = await db
@@ -107,7 +238,7 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
     .limit(1);
 
   const now = new Date();
-  if (existing && !forceRefresh && existing.expiresAt > now) {
+  if (existing && !forceRefresh && existing.expiresAt > now && existing.styleCard) {
     return existing;
   }
 
@@ -127,7 +258,13 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
   }
 
   const status = tweets.length === 0 ? "cold_start" : "ready";
-  const personaSummary = extractPersonaSummaryLocally(tweets, sender?.bio);
+  const styleCard = extractStyleCardLocally(tweets, sender?.bio);
+  const personaSummary = {
+    tone: styleCard.case_mode === "lower" ? "santai, lowercase aesthetic" : "relatable, ekspresif",
+    vocabulary: styleCard.particles.prefer,
+    topics: styleCard.theses,
+    stylePattern: `register: ${styleCard.register.address}, case: ${styleCard.case_mode}`,
+  };
   const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // TTL 7 Hari
 
   const [saved] = await db
@@ -138,6 +275,7 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
       bio: sender?.bio ?? null,
       locationHint: null,
       personaSummary,
+      styleCard,
       sampleTweets: tweets.slice(0, 8),
       status,
       fetchedAt: now,
@@ -149,6 +287,7 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
       set: {
         bio: sender?.bio ?? null,
         personaSummary,
+        styleCard,
         sampleTweets: tweets.slice(0, 8),
         status,
         fetchedAt: now,
@@ -162,78 +301,100 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
 }
 
 /**
- * Call xAI Grok API to generate 3 tailored content ideas.
+ * Call xAI Grok API with StyleCard, Trend Gate, and REJECT_VOICE injection.
  */
 export async function callGrokForIdeas(
   persona: typeof creatorAiPersonas.$inferSelect,
-): Promise<ContentAngle[]> {
+): Promise<{ angles: ContentAngle[]; trendGate: TrendGateResult }> {
   const apiKey = env.xaiApiKey;
+  const styleCard: StyleCard = (persona.styleCard as StyleCard) || extractStyleCardLocally(
+    (persona.sampleTweets as string[]) || [],
+    persona.bio,
+  );
+
+  const trendGate = evaluateTrendGate(styleCard);
 
   // Fallback high-quality template generator if no API key is provided (for dev/offline)
   if (!apiKey) {
-    console.warn("[Grok] XAI_API_KEY is not set. Generating fallback beta ideas.");
-    return [
+    console.warn("[Grok] XAI_API_KEY is not set. Generating fallback StyleCard ideas.");
+    const rawAngles: ContentAngle[] = [
       {
         angle: "humor",
         title: "Humor & Relatable",
-        tweetText: "pagi-pagi niat mau produktif, eh malah overthinking scroll tl sejam wkwk. emang kasur punya gravitasi sendiri 😭",
-        trendContext: "Tren obrolan pagi seputar realitas produktivitas warga X Indonesia.",
+        tweetText: "pagi-pagi niat mau produktif, eh malah overthinking scroll tl sejam wkwk. emang kasur punya gravitasi sendiri ðŸ˜­",
+        trendContext: trendGate.decision === "connect" ? `Terkait tren ${trendGate.trendTitle}` : "On-niche keseharian warga X.",
       },
       {
         angle: "discussion",
         title: "Pancingan Diskusi",
         tweetText: "kalian kalau lagi capek mental biasanya pelariannya ke mana deh? jajan kopi kekinian, motoran random malam-malam, atau tidur 12 jam?",
-        trendContext: "Memicu reply rate tinggi tentang self-reward & gaya hidup santai.",
+        trendContext: "Memicu obrolan santai antar sesama pengguna.",
       },
       {
         angle: "hot_take",
         title: "Hot Take / Opini",
         tweetText: "ga semua hal yang lagi viral harus dikomentarin. kadang diem sambil makan mie kuah hangat jauh lebih menyehatkan jiwa dan raga.",
-        trendContext: "Menanggapi dinamika cepatnya tren dan drama di linimasa X.",
+        trendContext: "Opini orisinal tentang menjaga ketenangan pikiran.",
       },
     ];
+    const sanitized = rawAngles.map((a) => ({
+      ...a,
+      tweetText: sanitizeTweetWithStyleCard(a.tweetText, styleCard),
+    }));
+    return { angles: sanitized, trendGate };
   }
 
-  const summary = (persona.personaSummary as PersonaSummary) || {};
   const sampleTweetsSnippet = Array.isArray(persona.sampleTweets) && persona.sampleTweets.length > 0
-    ? `Contoh gaya tweet pengguna sebelumnya:\n${persona.sampleTweets.map((t, i) => `${i + 1}. "${t}"`).join("\n")}`
-    : `(Pengguna belum memiliki tweet lama / cold-start. Gunakan bio: "${persona.bio || "Warga X yang suka obrolan santai"}")`;
+    ? `Contoh tweet asli pengguna sebelumnya (TIRU RITME DAN GAYA, JANGAN COPY TOPINYA):\n${persona.sampleTweets.map((t, i) => `${i + 1}. "${t}"`).join("\n")}`
+    : `(Pengguna cold-start. Tulis dengan gaya santai kasual sesuai Style Card.)`;
 
-  const systemPrompt = `Anda adalah Grok 4.7 (xAI), konsultan konten dan creative strategist untuk kreator di platform X (Twitter) Indonesia.
-Tugas Anda: Analisis gaya penulisan dan DNA persona pengguna, lalu hubungkan dengan topik hangat / percakapan terkini di linimasa X Indonesia hari ini.
-Hasilkan TEPAT 3 draf ide tweet dengan sudut pandang berbeda:
-1. "humor": Santai, lucu, relatable, tidak kaku, bahasa gaul wajar.
-2. "discussion": Pancingan pertanyaan santai untuk mendongkrak reply & engagement.
-3. "hot_take": Opini singkat atau sudut pandang unik yang mengalir alami.
+  const trendInstruction = trendGate.decision === "connect"
+    ? `KENDARAAN TREN HARI INI: '${trendGate.trendTitle}'. Gunakan tren ini HANYA sebagai jembatan untuk membicarakan tesis pengguna. Jangan mengomentari tren seperti akun portal berita!`
+    : `KEPUTUSAN TREN: ON-NICHE (Tidak ada tren yang cocok hari ini). Tulis draf murni dari niche & tesis pengguna tanpa menyebut atau memaksakan nama tren!`;
 
-Format output WAJIB HANYA berupa JSON murni (array 3 objek) tanpa markdown wrapper apapun:
+  const systemPrompt = `Anda adalah peniru gaya penulisan akun X (Twitter) Indonesia. Anda BUKAN bot motivator dan BUKAN akun berita viral.
+Tugas Anda: Hasilkan 3 ide draf tweet yang 100% TERDENGAR SEPERTI DITULIS SENDIRI OLEH PENGGUNA ini.
+
+KONTRAK STYLE CARD WAJIB:
+- Format Huruf (case_mode): ${styleCard.case_mode} (jika 'lower', tulis huruf kecil semua!).
+- Sapaan Pengguna (register.address): '${styleCard.register.address}'.
+- Partikel yang disukai: ${styleCard.particles.prefer.join(", ")}.
+- Partikel yang DILARANG: ${styleCard.particles.avoid.join(", ")}.
+- Larangan Keras (Negative Space):
+${styleCard.negative_space.map((n) => `- ${n}`).join("\n")}
+
+[CONTOH REJECT_VOICE - CONTOH INI GAGAL DAN DILARANG DITIRU]:
+"Pernahkah kalian merasa capek tapi harus tetap semangat? Sebagai pejuang kehidupan, kita harus ingat pentingnya self-love. Setuju ga bestie? âœ¨ #Semangat"
+Alasan DITOLAK: Pembuka klise 'Pernahkah kalian', gaya motivator palsu, sapaan 'bestie', CTA 'setuju ga', dan memakai hashtag.
+
+${trendInstruction}
+
+Format output WAJIB HANYA berupa JSON murni (array 3 objek) tanpa penjelasan markdown apapun:
 [
   {
     "angle": "humor",
     "title": "Humor & Relatable",
     "tweetText": "teks tweet maks 260 karakter",
-    "trendContext": "alasan singkat kaitan dengan tren/topik X saat ini"
+    "trendContext": "alasan kaitan topik"
   },
   {
     "angle": "discussion",
     "title": "Pancingan Diskusi",
     "tweetText": "teks tweet pancingan obrolan",
-    "trendContext": "alasan singkat"
+    "trendContext": "alasan kaitan topik"
   },
   {
     "angle": "hot_take",
     "title": "Hot Take / Opini",
     "tweetText": "teks tweet opini santai",
-    "trendContext": "alasan singkat"
+    "trendContext": "alasan kaitan topik"
   }
 ]`;
 
-  const userPrompt = `Profil Persona Pengguna:
-- Nada/Tone: ${summary.tone || "santai, relatable"}
-- Pola Gaya: ${summary.stylePattern || "singkat, ekspresif"}
+  const userPrompt = `Style Card Niche: ${styleCard.niche}
 ${sampleTweetsSnippet}
 
-Buatkan 3 ide konten tweet terbaik yang segar untuk diposting hari ini!`;
+Tulis 3 draf tweet terbaik yang mematuhi Style Card!`;
 
   let rawContent = "";
   try {
@@ -249,7 +410,7 @@ Buatkan 3 ide konten tweet terbaik yang segar untuk diposting hari ini!`;
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        temperature: 0.8,
+        temperature: 0.7,
       }),
     });
 
@@ -263,38 +424,44 @@ Buatkan 3 ide konten tweet terbaik yang segar untuk diposting hari ini!`;
     console.warn("[xAI Network Warning] Failed to reach xAI API endpoint, falling back to local generator:", netErr);
   }
 
-  // Parse JSON response safely
+  // Parse JSON response safely & apply deterministic post-validation
   try {
-    const cleaned = rawContent.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    const cleaned = rawContent.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`$/i, "").trim();
     const parsed = JSON.parse(cleaned) as ContentAngle[];
     if (Array.isArray(parsed) && parsed.length >= 3) {
-      return parsed.slice(0, 3);
+      const validated = parsed.slice(0, 3).map((a) => ({
+        ...a,
+        tweetText: sanitizeTweetWithStyleCard(a.tweetText, styleCard),
+      }));
+      return { angles: validated, trendGate };
     }
   } catch (err) {
     console.warn("[Grok Parser] Failed to parse strict JSON from Grok, returning formatted fallback:", rawContent);
   }
 
-  // Graceful fallback if JSON parsing has issues
-  return [
-    {
-      angle: "humor",
-      title: "Humor & Relatable",
-      tweetText: rawContent.slice(0, 240) || "hari ini rasanya pengen cepet-cepet weekend wkwk 😴",
-      trendContext: "Konteks santai keseharian warga X.",
-    },
-    {
-      angle: "discussion",
-      title: "Pancingan Diskusi",
-      tweetText: "kalian tipe orang yang kalau ada masalah cerita ke temen atau mendem sendiri sampai lupa?",
-      trendContext: "Engagement interaktif.",
-    },
-    {
-      angle: "hot_take",
-      title: "Hot Take / Opini",
-      tweetText: "ga semua chat harus dibales detik itu juga. menjaga ketenangan pikiran itu hak asasi.",
-      trendContext: "Opini seputar batasan digital.",
-    },
-  ];
+  return {
+    angles: [
+      {
+        angle: "humor",
+        title: "Humor & Relatable",
+        tweetText: sanitizeTweetWithStyleCard(rawContent.slice(0, 240) || "hari ini rasanya pengen cepet-cepet weekend wkwk ðŸ˜´", styleCard),
+        trendContext: "Konteks santai keseharian warga X.",
+      },
+      {
+        angle: "discussion",
+        title: "Pancingan Diskusi",
+        tweetText: sanitizeTweetWithStyleCard("kalian tipe orang yang kalau ada masalah cerita ke temen atau mendem sendiri sampai lupa?", styleCard),
+        trendContext: "Engagement interaktif.",
+      },
+      {
+        angle: "hot_take",
+        title: "Hot Take / Opini",
+        tweetText: sanitizeTweetWithStyleCard("ga semua chat harus dibales detik itu juga. menjaga ketenangan pikiran itu hak asasi.", styleCard),
+        trendContext: "Opini seputar batasan digital.",
+      },
+    ],
+    trendGate,
+  };
 }
 
 /**
@@ -349,7 +516,7 @@ export async function generateDailyContentIdeas(senderId: string, idempotencyKey
   const pointsCost = isFreeDaily ? 0 : pricing.repeatCost;
   const billing = isFreeDaily ? "free_daily" : "points";
 
-  // Step 1: Ensure persona is loaded/cached
+  // Step 1: Ensure persona & StyleCard is loaded/cached
   const persona = await ensureCreatorPersona(senderId);
 
   // Step 2: Atomic Reserve Points (if needed)
@@ -376,9 +543,9 @@ export async function generateDailyContentIdeas(senderId: string, idempotencyKey
     })
     .returning();
 
-  // Step 4: Call Grok AI
+  // Step 4: Call Grok AI with StyleCard & Trend Gate
   try {
-    const angles = await callGrokForIdeas(persona);
+    const { angles, trendGate } = await callGrokForIdeas(persona);
 
     // Step 5: Settle success
     await db
@@ -395,6 +562,7 @@ export async function generateDailyContentIdeas(senderId: string, idempotencyKey
       billing,
       pointsCost,
       angles,
+      trendGate,
       personaStatus: persona.status,
       cachedUntil: persona.expiresAt,
     };
@@ -500,6 +668,7 @@ export async function getAiContentOverview(senderId: string) {
           expiresAt: persona.expiresAt,
           sampleCount: Array.isArray(persona.sampleTweets) ? persona.sampleTweets.length : 0,
           summary: persona.personaSummary,
+          styleCard: persona.styleCard,
         }
       : null,
     latestIdeas: (lastSuccessfulGen?.angles as ContentAngle[]) || null,
