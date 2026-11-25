@@ -1,0 +1,762 @@
+/**
+ * Visibility of the logged-in account as seen by a logged-out visitor.
+ * Parsers stay pure so tests never call X.
+ */
+
+const WEB_BEARER =
+  "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs=1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const QUERY_TTL_MS = 6 * 60 * 60 * 1000;
+const GUEST_TTL_MS = 30 * 60 * 1000;
+const COOLDOWN_MS = 60_000;
+const OPS = [
+  "UserByScreenName",
+  "UserTweets",
+  "UserTweetsAndReplies",
+  "SearchTimeline",
+  "TweetDetail",
+] as const;
+type OperationName = (typeof OPS)[number];
+
+const FIELD_TOGGLES = {
+  withArticleRichContentState: true,
+  withArticlePlainText: false,
+  withGrokAnalyze: false,
+  withDisallowedReplyControls: false,
+};
+
+const BASE_FEATURES: Record<string, boolean> = {
+  rweb_video_screen_enabled: false,
+  profile_label_improvements_pcf_label_in_post_enabled: true,
+  rweb_tipjar_consumption_enabled: true,
+  verified_phone_label_enabled: false,
+  creator_subscriptions_tweet_preview_api_enabled: true,
+  responsive_web_graphql_timeline_navigation_enabled: true,
+  responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
+  premium_content_api_read_enabled: false,
+  communities_web_enable_tweet_community_results_fetch: true,
+  c9s_tweet_anatomy_moderator_badge_enabled: true,
+  responsive_web_grok_analyze_button_fetch_trends_enabled: false,
+  responsive_web_grok_analyze_post_followups_enabled: false,
+  responsive_web_jetfuel_frame: true,
+  responsive_web_grok_share_attachment_enabled: true,
+  articles_preview_enabled: false,
+  responsive_web_edit_tweet_api_enabled: true,
+  graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
+  view_counts_everywhere_api_enabled: true,
+  longform_notetweets_consumption_enabled: true,
+  responsive_web_twitter_article_tweet_consumption_enabled: true,
+  tweet_awards_web_tipping_enabled: false,
+  creator_subscriptions_quote_tweet_preview_enabled: false,
+  freedom_of_speech_not_reach_fetch_enabled: true,
+  standardized_nudges_misinfo: true,
+  tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
+  longform_notetweets_rich_text_read_enabled: true,
+  longform_notetweets_inline_media_enabled: true,
+  responsive_web_enhance_cards_enabled: false,
+};
+
+const COLLAPSE = /showmore|show_more|unmention|unfiltered|lowquality|low_quality|abusive/i;
+
+export type CheckStatus = "ok" | "banned" | "unknown";
+export type VisibilityCheck = {
+  key: "exists" | "search_suggestion" | "search" | "ghost" | "reply_deboost";
+  status: CheckStatus;
+  label: string;
+  detail: string;
+};
+export type VisibilityReport = {
+  handle: string;
+  checkedAt: string;
+  checks: VisibilityCheck[];
+};
+export type UserProbe =
+  | { state: "public"; id: string; handle: string }
+  | { state: "protected"; id: string; handle: string }
+  | { state: "suspended"; handle: string }
+  | { state: "missing"; handle: string }
+  | { state: "error"; handle: string };
+export type ReplySample = "visible" | "deboosted" | "missing" | "error";
+export type TimelineTweets = {
+  originals: string[];
+  replies: { id: string; parentId: string }[];
+};
+
+const lastCheck = new Map<string, number>();
+let featureState: Record<string, boolean> = { ...BASE_FEATURES };
+let guestCache: { token: string; at: number } | null = null;
+let queryCache: { at: number; ids: Map<string, string> } | null = null;
+
+export function rememberVisibilityCheck(senderId: string, now = Date.now()) {
+  lastCheck.set(senderId, now);
+}
+
+export function visibilityCooldownSec(senderId: string, now = Date.now()) {
+  const prev = lastCheck.get(senderId);
+  if (!prev) return 0;
+  const wait = COOLDOWN_MS - (now - prev);
+  return wait > 0 ? Math.ceil(wait / 1000) : 0;
+}
+
+function row(
+  key: VisibilityCheck["key"],
+  status: CheckStatus,
+  label: string,
+  detail: string,
+): VisibilityCheck {
+  return { key, status, label, detail };
+}
+
+function skipped(handle: string, reason: string): VisibilityCheck[] {
+  return [
+    row("search_suggestion", "unknown", "Saran pencarian tidak bisa dicek", reason),
+    row("search", "unknown", "Larangan pencarian tidak bisa dipastikan", reason),
+    row("ghost", "unknown", "Ghost ban tidak bisa dipastikan", reason),
+    row("reply_deboost", "unknown", "Reply deboosting tidak bisa dipastikan", reason),
+  ];
+}
+
+function summarizeReplies(samples: ReplySample[] | null, noReplies: boolean): {
+  ghost: VisibilityCheck;
+  deboost: VisibilityCheck;
+} {
+  if (samples == null) {
+    const detail = "X sedang menolak pengecekan. Coba lagi.";
+    return {
+      ghost: row("ghost", "unknown", "Ghost ban tidak bisa dipastikan", detail),
+      deboost: row("reply_deboost", "unknown", "Reply deboosting tidak bisa dipastikan", detail),
+    };
+  }
+  if (noReplies || samples.length === 0) {
+    const detail = "Belum ada balasan untuk dicek.";
+    return {
+      ghost: row("ghost", "unknown", "Ghost ban tidak bisa dipastikan", detail),
+      deboost: row("reply_deboost", "unknown", "Reply deboosting tidak bisa dipastikan", detail),
+    };
+  }
+  const conclusive = samples.filter((s) => s !== "error");
+  if (conclusive.length === 0) {
+    const detail = "X sedang menolak pengecekan. Coba lagi.";
+    return {
+      ghost: row("ghost", "unknown", "Ghost ban tidak bisa dipastikan", detail),
+      deboost: row("reply_deboost", "unknown", "Reply deboosting tidak bisa dipastikan", detail),
+    };
+  }
+  const missing = conclusive.filter((s) => s === "missing").length;
+  const visible = conclusive.filter((s) => s === "visible").length;
+  const deboosted = conclusive.filter((s) => s === "deboosted").length;
+  const present = visible + deboosted;
+
+  let ghost: VisibilityCheck;
+  if (missing === conclusive.length) {
+    ghost = row("ghost", "banned", "Ada ghost ban", "Balasan sampel tidak muncul sama sekali di thread.");
+  } else if (missing === 0) {
+    ghost = row("ghost", "ok", "Tidak ada ghost ban", "Balasan sampel muncul di thread.");
+  } else {
+    ghost = row(
+      "ghost",
+      "unknown",
+      "Ghost ban tidak bisa dipastikan",
+      `Sebagian balasan tidak muncul (${missing} dari ${conclusive.length}). Ini belum cukup untuk menyebut ghost ban.`,
+    );
+  }
+
+  let deboost: VisibilityCheck;
+  if (present === 0) {
+    deboost = row(
+      "reply_deboost",
+      "unknown",
+      "Reply deboosting tidak bisa dipastikan",
+      "Tidak bisa dinilai karena balasan tidak muncul di thread.",
+    );
+  } else if (deboosted > 0 && visible === 0) {
+    deboost = row(
+      "reply_deboost",
+      "banned",
+      "Ada reply deboosting",
+      "Balasan hanya ada di bagian yang dilipat.",
+    );
+  } else if (visible > 0 && deboosted === 0) {
+    deboost = row(
+      "reply_deboost",
+      "ok",
+      "Tidak ada reply deboosting",
+      "Balasan sampel tampil di urutan biasa.",
+    );
+  } else {
+    deboost = row(
+      "reply_deboost",
+      "unknown",
+      "Reply deboosting tidak bisa dipastikan",
+      `Sebagian balasan dilipat (${deboosted} dari ${present}).`,
+    );
+  }
+  return { ghost, deboost };
+}
+
+export function buildVisibilityReport(input: {
+  handle: string;
+  checkedAt?: string;
+  user: UserProbe;
+  suggestion?: CheckStatus;
+  originals?: string[] | null;
+  searchIds?: string[] | null;
+  replySamples?: ReplySample[] | null;
+}): VisibilityReport {
+  const handle = (input.user.state === "public" || input.user.state === "protected"
+    ? input.user.handle
+    : input.handle
+  ).replace(/^@/, "");
+  const checkedAt = input.checkedAt ?? new Date().toISOString();
+  const at = `@${handle}`;
+
+  if (input.user.state === "error") {
+    return {
+      handle,
+      checkedAt,
+      checks: [
+        row("exists", "unknown", "Akun tidak bisa dicek.", "X sedang menolak pengecekan. Coba lagi."),
+        ...skipped(handle, "X sedang menolak pengecekan. Coba lagi."),
+      ],
+    };
+  }
+  if (input.user.state === "missing") {
+    return {
+      handle,
+      checkedAt,
+      checks: [
+        row("exists", "banned", `${at} tidak ditemukan.`, "Username ini tidak ada atau sudah diganti."),
+        ...skipped(handle, "Pengecekan berhenti karena akun tidak ditemukan."),
+      ],
+    };
+  }
+  if (input.user.state === "suspended") {
+    return {
+      handle,
+      checkedAt,
+      checks: [
+        row("exists", "banned", `${at} ditangguhkan.`, "X menandai akun ini suspended."),
+        ...skipped(handle, "Pengecekan berhenti karena akun ditangguhkan."),
+      ],
+    };
+  }
+  if (input.user.state === "protected") {
+    return {
+      handle,
+      checkedAt,
+      checks: [
+        row("exists", "ok", `${at} ada.`, "Akun terkunci. Pengecekan ban tidak dijalankan."),
+        ...skipped(handle, "Tidak dinilai karena akun terkunci."),
+      ],
+    };
+  }
+
+  const suggestion = input.suggestion ?? "unknown";
+  const suggestionRow =
+    suggestion === "ok"
+      ? row("search_suggestion", "ok", "Tidak ada larangan saran pencarian", "Handle muncul di saran pencarian.")
+      : suggestion === "banned"
+        ? row("search_suggestion", "banned", "Ada larangan saran pencarian", "Handle tidak muncul di saran pencarian.")
+        : row(
+            "search_suggestion",
+            "unknown",
+            "Saran pencarian tidak bisa dicek",
+            "X sedang menolak pengecekan. Coba lagi.",
+          );
+
+  let searchRow: VisibilityCheck;
+  if (input.originals == null) {
+    searchRow = row(
+      "search",
+      "unknown",
+      "Larangan pencarian tidak bisa dipastikan",
+      "X sedang menolak pengecekan. Coba lagi.",
+    );
+  } else if (input.originals.length === 0) {
+    searchRow = row(
+      "search",
+      "unknown",
+      "Larangan pencarian tidak bisa dipastikan",
+      "Belum ada tweet untuk dicek.",
+    );
+  } else if (input.searchIds == null) {
+    searchRow = row(
+      "search",
+      "unknown",
+      "Larangan pencarian tidak bisa dipastikan",
+      "X sedang menolak pengecekan. Coba lagi.",
+    );
+  } else if (input.searchIds.length === 0) {
+    searchRow = row(
+      "search",
+      "banned",
+      "Ada larangan pencarian",
+      "Ada tweet di profil, tetapi pencarian from:handle kosong.",
+    );
+  } else {
+    searchRow = row("search", "ok", "Tidak ada larangan pencarian", "Tweet akun ini muncul di pencarian.");
+  }
+
+  const noReplies = input.replySamples != null && input.replySamples.length === 0;
+  const replies = summarizeReplies(input.replySamples === undefined ? null : input.replySamples, noReplies);
+
+  return {
+    handle,
+    checkedAt,
+    checks: [
+      row("exists", "ok", `${at} ada.`, "Akun publik ini terlihat oleh pengunjung yang tidak login."),
+      suggestionRow,
+      searchRow,
+      replies.ghost,
+      replies.deboost,
+    ],
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+export function parseUser(json: unknown, fallbackHandle: string): UserProbe {
+  const handle = fallbackHandle.replace(/^@/, "");
+  const root = asRecord(json);
+  const data = asRecord(root?.data);
+  const user = asRecord(data?.user);
+  const result = asRecord(user?.result);
+  if (!result) return { state: "error", handle };
+  const typename = String(result.__typename ?? "");
+  const reason = String(result.reason ?? "");
+  if (typename === "UserUnavailable" || reason) {
+    if (/suspend/i.test(reason)) return { state: "suspended", handle };
+    if (/protect/i.test(reason)) return { state: "protected", id: String(result.rest_id ?? ""), handle };
+    return { state: "missing", handle };
+  }
+  const id = String(result.rest_id ?? "");
+  if (!id) return { state: "error", handle };
+  const legacy = asRecord(result.legacy);
+  const core = asRecord(result.core);
+  const privacy = asRecord(result.privacy);
+  const screen = String(legacy?.screen_name ?? core?.screen_name ?? handle);
+  const locked = Boolean(legacy?.protected || privacy?.protected);
+  if (locked) return { state: "protected", id, handle: screen };
+  return { state: "public", id, handle: screen };
+}
+
+export function parseSuggestion(json: unknown, userId: string, handle: string): CheckStatus {
+  const root = asRecord(json);
+  if (!root) return "unknown";
+  const users = root.users;
+  if (!Array.isArray(users)) return "unknown";
+  const want = handle.replace(/^@/, "").toLowerCase();
+  const hit = users.some((item) => {
+    const user = asRecord(item);
+    if (!user) return false;
+    const id = String(user.id_str ?? user.id ?? user.user_id ?? "");
+    const name = String(user.screen_name ?? user.username ?? "").toLowerCase();
+    return (userId !== "" && id === userId) || name === want;
+  });
+  return hit ? "ok" : "banned";
+}
+
+function unwrapTweet(node: unknown): Record<string, unknown> | null {
+  let cur = asRecord(node);
+  for (let i = 0; i < 5 && cur; i++) {
+    if (asRecord(cur.tweet)) {
+      cur = asRecord(cur.tweet);
+      continue;
+    }
+    const nested = asRecord(asRecord(cur.tweet_results)?.result);
+    if (nested) {
+      cur = nested;
+      continue;
+    }
+    break;
+  }
+  return cur;
+}
+
+function tweetIdOf(tweet: Record<string, unknown> | null): string {
+  if (!tweet) return "";
+  const legacy = asRecord(tweet.legacy);
+  return String(tweet.rest_id ?? legacy?.id_str ?? legacy?.id ?? "");
+}
+
+function tweetOwner(tweet: Record<string, unknown>): string {
+  const legacy = asRecord(tweet.legacy);
+  const core = asRecord(tweet.core);
+  const userResults = asRecord(core?.user_results);
+  const user = asRecord(userResults?.result);
+  return String(legacy?.user_id_str ?? user?.rest_id ?? "");
+}
+
+function isRetweet(tweet: Record<string, unknown>): boolean {
+  const legacy = asRecord(tweet.legacy);
+  return Boolean(legacy?.retweeted_status_result || legacy?.retweeted);
+}
+
+function looksLikeTweet(tweet: Record<string, unknown>): boolean {
+  const typename = String(tweet.__typename ?? "");
+  if (typename === "User" || typename === "UserUnavailable") return false;
+  const legacy = asRecord(tweet.legacy);
+  if (/Tweet/i.test(typename)) return tweetIdOf(tweet) !== "";
+  return Boolean(legacy?.id_str || legacy?.full_text);
+}
+
+function eachTweet(node: unknown, visit: (tweet: Record<string, unknown>) => void) {
+  const tweet = unwrapTweet(node);
+  if (tweet && looksLikeTweet(tweet)) visit(tweet);
+  if (Array.isArray(node)) {
+    for (const item of node) eachTweet(item, visit);
+    return;
+  }
+  const obj = asRecord(node);
+  if (!obj) return;
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === "object") eachTweet(value, visit);
+  }
+}
+
+function timelineInstructions(json: unknown): unknown[] | null {
+  const result = asRecord(asRecord(asRecord(asRecord(json)?.data)?.user)?.result);
+  const v1 = asRecord(asRecord(result?.timeline)?.timeline)?.instructions;
+  const v2 = asRecord(asRecord(result?.timeline_v2)?.timeline)?.instructions;
+  if (Array.isArray(v1)) return v1;
+  if (Array.isArray(v2)) return v2;
+  return null;
+}
+
+export function parseTimelineTweets(json: unknown, userId: string): TimelineTweets | null {
+  const instructions = timelineInstructions(json);
+  if (!instructions) return null;
+  const originals: string[] = [];
+  const replies: { id: string; parentId: string }[] = [];
+  const seen = new Set<string>();
+  eachTweet(instructions, (tweet) => {
+    const id = tweetIdOf(tweet);
+    if (!id || seen.has(id)) return;
+    const owner = tweetOwner(tweet);
+    if (userId && owner !== userId) return;
+    if (isRetweet(tweet)) return;
+    seen.add(id);
+    const parent = String(asRecord(tweet.legacy)?.in_reply_to_status_id_str ?? "");
+    if (parent) replies.push({ id, parentId: parent });
+    else originals.push(id);
+  });
+  return { originals: originals.slice(0, 10), replies: replies.slice(0, 3) };
+}
+
+function searchInstructions(json: unknown): unknown[] | null {
+  const search = asRecord(asRecord(asRecord(json)?.data)?.search_by_raw_query);
+  const instructions = asRecord(asRecord(search?.search_timeline)?.timeline)?.instructions;
+  return Array.isArray(instructions) ? instructions : null;
+}
+
+export function parseSearchIds(json: unknown, userId: string): string[] | null {
+  const instructions = searchInstructions(json);
+  if (!instructions) return null;
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  eachTweet(instructions, (tweet) => {
+    const id = tweetIdOf(tweet);
+    if (!id || seen.has(id)) return;
+    const owner = tweetOwner(tweet);
+    if (userId && owner && owner !== userId) return;
+    seen.add(id);
+    ids.push(id);
+  });
+  return ids.slice(0, 20);
+}
+
+function threadInstructions(json: unknown): unknown[] | null {
+  const data = asRecord(asRecord(json)?.data);
+  const v2 = asRecord(data?.threaded_conversation_with_injections_v2)?.instructions;
+  const v1 = asRecord(data?.threaded_conversation_with_injections)?.instructions;
+  if (Array.isArray(v2)) return v2;
+  if (Array.isArray(v1)) return v1;
+  return null;
+}
+
+function nodeCollapsed(obj: Record<string, unknown>): boolean {
+  const content = asRecord(obj.content);
+  const client = asRecord(obj.clientEventInfo);
+  const itemContent = asRecord(obj.itemContent);
+  const blobs = [
+    obj.cursorType,
+    obj.displayType,
+    obj.tweetDisplayType,
+    obj.entryId,
+    client?.element,
+    content?.cursorType,
+    content?.displayType,
+    itemContent?.tweetDisplayType,
+  ];
+  return blobs.some((value) => typeof value === "string" && COLLAPSE.test(value));
+}
+
+function isShowMoreCursor(node: unknown): boolean {
+  const obj = asRecord(node);
+  if (!obj) return false;
+  const content = asRecord(obj.content);
+  const cursor = obj.cursorType ?? content?.cursorType;
+  return typeof cursor === "string" && COLLAPSE.test(cursor);
+}
+
+function walkPlacement(
+  node: unknown,
+  collapsed: boolean,
+  replyId: string,
+  acc: { visible: boolean; deboosted: boolean },
+) {
+  if (Array.isArray(node)) {
+    let flag = collapsed;
+    for (const item of node) {
+      walkPlacement(item, flag, replyId, acc);
+      if (isShowMoreCursor(item)) flag = true;
+    }
+    return;
+  }
+  const obj = asRecord(node);
+  if (!obj) return;
+  const next = collapsed || nodeCollapsed(obj);
+  const id = tweetIdOf(unwrapTweet(obj));
+  if (id === replyId) {
+    if (next) acc.deboosted = true;
+    else acc.visible = true;
+  }
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === "object") walkPlacement(value, next, replyId, acc);
+  }
+}
+
+export function classifyReply(json: unknown, replyId: string): ReplySample {
+  const instructions = threadInstructions(json);
+  if (!instructions) return "error";
+  const acc = { visible: false, deboosted: false };
+  walkPlacement(instructions, false, replyId, acc);
+  if (acc.visible) return "visible";
+  if (acc.deboosted) return "deboosted";
+  return "missing";
+}
+
+function guestHeaders(token: string): Record<string, string> {
+  return {
+    authorization: `Bearer ${WEB_BEARER}`,
+    "x-guest-token": token,
+    "x-twitter-active-user": "yes",
+    "x-twitter-client-language": "en",
+    "user-agent": UA,
+    accept: "*/*",
+    referer: "https://x.com/",
+  };
+}
+
+async function guestToken(force = false): Promise<string> {
+  if (!force && guestCache && Date.now() - guestCache.at < GUEST_TTL_MS) return guestCache.token;
+  const res = await fetch("https://api.x.com/1.1/guest/activate.json", {
+    method: "POST",
+    headers: { authorization: `Bearer ${WEB_BEARER}`, "user-agent": UA },
+    signal: AbortSignal.timeout(12_000),
+  });
+  const json = (await res.json().catch(() => null)) as { guest_token?: string } | null;
+  if (!res.ok || !json?.guest_token) throw new Error("guest");
+  guestCache = { token: json.guest_token, at: Date.now() };
+  return json.guest_token;
+}
+
+function harvest(source: string, into: Map<string, string>) {
+  const named = OPS.join("|");
+  const patterns = [
+    new RegExp(`queryId:"([A-Za-z0-9_-]{10,40})",operationName:"(${named})"`, "g"),
+    new RegExp(`operationName:"(${named})",queryId:"([A-Za-z0-9_-]{10,40})"`, "g"),
+    new RegExp(`"queryId":"([A-Za-z0-9_-]{10,40})","operationName":"(${named})"`, "g"),
+    new RegExp(`"operationName":"(${named})","queryId":"([A-Za-z0-9_-]{10,40})"`, "g"),
+  ];
+  const known = new Set<string>(OPS);
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      const a = match[1] ?? "";
+      const b = match[2] ?? "";
+      if (known.has(a)) into.set(a, b);
+      else if (known.has(b)) into.set(b, a);
+    }
+  }
+}
+
+function scriptRank(url: string) {
+  if (url.includes("/main.")) return 0;
+  if (url.includes("bundle")) return 1;
+  return 2;
+}
+
+async function discoverQueryIds() {
+  const ids = new Map<string, string>(queryCache?.ids ?? []);
+  const home = await fetch("https://x.com/", {
+    headers: { "user-agent": UA, accept: "text/html" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const html = await home.text();
+  harvest(html, ids);
+  const urls = [...new Set(html.match(/https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/[^"'\\\s]+\.js/g) ?? [])];
+  urls.sort((a, b) => scriptRank(a) - scriptRank(b));
+  let fetched = 0;
+  for (const url of urls) {
+    if (OPS.every((op) => ids.has(op)) || fetched >= 8) break;
+    fetched += 1;
+    const res = await fetch(url, {
+      headers: { "user-agent": UA },
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => null);
+    if (!res?.ok) continue;
+    harvest(await res.text(), ids);
+  }
+  queryCache = { at: Date.now(), ids };
+  if (!ids.has("UserByScreenName")) throw new Error("query-ids");
+}
+
+async function resolveQueryId(op: OperationName): Promise<string> {
+  const fresh = queryCache && Date.now() - queryCache.at < QUERY_TTL_MS && queryCache.ids.has(op);
+  if (!fresh) await discoverQueryIds();
+  const id = queryCache?.ids.get(op);
+  if (!id) throw new Error(`query-id ${op}`);
+  return id;
+}
+
+function missingFeatures(json: unknown): string[] {
+  const errors = asRecord(json)?.errors;
+  if (!Array.isArray(errors)) return [];
+  const names: string[] = [];
+  for (const item of errors) {
+    const message = String(asRecord(item)?.message ?? "");
+    const match = message.match(/cannot be null:\s*([^.]+)/i);
+    if (!match?.[1]) continue;
+    for (const part of match[1].split(",")) {
+      const name = part.trim();
+      if (name) names.push(name);
+    }
+  }
+  return names;
+}
+
+async function gql(op: OperationName, variables: Record<string, unknown>, idRetry = 0, featureRetry = 0): Promise<unknown> {
+  const id = await resolveQueryId(op);
+  const url = new URL(`https://x.com/i/api/graphql/${id}/${op}`);
+  url.searchParams.set("variables", JSON.stringify(variables));
+  url.searchParams.set("features", JSON.stringify(featureState));
+  url.searchParams.set("fieldToggles", JSON.stringify(FIELD_TOGGLES));
+  let token = await guestToken();
+  let res = await fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
+  if (res.status === 401 || res.status === 403) {
+    token = await guestToken(true);
+    res = await fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
+  }
+  const json = (await res.json().catch(() => null)) as unknown;
+  if (res.status === 404 && idRetry < 1) {
+    queryCache?.ids.delete(op);
+    queryCache = null;
+    return gql(op, variables, idRetry + 1, featureRetry);
+  }
+  const gap = missingFeatures(json);
+  if (gap.length && featureRetry < 2) {
+    let added = false;
+    for (const name of gap) {
+      if (featureState[name] == null) {
+        featureState[name] = false;
+        added = true;
+      }
+    }
+    if (added) return gql(op, variables, idRetry, featureRetry + 1);
+  }
+  if (!res.ok && json == null) throw new Error(`gql ${op}`);
+  return json;
+}
+
+async function safeCall<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch {
+    return null;
+  }
+}
+
+export async function checkAccountVisibility(handle: string): Promise<VisibilityReport> {
+  const clean = handle.replace(/^@/, "").trim();
+  try {
+    const userJson = await gql("UserByScreenName", {
+      screen_name: clean,
+      withSafetyModeUserFields: true,
+    });
+    const user = parseUser(userJson, clean);
+    if (user.state !== "public") return buildVisibilityReport({ handle: clean, user });
+
+    const [suggestionJson, timeline, searchJson] = await Promise.all([
+      safeCall(async () => {
+        const url = `https://x.com/i/api/1.1/search/typeahead.json?src=search_box&result_type=users&q=${encodeURIComponent(clean)}`;
+        const load = (token: string) =>
+          fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(12_000) });
+        let res = await load(await guestToken());
+        if (res.status === 401 || res.status === 403) res = await load(await guestToken(true));
+        return res.json().catch(() => null);
+      }),
+      safeCall(async () => {
+        const variables = {
+          userId: user.id,
+          count: 20,
+          includePromotedContent: false,
+          withQuickPromoteEligibilityTweetFields: true,
+          withVoice: true,
+          withV2Timeline: true,
+        };
+        const withReplies = await safeCall(() => gql("UserTweetsAndReplies", variables));
+        const parsedReplies = withReplies ? parseTimelineTweets(withReplies, user.id) : null;
+        if (parsedReplies) return parsedReplies;
+        const posts = await gql("UserTweets", variables);
+        return parseTimelineTweets(posts, user.id);
+      }),
+      safeCall(() =>
+        gql("SearchTimeline", {
+          rawQuery: `from:${clean}`,
+          count: 20,
+          querySource: "typed_query",
+          product: "Latest",
+        }),
+      ),
+    ]);
+
+    const suggestion = suggestionJson ? parseSuggestion(suggestionJson, user.id, user.handle) : "unknown";
+    const originals = timeline ? timeline.originals : null;
+    const searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
+    let replySamples: ReplySample[] | null = null;
+    if (timeline) {
+      replySamples = [];
+      for (const reply of timeline.replies) {
+        const detail = await safeCall(() =>
+          gql("TweetDetail", {
+            focalTweetId: reply.parentId,
+            referrer: "tweet",
+            with_rux_injections: false,
+            rankingMode: "Relevance",
+            includePromotedContent: false,
+            withCommunity: true,
+            withQuickPromoteEligibilityTweetFields: true,
+            withBirdwatchNotes: true,
+            withVoice: true,
+            withV2Timeline: true,
+          }),
+        );
+        replySamples.push(detail ? classifyReply(detail, reply.id) : "error");
+      }
+    }
+
+    return buildVisibilityReport({
+      handle: user.handle,
+      user,
+      suggestion,
+      originals,
+      searchIds,
+      replySamples,
+    });
+  } catch {
+    return buildVisibilityReport({ handle: clean, user: { state: "error", handle: clean } });
+  }
+}

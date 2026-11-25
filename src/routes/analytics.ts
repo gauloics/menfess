@@ -26,6 +26,7 @@ import {
 } from "../lib/creator-analytics.js";
 import { ApiError } from "../lib/errors.js";
 import { liveSenderXAccess } from "../lib/sender-x.js";
+import { checkAccountVisibility, rememberVisibilityCheck, visibilityCooldownSec } from "../lib/x-visibility.js";
 import { getUnfollowCosts } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
 
@@ -498,4 +499,34 @@ analytics.post("/saveability/audit", requireSender, async (c) => {
 
   const result = await auditSaveabilityDraft(actor.senderId, body.text);
   return c.json({ ok: true, ...result });
+});
+
+analytics.post("/visibility", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+
+  const resolved = await resolveCreatorXSender(actor.senderId);
+  let handle = (resolved.credentials.xUsername ?? "").replace(/^@/, "").trim();
+  if (!handle) {
+    const [sender] = await db
+      .select({ handle: senders.handle })
+      .from(senders)
+      .where(eq(senders.id, resolved.senderId))
+      .limit(1);
+    handle = (sender?.handle ?? "").replace(/^@/, "").trim();
+  }
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) {
+    throw new ApiError("UNAVAILABLE", { message: "Username X akun ini belum tersimpan. Masuk ulang dengan X." });
+  }
+
+  const wait = visibilityCooldownSec(actor.senderId);
+  if (wait > 0) {
+    throw new ApiError("RATE_LIMITED", {
+      retryAfterSec: wait,
+      message: `Tunggu ${wait} detik sebelum mengecek lagi.`,
+    });
+  }
+  rememberVisibilityCheck(actor.senderId);
+  const report = await checkAccountVisibility(handle);
+  return c.json({ ok: true, ...report });
 });

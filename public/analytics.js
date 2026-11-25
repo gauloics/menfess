@@ -1553,7 +1553,71 @@
   /* ========================================================
      Studio Segmented Tab Navigation Logic
      ======================================================== */
-  const VALID_STUDIO_TABS = ["unfollow", "ideas", "saveability"];
+  const visibilityBtn = document.getElementById("visibility-check-btn");
+  if (visibilityBtn) {
+    visibilityBtn.addEventListener("click", async () => {
+      const msg = document.getElementById("visibility-msg");
+      const loading = document.getElementById("visibility-loading");
+      const result = document.getElementById("visibility-result");
+      const hadResult = Boolean(result && !result.hidden && result.childElementCount);
+      visibilityBtn.disabled = true;
+      if (msg) {
+        msg.hidden = true;
+        msg.textContent = "";
+      }
+      if (result) result.hidden = true;
+      if (loading) loading.hidden = false;
+      try {
+        const { res, data } = await api("/v1/analytics/visibility", { method: "POST", body: "{}" });
+        if (!res.ok || !data.ok || !Array.isArray(data.checks)) {
+          if (msg) {
+            msg.hidden = false;
+            msg.textContent = data?.message || "Pengecekan gagal. Coba lagi.";
+          }
+          return;
+        }
+        renderVisibility(data);
+      } catch {
+        if (hadResult && result) result.hidden = false;
+        if (msg) {
+          msg.hidden = false;
+          msg.textContent = "Terjadi kesalahan jaringan saat mengecek visibilitas.";
+        }
+      } finally {
+        if (loading) loading.hidden = true;
+        visibilityBtn.disabled = false;
+      }
+    });
+  }
+
+  function renderVisibility(report) {
+    const root = document.getElementById("visibility-result");
+    if (!root) return;
+    root.replaceChildren();
+    const list = document.createElement("div");
+    list.className = "visibility-list";
+    for (const check of report.checks) {
+      const status = check.status === "ok" || check.status === "banned" ? check.status : "unknown";
+      const details = document.createElement("details");
+      details.className = "visibility-row";
+      const summary = document.createElement("summary");
+      const mark = document.createElement("span");
+      mark.className = `visibility-mark visibility-mark-${status}`;
+      mark.textContent = status === "ok" ? "✓" : status === "banned" ? "✕" : "?";
+      const title = document.createElement("span");
+      title.textContent = check.label || "";
+      summary.append(mark, title);
+      const detail = document.createElement("p");
+      detail.className = "meta visibility-detail";
+      detail.textContent = check.detail || "";
+      details.append(summary, detail);
+      list.append(details);
+    }
+    root.append(list);
+    root.hidden = false;
+  }
+
+  const VALID_STUDIO_TABS = ["unfollow", "ideas", "saveability", "visibility"];
 
   function switchStudioTab(tabKey, updateHash = true) {
     const key = VALID_STUDIO_TABS.includes(tabKey) ? tabKey : "unfollow";
