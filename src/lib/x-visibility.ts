@@ -552,6 +552,8 @@ function guestHeaders(token: string): Record<string, string> {
     "x-guest-token": token,
     "x-twitter-active-user": "yes",
     "x-twitter-client-language": "en",
+    referer: "https://x.com/explore",
+    origin: "https://x.com",
     "user-agent": UA,
     accept: "*/*",
     referer: "https://x.com/",
@@ -662,10 +664,14 @@ function harvestRelay(source: string, into: Map<string, string>) {
   }
 }
 
-async function discoverQueryIds() {
+async function discoverQueryIds(extraUrl?: string) {
   const ids = new Map<string, string>(queryCache?.ids ?? []);
-  const home = await fetch("https://x.com/", {
-    headers: { "user-agent": UA, accept: "text/html" },
+  const pageHeaders = hasObserverSession()
+    ? { ...observerHeaders(), accept: "text/html" }
+    : { "user-agent": UA, accept: "text/html" };
+  const targetUrl = extraUrl || "https://x.com/";
+  const home = await fetch(targetUrl, {
+    headers: pageHeaders,
     signal: AbortSignal.timeout(15_000),
   });
   const html = await home.text();
@@ -716,9 +722,20 @@ async function discoverQueryIds() {
 
 async function resolveQueryId(op: OperationName): Promise<string> {
   const fresh = queryCache && Date.now() - queryCache.at < QUERY_TTL_MS && queryCache.ids.has(op);
-  if (!fresh) await discoverQueryIds();
+  if (!fresh) {
+    const hintUrl =
+      op === "UserTweetsAndReplies"
+        ? "https://x.com/X/with_replies"
+        : op === "TweetDetail"
+          ? "https://x.com/X/status/1"
+          : undefined;
+    await discoverQueryIds(hintUrl);
+  }
   const id = queryCache?.ids.get(op);
-  if (!id) throw new Error(`query-id ${op}`);
+  if (!id) {
+    console.warn(`[x-visibility] query-id not found for ${op}`);
+    throw new Error(`query-id ${op}`);
+  }
   return id;
 }
 
@@ -830,6 +847,7 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
         const url = `https://x.com/i/api/1.1/search/typeahead.json?src=search_box&result_type=users&q=${encodeURIComponent(clean)}`;
         if (useObserver) {
           const res = await fetch(url, { headers: observerHeaders(), signal: AbortSignal.timeout(12_000) });
+          if (!res.ok) console.warn(`[x-visibility] typeahead HTTP ${res.status}`);
           return res.json().catch(() => null);
         }
         const load = (token: string) =>
