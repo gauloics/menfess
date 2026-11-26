@@ -1699,7 +1699,8 @@
   const VALID_STUDIO_TABS = ["unfollow", "ideas", "saveability", "visibility"];
 
   function switchStudioTab(tabKey, updateHash = true) {
-    const key = (isAdminUser && VALID_STUDIO_TABS.includes(tabKey)) ? tabKey : "unfollow"; // [TEMPORARY_ADMIN_GATE]
+    const PUBLIC_TABS = ["unfollow", "visibility"];
+    const key = ((isAdminUser || PUBLIC_TABS.includes(tabKey)) && VALID_STUDIO_TABS.includes(tabKey)) ? tabKey : "unfollow"; // [TEMPORARY_ADMIN_GATE]
     const tabBtns = document.querySelectorAll(".studio-tab-btn");
     const panels = document.querySelectorAll(".studio-tool-panel");
 

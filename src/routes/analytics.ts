@@ -519,7 +519,6 @@ analytics.post("/saveability/audit", requireSender, async (c) => {
 analytics.post("/visibility", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
-  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const resolved = await resolveCreatorXSender(actor.senderId);
   let handle = (resolved.credentials.xUsername ?? "").replace(/^@/, "").trim();
