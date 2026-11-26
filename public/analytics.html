@@ -1323,44 +1323,38 @@
       </div>
 
       <div class="card studio-tool-panel" id="visibility-panel" hidden>
-        <div class="card-header-row">
+        <div class="card-header-row" style="align-items: flex-start;">
           <div>
             <h3 style="margin: 0; font-size: 1.05rem;">Cek Visibilitas</h3>
-            <p class="meta" style="margin: 0.25rem 0 0;">
-              Cek apakah akun X yang sedang tertaut terlihat oleh pengunjung yang tidak login.
-            </p>
-            <p class="meta" style="margin: 0.35rem 0 0; font-size: 0.78rem; line-height: 1.4;">
-              Sinyal dari tampilan tamu, bukan label resmi X. Tweet yang baru beberapa menit bisa belum terindeks.
+            <p class="meta" style="margin: 0.25rem 0 0; font-size: 0.8rem; line-height: 1.4;">
+              Perkiraan visibilitas akun X dari tampilan pengamat (bukan label resmi X).
             </p>
           </div>
-          <button type="button" class="btn btn-sm" id="visibility-check-btn">🔍 Cek Visibilitas</button>
+          <a href="https://x.com/i/jf/under_the_hood" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-sm" style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--line); border-radius: var(--radius-pill); text-decoration: none; color: var(--text); white-space: nowrap;" title="Lihat statistik agregat resmi label visibilitas akun & postingan Anda bulan lalu di X">
+            📄 Di Balik Layar X ↗
+          </a>
         </div>
-        <!-- Target Username Input -->
-        <div style="margin-top: 0.85rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <div style="display: flex; align-items: center; flex: 1; min-width: 200px; max-width: 340px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.35rem 0.65rem;">
+
+        <!-- Unified Input + Action Row -->
+        <div style="margin-top: 0.9rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; flex: 1; min-width: 190px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.42rem 0.7rem;">
             <span style="color: var(--muted); font-weight: 600; margin-right: 0.25rem; user-select: none;">@</span>
             <input type="text" id="visibility-target-input" maxlength="15" autocomplete="off" spellcheck="false" placeholder="username" style="background: transparent; border: none; color: var(--text); font-size: 0.88rem; width: 100%; outline: none; font-family: inherit;" />
           </div>
-          <button type="button" class="btn-ghost btn-sm" id="visibility-reset-btn" style="padding: 0.35rem 0.7rem; font-size: 0.78rem; border: 1px solid var(--line); border-radius: var(--radius-pill);" hidden>
+          <button type="button" class="btn-ghost btn-sm" id="visibility-reset-btn" style="padding: 0.42rem 0.75rem; font-size: 0.78rem; border: 1px solid var(--line); border-radius: var(--radius-pill); white-space: nowrap;" hidden>
             ↩️ Akun Saya
           </button>
+          <button type="button" class="btn btn-sm" id="visibility-check-btn" style="white-space: nowrap; padding: 0.45rem 0.95rem;">
+            🔍 Cek Visibilitas
+          </button>
         </div>
+
         <p id="visibility-msg" class="msg" style="margin-top: 0.75rem;" hidden></p>
         <div id="visibility-loading" style="margin-top: 1rem; padding: 1.1rem; text-align: center;" hidden>
           <div style="display: inline-block; width: 22px; height: 22px; border: 3px solid rgba(245, 158, 11, 0.3); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
-          <p class="meta" style="margin-top: 0.5rem; font-size: 0.82rem;">Memeriksa tampilan tamu. Ini bisa butuh beberapa detik.</p>
+          <p class="meta" style="margin-top: 0.5rem; font-size: 0.82rem;">Memeriksa visibilitas akun. Ini bisa butuh beberapa detik.</p>
         </div>
-        <div id="visibility-result" hidden></div>
-
-        <!-- Laporan Resmi X ("Di Balik Layar" / Under The Hood) -->
-        <div id="uth-section" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line);">
-          <a href="https://x.com/i/jf/under_the_hood" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-sm" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; font-size: 0.9rem; font-weight: 650; border: 1px solid var(--line); border-radius: var(--radius-pill); text-decoration: none; color: var(--text);">
-            📄 Laporan Resmi X ("Di Balik Layar") ↗
-          </a>
-          <p class="meta" style="margin: 0.45rem 0 0; font-size: 0.78rem; line-height: 1.4;">
-            Lihat statistik agregat pada label yang dapat memengaruhi visibilitas postingan dalam algoritma X, untuk postingan dan akun Anda bulan lalu.
-          </p>
-        </div>
+        <div id="visibility-result" style="margin-top: 1rem;" hidden></div>
       </div>
   </main>
 
