@@ -1760,6 +1760,108 @@
 
   initStudioTabs();
 
+
+  /* ========================================================
+     X Under The Hood ("Di Balik Layar") Client-Side JSON Parser
+     ======================================================== */
+  const UTH_LABEL_DESCRIPTIONS = {
+    SPAM_HIGH_RECALL: "Terdeteksi berpotensi spam (penyaringan agresif). Postingan dengan label ini disembunyikan dari rekomendasi non-follower.",
+    SPAM: "Ditandai sebagai spam oleh sistem X. Jangkauan postingan atau akun dibatasi.",
+    ABUSIVE: "Ditandai mengandung unsur kasar/pelecehan. Balasan dapat disembunyikan di 'Show more replies'.",
+    NSFW: "Konten sensitif/dewasa. Tidak muncul di pencarian aman (Safe Search).",
+    LOW_QUALITY: "Kualitas interaksi dinilai rendah. Prioritas distribusi di timeline berkurang.",
+    DO_NOT_AMPLIFY: "Konten tidak direkomendasikan secara algoritmik ke pengguna baru.",
+  };
+
+  function collectUthLabels(node, out = []) {
+    if (!node || typeof node !== "object") return out;
+    if (Array.isArray(node)) {
+      node.forEach((item) => collectUthLabels(item, out));
+      return out;
+    }
+    if (typeof node.label === "string") {
+      out.push({ label: node.label, count: typeof node.count === "number" ? node.count : null });
+    }
+    if (Array.isArray(node.labels)) {
+      node.labels.forEach((l) => {
+        if (typeof l === "string") out.push({ label: l, count: null });
+        else collectUthLabels(l, out);
+      });
+    }
+    for (const key of Object.keys(node)) {
+      if (key !== "labels" && typeof node[key] === "object") {
+        collectUthLabels(node[key], out);
+      }
+    }
+    return out;
+  }
+
+  function renderUthReport(json, filename) {
+    const root = document.getElementById("uth-result");
+    if (!root) return;
+    root.replaceChildren();
+
+    const rawLabels = collectUthLabels(json);
+    const merged = new Map();
+    for (const item of rawLabels) {
+      const key = item.label.toUpperCase();
+      const prev = merged.get(key) || { label: key, count: 0 };
+      prev.count += item.count ?? 1;
+      merged.set(key, prev);
+    }
+
+    const header = document.createElement("div");
+    header.style.cssText = "font-size: 0.82rem; font-weight: 650; margin-bottom: 0.6rem; color: var(--text);";
+    header.textContent = `📊 Ringkasan File: ${filename}`;
+    root.append(header);
+
+    if (merged.size === 0) {
+      const okBox = document.createElement("div");
+      okBox.style.cssText = "padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3); color: #34d399; font-size: 0.82rem;";
+      okBox.textContent = "✅ Tidak ditemukan label pembatasan (spam/nsfw/abusive) di dalam laporan JSON ini.";
+      root.append(okBox);
+      root.hidden = false;
+      return;
+    }
+
+    const list = document.createElement("div");
+    list.style.cssText = "display: flex; flex-direction: column; gap: 0.5rem;";
+    for (const item of merged.values()) {
+      const card = document.createElement("div");
+      card.style.cssText = "background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid #fbbf24; border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; font-size: 0.82rem;";
+      const desc = UTH_LABEL_DESCRIPTIONS[item.label] || "Label pembatasan internal dari sistem moderasi X.";
+      card.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+          <span style="font-weight: 700; color: #fbbf24;">${escapeHtml(item.label)}</span>
+          <span class="meta" style="font-size: 0.72rem;">${item.count} kemunculan</span>
+        </div>
+        <div style="color: var(--muted); font-size: 0.78rem; line-height: 1.4;">${escapeHtml(desc)}</div>
+      `;
+      list.append(card);
+    }
+    root.append(list);
+    root.hidden = false;
+  }
+
+  const uthFileInput = document.getElementById("uth-file-input");
+  if (uthFileInput) {
+    uthFileInput.addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          renderUthReport(parsed, file.name);
+        } catch {
+          alert("File bukan JSON yang valid. Pastikan Anda mengunggah file .json hasil unduhan dari x.com/i/jf/under_the_hood.");
+        }
+      };
+      reader.readAsText(file);
+      uthFileInput.value = "";
+    });
+  }
+
     // Start initialization
     initAuth();
   }) ();

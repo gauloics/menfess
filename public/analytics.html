@@ -1351,6 +1351,28 @@
           <p class="meta" style="margin-top: 0.5rem; font-size: 0.82rem;">Memeriksa tampilan tamu. Ini bisa butuh beberapa detik.</p>
         </div>
         <div id="visibility-result" hidden></div>
+
+        <!-- Laporan Resmi X ("Di Balik Layar" / Under The Hood) -->
+        <div id="uth-section" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line);">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.6rem;">
+            <div>
+              <h4 style="margin: 0; font-size: 0.95rem;">📄 Laporan Resmi X ("Di Balik Layar")</h4>
+              <p class="meta" style="margin: 0.25rem 0 0; font-size: 0.78rem; line-height: 1.4;">
+                Buka laporan bulanan resmi dari X, unduh file JSON-nya, lalu unggah di sini untuk membaca arti label akun/postingan Anda. Diproses 100% di browser.
+              </p>
+            </div>
+            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+              <a href="https://x.com/i/jf/under_the_hood" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-sm" style="padding: 0.35rem 0.7rem; font-size: 0.78rem; border: 1px solid var(--line); border-radius: var(--radius-pill); text-decoration: none;">
+                🔗 Buka "Di balik layar" di X
+              </a>
+              <label for="uth-file-input" class="btn btn-sm" style="cursor: pointer; font-size: 0.78rem; padding: 0.35rem 0.75rem;">
+                📂 Unggah JSON
+              </label>
+              <input type="file" id="uth-file-input" accept=".json,application/json" hidden />
+            </div>
+          </div>
+          <div id="uth-result" style="margin-top: 0.85rem;" hidden></div>
+        </div>
       </div>
 
     </div>
