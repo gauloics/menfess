@@ -66,6 +66,8 @@ export type VisibilityCheck = {
   status: CheckStatus;
   label: string;
   detail: string;
+  source?: "official_api" | "observer_ui" | "guest" | "none";
+  confidence?: "high" | "medium" | "low" | "none";
 };
 export type VisibilityReport = {
   handle: string;
@@ -740,11 +742,19 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
   const id = await resolveQueryId(op);
   const url = new URL(`https://x.com/i/api/graphql/${id}/${op}`);
   url.searchParams.set("variables", JSON.stringify(variables));
-  let token = await guestToken();
-  let res = await fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
-  if (res.status === 401 || res.status === 403) {
+  const useObserver = hasObserverSession();
+  if (useObserver) {
+    url.searchParams.set("features", JSON.stringify(featureState));
+    if (op === "TweetDetail" || op === "UserTweets" || op === "UserTweetsAndReplies") {
+      url.searchParams.set("fieldToggles", JSON.stringify(FIELD_TOGGLES));
+    }
+  }
+  let token = useObserver ? "" : await guestToken();
+  const activeHeaders = () => (useObserver ? observerHeaders() : guestHeaders(token));
+  let res = await fetch(url, { headers: activeHeaders(), signal: AbortSignal.timeout(15_000) });
+  if (!useObserver && (res.status === 401 || res.status === 403)) {
     token = await guestToken(true);
-    res = await fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
+    res = await fetch(url, { headers: activeHeaders(), signal: AbortSignal.timeout(15_000) });
   }
   const json = (await res.json().catch(() => null)) as unknown;
   if (res.status === 404 && idRetry < 1) {
@@ -789,8 +799,22 @@ async function safeCall<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export async function checkAccountVisibility(handle: string): Promise<VisibilityReport> {
-  const clean = handle.replace(/^@/, "").trim();
+export type CheckVisibilityInput = string | { handle: string; xUserId?: string; userToken?: string };
+
+export async function checkAccountVisibility(input: CheckVisibilityInput): Promise<VisibilityReport> {
+  const rawHandle = typeof input === "string" ? input : input.handle;
+  const xUserId = typeof input === "string" ? undefined : input.xUserId;
+  const userToken = typeof input === "string" ? undefined : input.userToken;
+  const clean = rawHandle.replace(/^@/, "").trim();
+  const cacheKey = clean.toLowerCase();
+
+  const cached = resultCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < RESULT_CACHE_TTL_MS) {
+    return cached.report;
+  }
+
+  const useObserver = hasObserverSession();
+
   try {
     const userJson = await gql("UserByScreenName", {
       screen_name: clean,
@@ -804,6 +828,10 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
     const [suggestionJson, timeline, searchJson] = await Promise.all([
       safeCall(async () => {
         const url = `https://x.com/i/api/1.1/search/typeahead.json?src=search_box&result_type=users&q=${encodeURIComponent(clean)}`;
+        if (useObserver) {
+          const res = await fetch(url, { headers: observerHeaders(), signal: AbortSignal.timeout(12_000) });
+          return res.json().catch(() => null);
+        }
         const load = (token: string) =>
           fetch(url, { headers: guestHeaders(token), signal: AbortSignal.timeout(12_000) });
         let res = await load(await guestToken());
@@ -836,11 +864,15 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
     ]);
 
     const suggestion = suggestionJson ? parseSuggestion(suggestionJson, user.id, user.handle) : "unknown";
-    let originals = timeline ? timeline.originals : null;
+    let resolvedTimeline = timeline;
+    if (!resolvedTimeline && userToken && xUserId) {
+      resolvedTimeline = await fetchOfficialTimelineSamples(userToken, xUserId);
+    }
+    let originals = resolvedTimeline ? resolvedTimeline.originals : null;
     let replySamples: ReplySample[] | null = null;
-    if (timeline) {
+    if (resolvedTimeline) {
       replySamples = [];
-      for (const reply of timeline.replies) {
+      for (const reply of resolvedTimeline.replies) {
         const detail = await safeCall(() =>
           gql("TweetDetail", {
             focalTweetId: reply.parentId,
@@ -874,7 +906,7 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
 
     const searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
 
-    return buildVisibilityReport({
+    const report = buildVisibilityReport({
       handle: user.handle,
       user,
       suggestion,
@@ -882,6 +914,29 @@ export async function checkAccountVisibility(handle: string): Promise<Visibility
       searchIds,
       replySamples,
     });
+    const probeSource = useObserver ? "observer_ui" : "guest";
+    report.checks = report.checks.map((chk) => {
+      if (chk.key === "exists") {
+        return { ...chk, source: useObserver ? "observer_ui" : "guest", confidence: "high" };
+      }
+      if (!useObserver && chk.status === "unknown") {
+        return {
+          ...chk,
+          source: "none",
+          confidence: "none",
+          detail: chk.detail.includes("ditutup X") || chk.detail.includes("menolak")
+            ? "Mode pengamat (Observer Session) belum diaktifkan di server, dan tampilan tamu dibatasi oleh X."
+            : chk.detail,
+        };
+      }
+      return {
+        ...chk,
+        source: chk.status === "unknown" ? "none" : probeSource,
+        confidence: chk.status === "unknown" ? "none" : "medium",
+      };
+    });
+    resultCache.set(cacheKey, { at: Date.now(), report });
+    return report;
   } catch {
     return buildVisibilityReport({ handle: clean, user: { state: "error", handle: clean } });
   }
