@@ -714,10 +714,48 @@ async function discoverQueryIds() {
   if (!ids.has("UserByScreenName")) throw new Error("query-ids");
 }
 
+
+async function discoverOpFromPage(op: OperationName, pageUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(pageUrl, {
+      headers: { "user-agent": UA, accept: "text/html" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const ids = new Map<string, string>();
+    harvest(html, ids);
+    if (ids.has(op)) {
+      const found = ids.get(op)!;
+      if (queryCache && !queryCache.ids.has(op)) queryCache.ids.set(op, found);
+      return found;
+    }
+    const urls = [...new Set(html.match(/https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/[^"'\\\s]+\.js/g) ?? [])];
+    urls.sort((a, b) => scriptRank(a) - scriptRank(b));
+    for (const url of urls.slice(0, 6)) {
+      const jsRes = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+      if (!jsRes?.ok) continue;
+      harvest(await jsRes.text(), ids);
+      if (ids.has(op)) {
+        const found = ids.get(op)!;
+        if (queryCache && !queryCache.ids.has(op)) queryCache.ids.set(op, found);
+        return found;
+      }
+    }
+  } catch {
+    // Non-fatal: never break primary visibility checks
+  }
+  return null;
+}
+
 async function resolveQueryId(op: OperationName): Promise<string> {
   const fresh = queryCache && Date.now() - queryCache.at < QUERY_TTL_MS && queryCache.ids.has(op);
   if (!fresh) await discoverQueryIds();
-  const id = queryCache?.ids.get(op);
+  let id = queryCache?.ids.get(op);
+  if (!id && (op === "TweetDetail" || op === "UserTweetsAndReplies")) {
+    const pageUrl = op === "TweetDetail" ? "https://x.com/X/status/1" : "https://x.com/X/with_replies";
+    id = (await discoverOpFromPage(op, pageUrl)) ?? undefined;
+  }
   if (!id) throw new Error(`query-id ${op}`);
   return id;
 }
@@ -919,6 +957,14 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
     report.checks = report.checks.map((chk) => {
       if (chk.key === "exists") {
         return { ...chk, source: useObserver ? "observer_ui" : "guest", confidence: "high" };
+      }
+      if (useObserver && chk.key === "search_suggestion" && chk.status === "unknown") {
+        return {
+          ...chk,
+          source: "none",
+          confidence: "none",
+          detail: "Endpoint saran pencarian dilindungi anti-bot dinamis X (x-client-transaction-id), sehingga tidak dapat dipastikan.",
+        };
       }
       if (!useObserver && chk.status === "unknown") {
         return {
