@@ -1333,7 +1333,17 @@
               Sinyal dari tampilan tamu, bukan label resmi X. Tweet yang baru beberapa menit bisa belum terindeks.
             </p>
           </div>
-          <button type="button" class="btn btn-sm" id="visibility-check-btn">Cek akun saya</button>
+          <button type="button" class="btn btn-sm" id="visibility-check-btn">🔍 Cek Visibilitas</button>
+        </div>
+        <!-- Target Username Input -->
+        <div style="margin-top: 0.85rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; flex: 1; min-width: 200px; max-width: 340px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0.35rem 0.65rem;">
+            <span style="color: var(--muted); font-weight: 600; margin-right: 0.25rem; user-select: none;">@</span>
+            <input type="text" id="visibility-target-input" maxlength="15" autocomplete="off" spellcheck="false" placeholder="username" style="background: transparent; border: none; color: var(--text); font-size: 0.88rem; width: 100%; outline: none; font-family: inherit;" />
+          </div>
+          <button type="button" class="btn-ghost btn-sm" id="visibility-reset-btn" style="padding: 0.35rem 0.7rem; font-size: 0.78rem; border: 1px solid var(--line); border-radius: var(--radius-pill);" hidden>
+            ↩️ Akun Saya
+          </button>
         </div>
         <p id="visibility-msg" class="msg" style="margin-top: 0.75rem;" hidden></p>
         <div id="visibility-loading" style="margin-top: 1rem; padding: 1.1rem; text-align: center;" hidden>

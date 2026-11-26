@@ -535,6 +535,14 @@ analytics.post("/visibility", requireSender, async (c) => {
     throw new ApiError("UNAVAILABLE", { message: "Username X akun ini belum tersimpan. Masuk ulang dengan X." });
   }
 
+  const bodySchema = z.object({ targetHandle: z.string().optional() });
+  const body = bodySchema.parse(await c.req.json().catch(() => ({})));
+  const rawTarget = (body.targetHandle ?? "").replace(/^@/, "").trim();
+  const targetHandle = rawTarget || handle;
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(targetHandle)) {
+    throw new ApiError("BODY_REQUIRED", { field: "targetHandle", message: "Username X tidak valid (1-15 karakter huruf, angka, atau underscore)." });
+  }
+
   const wait = visibilityCooldownSec(actor.senderId);
   if (wait > 0) {
     throw new ApiError("RATE_LIMITED", {
@@ -543,11 +551,13 @@ analytics.post("/visibility", requireSender, async (c) => {
     });
   }
   rememberVisibilityCheck(actor.senderId);
-  const userToken = await liveSenderXAccess(resolved.senderId).catch(() => undefined);
-  const report = await checkAccountVisibility({
-    handle,
-    xUserId: resolved.credentials.xUserId,
-    userToken,
-  });
-  return c.json({ ok: true, ...report, observerConfigured: hasObserverSession() });
+
+  const isSelf = targetHandle.toLowerCase() === handle.toLowerCase();
+  const userToken = isSelf ? await liveSenderXAccess(resolved.senderId).catch(() => undefined) : undefined;
+  const report = await checkAccountVisibility(
+    isSelf
+      ? { handle: targetHandle, xUserId: resolved.credentials.xUserId, userToken }
+      : { handle: targetHandle },
+  );
+  return c.json({ ok: true, ...report, isSelf, observerConfigured: hasObserverSession() });
 });

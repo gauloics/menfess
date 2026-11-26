@@ -806,7 +806,7 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
   const xUserId = typeof input === "string" ? undefined : input.xUserId;
   const userToken = typeof input === "string" ? undefined : input.userToken;
   const clean = rawHandle.replace(/^@/, "").trim();
-  const cacheKey = clean.toLowerCase();
+  const cacheKey = (userToken && xUserId ? "self:" : "public:") + clean.toLowerCase();
 
   const cached = resultCache.get(cacheKey);
   if (cached && Date.now() - cached.at < RESULT_CACHE_TTL_MS) {

@@ -126,6 +126,10 @@
         refreshCreditDisplay();
       }
       renderAuthProfile(data);
+      const visInput = document.getElementById("visibility-target-input");
+      if (visInput && !visInput.value && data.profile?.handle) {
+        visInput.value = String(data.profile.handle).replace(/^@/, "");
+      }
       paintTelegramWarn(data);
 
       if (data.needs_x_link) {
@@ -1569,6 +1573,34 @@
   /* ========================================================
      Studio Segmented Tab Navigation Logic
      ======================================================== */
+  const visTargetInput = document.getElementById("visibility-target-input");
+  const visResetBtn = document.getElementById("visibility-reset-btn");
+  const getOwnHandle = () => String(currentUser?.profile?.handle || "").replace(/^@/, "").trim();
+
+  if (visTargetInput) {
+    visTargetInput.addEventListener("input", () => {
+      const cleaned = visTargetInput.value.replace(/^@+/, "");
+      if (cleaned !== visTargetInput.value) visTargetInput.value = cleaned;
+      const own = getOwnHandle();
+      if (visResetBtn) {
+        visResetBtn.hidden = !own || cleaned.trim().toLowerCase() === own.toLowerCase();
+      }
+      const resEl = document.getElementById("visibility-result");
+      if (resEl) resEl.hidden = true;
+    });
+  }
+
+  if (visResetBtn && visTargetInput) {
+    visResetBtn.addEventListener("click", () => {
+      visTargetInput.value = getOwnHandle();
+      visResetBtn.hidden = true;
+      const resEl = document.getElementById("visibility-result");
+      if (resEl) resEl.hidden = true;
+      const msgEl = document.getElementById("visibility-msg");
+      if (msgEl) msgEl.hidden = true;
+    });
+  }
+
   const visibilityBtn = document.getElementById("visibility-check-btn");
   if (visibilityBtn) {
     visibilityBtn.addEventListener("click", async () => {
@@ -1576,6 +1608,8 @@
       const loading = document.getElementById("visibility-loading");
       const result = document.getElementById("visibility-result");
       const hadResult = Boolean(result && !result.hidden && result.childElementCount);
+      const targetHandle = (visTargetInput?.value || getOwnHandle()).replace(/^@/, "").trim();
+
       visibilityBtn.disabled = true;
       if (msg) {
         msg.hidden = true;
@@ -1584,7 +1618,10 @@
       if (result) result.hidden = true;
       if (loading) loading.hidden = false;
       try {
-        const { res, data } = await api("/v1/analytics/visibility", { method: "POST", body: "{}" });
+        const { res, data } = await api("/v1/analytics/visibility", {
+          method: "POST",
+          body: JSON.stringify({ targetHandle }),
+        });
         if (!res.ok || !data.ok || !Array.isArray(data.checks)) {
           if (msg) {
             msg.hidden = false;
@@ -1610,6 +1647,20 @@
     const root = document.getElementById("visibility-result");
     if (!root) return;
     root.replaceChildren();
+    if (report.handle) {
+      const targetBar = document.createElement("div");
+      targetBar.style.cssText = "display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.85rem; font-weight: 650;";
+      const handleSpan = document.createElement("span");
+      handleSpan.textContent = "@" + report.handle;
+      const scopeBadge = document.createElement("span");
+      const isSelf = report.isSelf !== false;
+      scopeBadge.style.cssText = isSelf
+        ? "font-size: 0.68rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3);"
+        : "font-size: 0.68rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3);";
+      scopeBadge.textContent = isSelf ? "Akun Saya" : "Akun Lain";
+      targetBar.append(handleSpan, scopeBadge);
+      root.append(targetBar);
+    }
     if (report.observerConfigured === false) {
       const notice = document.createElement("div");
       notice.style.cssText = "margin-bottom: 0.75rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); font-size: 0.78rem; color: #38bdf8;";
