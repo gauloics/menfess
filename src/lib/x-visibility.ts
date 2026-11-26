@@ -552,8 +552,6 @@ function guestHeaders(token: string): Record<string, string> {
     "x-guest-token": token,
     "x-twitter-active-user": "yes",
     "x-twitter-client-language": "en",
-    referer: "https://x.com/explore",
-    origin: "https://x.com",
     "user-agent": UA,
     accept: "*/*",
     referer: "https://x.com/",
@@ -664,14 +662,10 @@ function harvestRelay(source: string, into: Map<string, string>) {
   }
 }
 
-async function discoverQueryIds(extraUrl?: string) {
+async function discoverQueryIds() {
   const ids = new Map<string, string>(queryCache?.ids ?? []);
-  const pageHeaders = hasObserverSession()
-    ? { ...observerHeaders(), accept: "text/html" }
-    : { "user-agent": UA, accept: "text/html" };
-  const targetUrl = extraUrl || "https://x.com/";
-  const home = await fetch(targetUrl, {
-    headers: pageHeaders,
+  const home = await fetch("https://x.com/", {
+    headers: { "user-agent": UA, accept: "text/html" },
     signal: AbortSignal.timeout(15_000),
   });
   const html = await home.text();
@@ -722,20 +716,9 @@ async function discoverQueryIds(extraUrl?: string) {
 
 async function resolveQueryId(op: OperationName): Promise<string> {
   const fresh = queryCache && Date.now() - queryCache.at < QUERY_TTL_MS && queryCache.ids.has(op);
-  if (!fresh) {
-    const hintUrl =
-      op === "UserTweetsAndReplies"
-        ? "https://x.com/X/with_replies"
-        : op === "TweetDetail"
-          ? "https://x.com/X/status/1"
-          : undefined;
-    await discoverQueryIds(hintUrl);
-  }
+  if (!fresh) await discoverQueryIds();
   const id = queryCache?.ids.get(op);
-  if (!id) {
-    console.warn(`[x-visibility] query-id not found for ${op}`);
-    throw new Error(`query-id ${op}`);
-  }
+  if (!id) throw new Error(`query-id ${op}`);
   return id;
 }
 
