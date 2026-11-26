@@ -1,3 +1,4 @@
+import { env } from "../env.js";
 /**
  * Visibility of the logged-in account as seen by a logged-out visitor.
  * Parsers stay pure so tests never call X.
@@ -555,6 +556,62 @@ function guestHeaders(token: string): Record<string, string> {
   };
 }
 
+
+const RESULT_CACHE_TTL_MS = 15 * 60 * 1000;
+const resultCache = new Map<string, { at: number; report: VisibilityReport }>();
+
+export function hasObserverSession(): boolean {
+  return Boolean(env.xObserverAuthToken && env.xObserverCt0);
+}
+
+function observerHeaders(): Record<string, string> {
+  return {
+    authorization: `Bearer ${WEB_BEARER}`,
+    "x-csrf-token": env.xObserverCt0,
+    cookie: `auth_token=${env.xObserverAuthToken}; ct0=${env.xObserverCt0}`,
+    "x-twitter-active-user": "yes",
+    "x-twitter-auth-type": "OAuth2Session",
+    "x-twitter-client-language": "en",
+    "user-agent": UA,
+  };
+}
+
+export function parseOfficialTimelineTweets(json: unknown): TimelineTweets | null {
+  const data = asRecord(json)?.data;
+  if (!Array.isArray(data)) return null;
+  const originals: string[] = [];
+  const replies: { id: string; parentId: string }[] = [];
+  for (const item of data) {
+    const rec = asRecord(item);
+    const id = typeof rec?.id === "string" ? rec.id : "";
+    if (!id) continue;
+    const refs = Array.isArray(rec?.referenced_tweets) ? rec.referenced_tweets : [];
+    const repliedTo = refs.find((r) => asRecord(r)?.type === "replied_to");
+    const parentId = asRecord(repliedTo)?.id;
+    if (typeof parentId === "string" && parentId) {
+      if (replies.length < 3) replies.push({ id, parentId });
+    } else {
+      if (originals.length < 15) originals.push(id);
+    }
+  }
+  return { originals, replies };
+}
+
+async function fetchOfficialTimelineSamples(userToken: string, xUserId: string): Promise<TimelineTweets | null> {
+  try {
+    const url = `https://api.x.com/2/users/${encodeURIComponent(xUserId)}/tweets?max_results=20&tweet.fields=referenced_tweets,conversation_id`;
+    const res = await fetch(url, {
+      headers: { authorization: `Bearer ${userToken}`, "user-agent": "menfess-bot/0.1.0" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return parseOfficialTimelineTweets(json);
+  } catch {
+    return null;
+  }
+}
+
 async function guestToken(force = false): Promise<string> {
   if (!force && guestCache && Date.now() - guestCache.at < GUEST_TTL_MS) return guestCache.token;
   const res = await fetch("https://api.x.com/1.1/guest/activate.json", {
@@ -706,7 +763,7 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
     variablesState[missing] = false;
     const retryUrl = new URL(`https://x.com/i/api/graphql/${id}/${op}`);
     retryUrl.searchParams.set("variables", JSON.stringify(variablesState));
-    currentRes = await fetch(retryUrl, { headers: guestHeaders(token), signal: AbortSignal.timeout(15_000) });
+    currentRes = await fetch(retryUrl, { headers: activeHeaders(), signal: AbortSignal.timeout(15_000) });
     current = (await currentRes.json().catch(() => null)) as unknown;
   }
   const gap = missingFeatures(current);

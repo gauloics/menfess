@@ -1610,6 +1610,12 @@
     const root = document.getElementById("visibility-result");
     if (!root) return;
     root.replaceChildren();
+    if (report.observerConfigured === false) {
+      const notice = document.createElement("div");
+      notice.style.cssText = "margin-bottom: 0.75rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); font-size: 0.78rem; color: #38bdf8;";
+      notice.textContent = "ℹ️ Mode Pengamat (X_OBSERVER_AUTH_TOKEN) belum dikonfigurasi di server. Cek lanjutan menampilkan status jujur sesuai batas tampilan tamu.";
+      root.append(notice);
+    }
     const list = document.createElement("div");
     list.className = "visibility-list";
     for (const check of report.checks) {
@@ -1623,6 +1629,12 @@
       const title = document.createElement("span");
       title.textContent = check.label || "";
       summary.append(mark, title);
+      if (check.source && check.source !== "none") {
+        const srcBadge = document.createElement("span");
+        srcBadge.style.cssText = "font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); margin-left: 0.4rem;";
+        srcBadge.textContent = check.source === "observer_ui" ? "UI Pengamat" : check.source === "official_api" ? "Resmi API" : "Tamu";
+        summary.append(srcBadge);
+      }
       const detail = document.createElement("p");
       detail.className = "meta visibility-detail";
       detail.textContent = check.detail || "";

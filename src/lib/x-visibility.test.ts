@@ -7,6 +7,7 @@ import {
   parseSuggestion,
   parseTimelineTweets,
   parseUser,
+  parseOfficialTimelineTweets,
   parseVisibleStatusIds,
   rememberVisibilityCheck,
   visibilityCooldownSec,
@@ -250,3 +251,17 @@ function threadFixture(folded: boolean) {
     },
   };
 }
+
+test("parseOfficialTimelineTweets separates original tweets and replies from X API v2 payload", () => {
+  const payload = {
+    data: [
+      { id: "1001", text: "Tweet asli pertama" },
+      { id: "1002", text: "Balasan ke orang", referenced_tweets: [{ type: "replied_to", id: "9001" }] },
+      { id: "1003", text: "Quote tweet asli", referenced_tweets: [{ type: "quoted", id: "9002" }] },
+    ],
+  };
+  const parsed = parseOfficialTimelineTweets(payload);
+  assert.ok(parsed);
+  assert.deepEqual(parsed.originals, ["1001", "1003"]);
+  assert.deepEqual(parsed.replies, [{ id: "1002", parentId: "9001" }]);
+});

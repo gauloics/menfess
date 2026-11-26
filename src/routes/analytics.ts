@@ -27,7 +27,7 @@ import {
 } from "../lib/creator-analytics.js";
 import { ApiError } from "../lib/errors.js";
 import { liveSenderXAccess } from "../lib/sender-x.js";
-import { checkAccountVisibility, rememberVisibilityCheck, visibilityCooldownSec } from "../lib/x-visibility.js";
+import { checkAccountVisibility, hasObserverSession, rememberVisibilityCheck, visibilityCooldownSec } from "../lib/x-visibility.js";
 import { getUnfollowCosts } from "../lib/unfollow-pricing.js";
 import { subscribeUnfollow, unfollowSubscriptionId } from "../lib/x-activity.js";
 
@@ -543,6 +543,11 @@ analytics.post("/visibility", requireSender, async (c) => {
     });
   }
   rememberVisibilityCheck(actor.senderId);
-  const report = await checkAccountVisibility(handle);
-  return c.json({ ok: true, ...report });
+  const userToken = await liveSenderXAccess(resolved.senderId).catch(() => undefined);
+  const report = await checkAccountVisibility({
+    handle,
+    xUserId: resolved.credentials.xUserId,
+    userToken,
+  });
+  return c.json({ ok: true, ...report, observerConfigured: hasObserverSession() });
 });
