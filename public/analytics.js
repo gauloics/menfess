@@ -1,4 +1,4 @@
-// public/analytics.js - Unfollow tracker
+﻿// public/analytics.js - Unfollow tracker
 (function () {
   "use strict";
 
@@ -1128,6 +1128,11 @@
         topupPopMsg.textContent = "";
         topupPopMsg.className = "msg";
       }
+      const topupConvertMsg = document.getElementById("topup-convert-msg");
+      if (topupConvertMsg) {
+        topupConvertMsg.textContent = "";
+        topupConvertMsg.className = "msg";
+      }
 
       try {
         const { res, data } = await api("/v1/me/pay-code", { method: "POST" });
@@ -1163,6 +1168,42 @@
 
     document.getElementById("quick-topup-btn")?.addEventListener("click", openTopupModal);
     document.getElementById("toolbar-topup-btn")?.addEventListener("click", openTopupModal);
+
+    document.querySelectorAll(".btn-topup-convert").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cr = Number(btn.dataset.credits);
+        const msg = document.getElementById("topup-convert-msg");
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = "Memproses penukaran...";
+        }
+        try {
+          const { res, data } = await api("/v1/analytics/convert-credits", {
+            method: "POST",
+            body: JSON.stringify({ credits: cr }),
+          });
+          if (!res.ok) {
+            if (msg) {
+              msg.className = "msg err";
+              msg.textContent = data.message || "Gagal melakukan penukaran.";
+            }
+            return;
+          }
+          currentCredits = data.credits;
+          currentPoints = data.points;
+          refreshCreditDisplay();
+          if (msg) {
+            msg.className = "msg ok";
+            msg.textContent = `Berhasil menukar ${cr} Kredit menjadi ${data.pointsAdded} Poin Tools!`;
+          }
+        } catch {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = "Terjadi kesalahan jaringan.";
+          }
+        }
+      });
+    });
 
     topupCopyBtn?.addEventListener("click", async () => {
       const code = topupCode?.textContent?.trim();

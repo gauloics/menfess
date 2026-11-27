@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="id">
 
 <head>
@@ -949,7 +949,7 @@
       </a>
 
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <button type="button" class="btn-ghost btn-sm" id="toolbar-topup-btn" title="Isi kredit via Trakteer">
+        <button type="button" class="btn-ghost btn-sm" id="toolbar-topup-btn" title="Kelola saldo: Topup &amp; Tukar Kredit ke Poin">
           <span id="toolbar-credits-text">⚡ Topup Kredit</span>
         </button>
         <button type="button" class="btn-ghost btn-sm" id="sync-btn" title="Perbarui data dari X">
@@ -1362,7 +1362,7 @@
   <div id="topup-pop" class="gate" hidden>
     <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="topup-pop-title" style="max-width: 440px; width: 95%;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-        <h2 id="topup-pop-title" style="margin: 0; font-size: 1.15rem;">Isi Kredit Menfess</h2>
+        <h2 id="topup-pop-title" style="margin: 0; font-size: 1.15rem;">Dompet Kredit &amp; Poin</h2>
         <button type="button" class="btn-ghost btn-sm" id="topup-pop-close" style="padding: 0.2rem 0.5rem; font-size: 0.9rem;">✕</button>
       </div>
       <p class="meta" style="margin: 0.2rem 0 0.75rem; font-size: 0.82rem;">
@@ -1375,6 +1375,17 @@
       <p id="topup-pop-msg" class="msg" style="margin-bottom: 0.75rem; font-size: 0.82rem;"></p>
       <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
         <a class="btn" id="topup-page-link" href="#" target="_blank" rel="noopener noreferrer" style="flex: 1; text-align: center;">Buka Trakteer ↗</a>
+      </div>
+
+      <div style="margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem;">
+        <div style="font-size: 0.88rem; font-weight: 650; margin-bottom: 0.25rem;">🔄 Tukar Kredit ke Poin Tools</div>
+        <p class="meta" style="margin: 0 0 0.55rem; font-size: 0.78rem;">Rate: 1 Kredit = 10 Poin (min. 2 Kredit). Langsung aktif tanpa kembali ke dasbor.</p>
+        <div class="row" style="gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+          <button type="button" class="btn btn-sm btn-topup-convert" data-credits="2">2 Cr &rarr; 20 Poin</button>
+          <button type="button" class="btn btn-sm btn-topup-convert" data-credits="4">4 Cr &rarr; 40 Poin</button>
+          <button type="button" class="btn btn-sm btn-topup-convert" data-credits="6">6 Cr &rarr; 60 Poin</button>
+        </div>
+        <p id="topup-convert-msg" class="msg" style="margin: 0; font-size: 0.8rem;"></p>
       </div>
 
       <details style="margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.65rem;">
