@@ -1587,6 +1587,25 @@
       }
     }
 
+    // Detected Language & Tweet Context
+    const ctxBar = document.getElementById("reach-context-bar");
+    const langEl = document.getElementById("reach-detected-lang");
+    const ctxEl = document.getElementById("reach-tweet-context");
+    const srcEl = document.getElementById("reach-eval-source");
+    const detectedLang = result.detectedLanguage || (result.breakdown && result.breakdown.detectedLanguage);
+    const tweetCtx = result.tweetContext || (result.breakdown && result.breakdown.tweetContext);
+    const evalSrc = result.evaluationSource || (result.breakdown && result.breakdown.evaluationSource);
+    if (ctxBar) {
+      if (detectedLang || tweetCtx) {
+        if (langEl) langEl.textContent = detectedLang ? `🌐 Bahasa: ${detectedLang}` : "🌐 Bahasa terdeteksi otomatis";
+        if (ctxEl) ctxEl.textContent = tweetCtx ? `🧠 Konteks: ${tweetCtx}` : "";
+        if (srcEl) srcEl.hidden = evalSrc !== "fallback";
+        ctxBar.hidden = false;
+      } else {
+        ctxBar.hidden = true;
+      }
+    }
+
     // Warnings
     if (warningsBox) {
       warningsBox.innerHTML = "";
