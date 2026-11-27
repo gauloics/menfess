@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+﻿import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { bases } from "../db/schema.js";
 import { env } from "../env.js";
@@ -85,7 +85,7 @@ export async function installAdminCommands(token: string, chatId: bigint) {
 
 function formKeyboard(slug?: string) {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
-  const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
+  const url = slug ? `${publicUrl}/tg?base=${encodeURIComponent(slug)}` : `${publicUrl}/tg`;
   return {
     inline_keyboard: [[{ text: "🚀 Buka Mini App", web_app: { url } }]],
   };
@@ -107,7 +107,7 @@ export function formatTelegramGuidance(
   input: BotGuidanceOptions,
 ): { text: string; buttonText: string; url: string; parseMode?: "HTML" } {
   const publicUrl = env.publicBaseUrl.replace(/\/$/, "") || "https://t.me";
-  const url = slug ? `${publicUrl}/?base=${encodeURIComponent(slug)}` : publicUrl;
+  const url = slug ? `${publicUrl}/tg?base=${encodeURIComponent(slug)}` : `${publicUrl}/tg`;
 
   if (input.notice) {
     return {
