@@ -1,0 +1,544 @@
+﻿<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Menfess — Kirim Pesan Anonim ke Base X dengan X Chat E2EE &amp; Unfollow Tracker</title>
+    <meta name="description" content="Platform menfess anonim generasi baru untuk X (Twitter). Ditenagai X Chat E2EE &amp; Telegram, Unfollow Tracker real-time, AI Persona, serta skema kredit &amp; poin transparan tanpa langganan bulanan." />
+    <script>
+      (function () {
+        var h = location.hash || "";
+        if (h.indexOf("tgWebAppData") !== -1 || h.indexOf("tgWebAppVersion") !== -1) {
+          location.replace("/tg" + location.search + h);
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/app.css" />
+    <style>
+      .lp-wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 1.25rem 1.15rem 3.5rem;
+      }
+      .lp-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        background: var(--panel-card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        margin-bottom: 2.25rem;
+        flex-wrap: wrap;
+      }
+      .lp-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        text-decoration: none;
+        color: var(--ink);
+        font-weight: 750;
+        font-size: 1.05rem;
+      }
+      .lp-nav-links {
+        display: flex;
+        align-items: center;
+        gap: 1.1rem;
+        font-size: 0.88rem;
+      }
+      .lp-nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-weight: 500;
+        transition: color 0.15s ease;
+      }
+      .lp-nav-links a:hover {
+        color: var(--ink);
+      }
+      .lp-nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .lp-hero {
+        text-align: center;
+        padding: 2.25rem 1rem 2.75rem;
+      }
+      .lp-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.85rem;
+        border-radius: var(--radius-pill);
+        background: rgba(245, 158, 11, 0.12);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        color: var(--accent);
+        font-size: 0.78rem;
+        font-weight: 650;
+        margin-bottom: 1.15rem;
+      }
+      .lp-hero h1 {
+        font-size: clamp(1.85rem, 4.2vw, 2.85rem);
+        line-height: 1.15;
+        margin: 0 auto 1rem;
+        max-width: 760px;
+        letter-spacing: -0.02em;
+      }
+      .lp-hero p {
+        color: var(--muted);
+        font-size: 1.02rem;
+        line-height: 1.6;
+        max-width: 620px;
+        margin: 0 auto 1.75rem;
+      }
+      .lp-hero-cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .lp-section {
+        margin-top: 3.25rem;
+      }
+      .lp-section-head {
+        text-align: center;
+        margin-bottom: 1.75rem;
+      }
+      .lp-section-head h2 {
+        font-size: clamp(1.35rem, 2.8vw, 1.8rem);
+        margin: 0 0 0.5rem;
+      }
+      .lp-section-head p {
+        color: var(--muted);
+        font-size: 0.92rem;
+        margin: 0 auto;
+        max-width: 580px;
+      }
+      .lp-compare {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1rem;
+      }
+      .lp-compare-card {
+        background: var(--panel-card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        padding: 1.35rem;
+      }
+      .lp-compare-card.is-ours {
+        border-color: rgba(245, 158, 11, 0.4);
+        background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), var(--panel-card));
+      }
+      .lp-compare-card h3 {
+        margin: 0 0 0.85rem;
+        font-size: 1.02rem;
+      }
+      .lp-compare-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .lp-compare-list li {
+        display: flex;
+        gap: 0.55rem;
+        line-height: 1.45;
+      }
+      .lp-features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+      }
+      .lp-feat-card {
+        background: var(--panel-card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .lp-feat-icon {
+        font-size: 1.55rem;
+        line-height: 1;
+      }
+      .lp-feat-card h3 {
+        margin: 0.15rem 0 0;
+        font-size: 0.98rem;
+      }
+      .lp-feat-card p {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .lp-steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+      }
+      .lp-step {
+        background: var(--panel-card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        padding: 1.2rem;
+      }
+      .lp-step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-pill);
+        background: rgba(245, 158, 11, 0.15);
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 0.82rem;
+        margin-bottom: 0.65rem;
+      }
+      .lp-step h3 {
+        margin: 0 0 0.35rem;
+        font-size: 0.95rem;
+      }
+      .lp-step p {
+        margin: 0;
+        font-size: 0.84rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .lp-faq {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      .lp-faq details {
+        background: var(--panel-card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-md);
+        padding: 0.95rem 1.15rem;
+      }
+      .lp-faq summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.92rem;
+      }
+      .lp-faq p {
+        margin: 0.6rem 0 0;
+        font-size: 0.86rem;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      .lp-cta-box {
+        margin-top: 3.5rem;
+        text-align: center;
+        padding: 2.25rem 1.25rem;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(56, 189, 248, 0.08));
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: var(--radius-lg);
+      }
+      .lp-cta-box h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.45rem;
+      }
+      .lp-cta-box p {
+        margin: 0 auto 1.35rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+        max-width: 520px;
+      }
+      .lp-footer {
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .lp-footer a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .lp-footer a:hover {
+        color: var(--ink);
+      }
+      @media (max-width: 640px) {
+        .lp-nav-links {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lp-wrap">
+      <!-- Top Navigation -->
+      <nav class="lp-nav" aria-label="Navigasi utama">
+        <a class="lp-brand" href="/">
+          <span aria-hidden="true">✉️</span>
+          <span>Menfess</span>
+        </a>
+        <div class="lp-nav-links">
+          <a href="#perbedaan">Perbedaan</a>
+          <a href="#fitur">Fitur Unggulan</a>
+          <a href="#kredit">Kredit &amp; Poin</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <div class="lp-nav-actions">
+          <a class="btn-ghost btn-sm" href="/profil" style="text-decoration: none;">Profil</a>
+          <a class="btn btn-sm" href="/dashboard" style="text-decoration: none;">Buka Dasbor</a>
+        </div>
+      </nav>
+
+      <!-- Hero -->
+      <section class="lp-hero">
+        <div class="lp-badge">✨ Generasi Baru Menfess X + Creator Tools</div>
+        <h1>Kirim Menfess Anonim Lebih Aman, Tanpa Drama DM Limit.</h1>
+        <p>
+          Identitas pengirim terjaga rahasia. Dilengkapi protokol <strong>X Chat E2EE</strong> &amp; <strong>Telegram</strong>,
+          <strong>Unfollow Tracker real-time</strong>, serta skema <strong>Kredit &amp; Poin</strong> transparan tanpa biaya langganan bulanan.
+        </p>
+        <div class="lp-hero-cta">
+          <a class="btn" href="/dashboard" style="text-decoration: none; padding: 0.75rem 1.4rem;">✉️ Mulai Kirim Menfess</a>
+          <a class="btn-ghost" href="#kredit" style="text-decoration: none; padding: 0.75rem 1.25rem;">🪙 Lihat Skema Kredit &amp; Poin</a>
+        </div>
+      </section>
+
+      <!-- Perbedaan vs Menfess Biasa -->
+      <section class="lp-section" id="perbedaan">
+        <div class="lp-section-head">
+          <h2>Kenapa Berbeda dari Menfess pada Umumnya?</h2>
+          <p>Dirancang ulang agar pengiriman cepat, privasi aman, dan setiap transaksi memberi nilai lebih untuk akun X Anda.</p>
+        </div>
+        <div class="lp-compare">
+          <div class="lp-compare-card">
+            <h3>❌ Menfess Konvensional</h3>
+            <ul class="lp-compare-list">
+              <li><span>•</span><span>Mengandalkan DM lama (plaintext) yang sering kena rate-limit atau bot tersuspend.</span></li>
+              <li><span>•</span><span>Hanya sekadar kirim tweet tanpa ada benefit tambahan untuk akun pengirim.</span></li>
+              <li><span>•</span><span>Sering mewajibkan langganan bulanan atau saldo hangus saat ganti akun.</span></li>
+              <li><span>•</span><span>Tidak ada notifikasi real-time jika ada yang unfollow akun X Anda.</span></li>
+            </ul>
+          </div>
+          <div class="lp-compare-card is-ours">
+            <h3>✅ Platform Menfess Ini</h3>
+            <ul class="lp-compare-list">
+              <li><span>✓</span><span>Ditenagai <strong>X Chat E2EE</strong> resmi &amp; <strong>Telegram</strong> untuk interaksi stabil dan terenkripsi.</span></li>
+              <li><span>✓</span><span>Setiap kirim menfess (1 Kredit) langsung dapat <strong>Bonus 11 Poin Tools</strong> gratis!</span></li>
+              <li><span>✓</span><span><strong>Tanpa langganan bulanan</strong> — bayar sesuai kebutuhan, saldo melekat di akun &amp; aktif selamanya.</span></li>
+              <li><span>✓</span><span>Terintegrasi <strong>Unfollow Tracker</strong> &amp; <strong>AI Persona</strong> langsung di halaman Profil.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Fitur Unggulan -->
+      <section class="lp-section" id="fitur">
+        <div class="lp-section-head">
+          <h2>Fitur Unggulan dalam Satu Ekosistem</h2>
+          <p>Bukan sekadar kirim pesan anonim — kelola dan pahami akun X Anda lebih dalam.</p>
+        </div>
+        <div class="lp-features">
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">🔐</div>
+            <h3>X Chat E2EE &amp; Telegram</h3>
+            <p>Komunikasi bot menggunakan protokol enkripsi X Chat resmi dan integrasi Telegram yang cepat serta andal.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">👀</div>
+            <h3>Unfollow Tracker Real-Time</h3>
+            <p>Ketahui siapa yang berhenti mengikuti akun X Anda lewat notifikasi instan hanya dengan 1 Poin per deteksi.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">🧠</div>
+            <h3>AI Persona &amp; Analitik</h3>
+            <p>Analisis gaya bahasa, karakter tweet, dan profil audiens akun X Anda langsung dari Creator Studio.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">🪙</div>
+            <h3>Kredit &amp; Poin Fleksibel</h3>
+            <p>Gunakan Kredit untuk kirim menfess (+bonus 11 Poin), atau tukar langsung Kredit menjadi Poin Tools kapan saja.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Cara Kerja -->
+      <section class="lp-section">
+        <div class="lp-section-head">
+          <h2>Cara Kerja dalam 3 Langkah</h2>
+        </div>
+        <div class="lp-steps">
+          <div class="lp-step">
+            <div class="lp-step-num">1</div>
+            <h3>Masuk dengan Akun X</h3>
+            <p>Login aman via OAuth resmi X di halaman Dasbor. Identitas Anda tidak pernah ditampilkan pada tweet menfess.</p>
+          </div>
+          <div class="lp-step">
+            <div class="lp-step-num">2</div>
+            <h3>Tulis Menfess &amp; Pilih Base</h3>
+            <p>Ketik pesan anonim Anda, lampirkan media bila perlu, lalu pilih base tujuan yang tersedia.</p>
+          </div>
+          <div class="lp-step">
+            <div class="lp-step-num">3</div>
+            <h3>Terbit + Bonus 11 Poin</h3>
+            <p>Pesan langsung dipublikasikan secara anonim (1 Kredit) dan Anda otomatis menerima bonus 11 Poin Tools.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Skema Kredit & Poin + Kalkulator Interaktif -->
+      <section class="lp-section" id="kredit">
+        <div class="pricing-showcase">
+          <div class="pricing-header">
+            <span class="pricing-badge-pill">🪙 Skema Kredit &amp; Poin Transparan</span>
+            <h2 class="pricing-title">Bayar Sesuai Kebutuhan, Tanpa Langganan</h2>
+            <p class="pricing-subtitle">Tanpa biaya bulanan tersembunyi. Saldo melekat di akun Anda dan aktif selamanya tanpa masa kedaluwarsa.</p>
+          </div>
+
+          <div class="pricing-cards-grid">
+            <div class="pricing-card">
+              <div class="pricing-card-head">
+                <span class="pricing-card-icon">✉️</span>
+                <h3>Kirim Menfess</h3>
+              </div>
+              <div class="pricing-card-cost">1 Kredit <small>(Rp 2.500) / kiriman</small></div>
+              <ul class="pricing-card-list">
+                <li><strong>🎁 Bonus 11 Poin Tools</strong> (Beli 10 Gratis 1!)</li>
+                <li>Identitas pengirim terjaga 100% rahasia</li>
+                <li>Mendukung teks &amp; lampiran media</li>
+              </ul>
+            </div>
+
+            <div class="pricing-card">
+              <div class="pricing-card-head">
+                <span class="pricing-card-icon">💎</span>
+                <h3>Poin Tools &amp; Tracker</h3>
+              </div>
+              <div class="pricing-card-cost">1 Poin <small>(Rp 250) / notifikasi</small></div>
+              <ul class="pricing-card-list">
+                <li>1 Poin per deteksi notifikasi unfollow</li>
+                <li>Refresh AI Persona &amp; gaya akun (11 Poin)</li>
+                <li>Tukar langsung min. 2 Kredit = 20 Poin</li>
+              </ul>
+            </div>
+
+            <div class="pricing-card">
+              <div class="pricing-card-head">
+                <span class="pricing-card-icon">🛡️</span>
+                <h3>Saldo Aman Selamanya</h3>
+              </div>
+              <div class="pricing-card-cost pricing-card-free">GRATIS <small>(0 Kredit / 0 Poin)</small></div>
+              <ul class="pricing-card-list">
+                <li>Tidak ada biaya bulanan atau hangus</li>
+                <li>Lepas/ganti Telegram tidak menghanguskan saldo</li>
+                <li>Top-up cepat via Trakteer kapan saja</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Kalkulator Kredit Interaktif -->
+          <div class="pricing-calc-box" style="margin-top: 1.25rem;">
+            <div class="calc-top">
+              <div>
+                <h3 style="margin: 0; font-size: 1rem;">🧮 Simulasi Kredit &amp; Poin</h3>
+                <p class="meta" style="margin: 0.2rem 0 0; font-size: 0.8rem;">Geser jumlah unit top-up untuk melihat perolehan Kredit dan Poin Tools Anda.</p>
+              </div>
+              <span class="calc-rate-badge">1 Unit (Rp 5.000) = 2 Kredit Menfess</span>
+            </div>
+            <div style="margin: 1rem 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; font-size: 0.88rem;">
+                <span>Jumlah Top-up: <strong id="lp-calc-units">2 Unit (Rp 10.000)</strong></span>
+                <span id="lp-calc-credits" style="color: #fbbf24; font-weight: 700;">+4 Kredit Menfess</span>
+              </div>
+              <input id="lp-calc-slider" type="range" min="1" max="20" value="2" style="width: 100%; accent-color: var(--accent);" />
+            </div>
+            <div class="calc-results">
+              <div class="calc-res-item">
+                <span class="calc-res-label">Pilihan 1: Dipakai Kirim Menfess (Paling Untung)</span>
+                <div class="calc-res-val highlight" id="lp-calc-menfess">4x Menfess (+44 Poin Tools)</div>
+              </div>
+              <div class="calc-res-item">
+                <span class="calc-res-label">Pilihan 2: Tukar Langsung ke Poin Tools</span>
+                <div class="calc-res-val" id="lp-calc-points">40 Poin (40x Notif Unfollow)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ Singkat -->
+      <section class="lp-section" id="faq">
+        <div class="lp-section-head">
+          <h2>Pertanyaan Umum (FAQ)</h2>
+        </div>
+        <div class="lp-faq">
+          <details>
+            <summary>Apakah identitas pengirim menfess benar-benar anonim?</summary>
+            <p>Ya. Tweet yang terbit di base tujuan tidak menyertakan username atau identitas akun X Anda. Login hanya digunakan untuk verifikasi kuota kredit dan mencegah spam.</p>
+          </details>
+          <details>
+            <summary>Apa bedanya Kredit Menfess dan Poin Tools?</summary>
+            <p><strong>Kredit Menfess</strong> digunakan untuk mengirim menfess (1 Kredit/kiriman) dan setiap pengiriman otomatis memberi bonus 11 Poin. <strong>Poin Tools</strong> digunakan untuk fitur tambahan seperti notifikasi Unfollow Tracker (1 Poin/notif) dan AI Persona. Anda juga bisa menukar Kredit ke Poin kapan saja (min. 2 Kredit = 20 Poin).</p>
+          </details>
+          <details>
+            <summary>Apakah kredit atau poin memiliki masa kedaluwarsa?</summary>
+            <p>Tidak. Saldo Kredit dan Poin melekat pada akun Anda dan aktif selamanya tanpa biaya langganan bulanan.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- Closing CTA -->
+      <section class="lp-cta-box">
+        <h2>Siap Kirim Menfess Pertamamu?</h2>
+        <p>Masuk ke Dasbor sekarang untuk mulai mengirim pesan anonim atau pantau akun X Anda di halaman Profil.</p>
+        <div class="lp-hero-cta">
+          <a class="btn" href="/dashboard" style="text-decoration: none; padding: 0.75rem 1.5rem;">Buka Dasbor Menfess →</a>
+          <a class="btn-ghost" href="/profil" style="text-decoration: none; padding: 0.75rem 1.25rem;">Lihat Creator Studio</a>
+        </div>
+      </section>
+
+      <footer class="lp-footer">
+        <span>© Menfess Platform</span>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+          <a href="/dashboard">Dasbor</a>
+          <a href="/profil">Profil</a>
+          <a href="/privacy">Kebijakan Privasi</a>
+          <a href="/terms">Syarat &amp; Ketentuan</a>
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        var slider = document.getElementById("lp-calc-slider");
+        var unitsEl = document.getElementById("lp-calc-units");
+        var creditsEl = document.getElementById("lp-calc-credits");
+        var menfessEl = document.getElementById("lp-calc-menfess");
+        var pointsEl = document.getElementById("lp-calc-points");
+        function update() {
+          var units = Number(slider && slider.value) || 2;
+          var rp = (units * 5000).toLocaleString("id-ID");
+          var cr = units * 2;
+          if (unitsEl) unitsEl.textContent = units + " Unit (Rp " + rp + ")";
+          if (creditsEl) creditsEl.textContent = "+" + cr + " Kredit Menfess";
+          if (menfessEl) menfessEl.textContent = cr + "x Menfess (+" + (cr * 11) + " Poin Tools)";
+          if (pointsEl) pointsEl.textContent = (cr * 10) + " Poin (" + (cr * 10) + "x Notif Unfollow)";
+        }
+        if (slider) {
+          slider.addEventListener("input", update);
+          update();
+        }
+      })();
+    </script>
+  </body>
+</html>

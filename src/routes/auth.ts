@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+﻿import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { z } from "zod";
@@ -158,7 +158,7 @@ auth.get("/auth/x/callback", async (c) => {
     }
   }
 
-  const returnUrl = row?.returnTo || (row?.purpose === "admin_login" || row?.purpose === "base_connect" ? "/admin" : "/");
+  const returnUrl = row?.returnTo || (row?.purpose === "admin_login" || row?.purpose === "base_connect" ? "/admin" : "/dashboard");
   let retryUrl: string | null = null;
   if (row?.purpose === "sender_login") {
     retryUrl = `/v1/auth/x/start?return_to=${encodeURIComponent(returnUrl)}`;
