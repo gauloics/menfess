@@ -1452,51 +1452,139 @@
 
     
   /* ========================================================
-     Bookmark / Saveability Coach (Ide 4 OCR) Studio Logic
+     Post Reach Coach v2 (ex-Saveability Coach) Studio Logic
      ======================================================== */
+  let currentReachRewrites = { reach: "", conversation: "" };
+  let activeRewriteMode = "reach";
+
+  function countDraftTweets(raw) {
+    const trimmed = (raw || "").replace(/\r\n/g, "\n").trim();
+    if (!trimmed) return [];
+    if (/\n\s*---\s*\n/.test(trimmed)) {
+      return trimmed.split(/\n\s*---\s*\n/g).map((t) => t.trim()).filter(Boolean);
+    }
+    return trimmed.split(/\n\s*\n+/g).map((t) => t.trim()).filter(Boolean);
+  }
+
+  function updateReachDraftCounter() {
+    const input = document.getElementById("saveability-input-text");
+    const counter = document.getElementById("saveability-char-count");
+    if (!input || !counter) return;
+    const val = input.value;
+    const tweets = countDraftTweets(val);
+    const overCount = tweets.filter((t) => t.length > 280).length;
+    if (tweets.length <= 1) {
+      const warn = val.trim().length > 280 ? " (⚠️ > 280 char)" : "";
+      counter.textContent = `${val.length} karakter${warn}`;
+      counter.style.color = overCount > 0 ? "#fbbf24" : "";
+    } else {
+      const warn = overCount > 0 ? ` • ⚠️ ${overCount} tweet > 280 char` : "";
+      counter.textContent = `${tweets.length} tweet • ${val.length} karakter${warn}`;
+      counter.style.color = overCount > 0 ? "#fbbf24" : "";
+    }
+  }
+
+  function renderMetricBarRow(label, value, color, suffix = "/100") {
+    const safeVal = Math.min(100, Math.max(0, Number(value) || 0));
+    return `
+      <div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.2rem;">
+          <span>${label}</span>
+          <span style="font-weight: 600;">${safeVal}${suffix}</span>
+        </div>
+        <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+          <div style="height: 100%; width: ${safeVal}%; background: ${color}; transition: width 0.45s;"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateRewritePreviewUI() {
+    const preview = document.getElementById("reach-rewrite-preview");
+    const tabReach = document.getElementById("rewrite-tab-reach");
+    const tabConv = document.getElementById("rewrite-tab-conv");
+    if (!preview) return;
+    preview.textContent =
+      activeRewriteMode === "conversation"
+        ? currentReachRewrites.conversation || ""
+        : currentReachRewrites.reach || "";
+    if (tabReach && tabConv) {
+      tabReach.style.opacity = activeRewriteMode === "reach" ? "1" : "0.65";
+      tabConv.style.opacity = activeRewriteMode === "conversation" ? "1" : "0.65";
+      tabReach.style.border = activeRewriteMode === "reach" ? "1px solid #a855f7" : "1px solid var(--line)";
+      tabConv.style.border = activeRewriteMode === "conversation" ? "1px solid #a855f7" : "1px solid var(--line)";
+    }
+  }
+
   function renderSaveabilityResult(result) {
     const container = document.getElementById("saveability-result-container");
     if (!container || !result) return;
 
     const scoreNum = document.getElementById("saveability-score-num");
+    const scoreDeltaEl = document.getElementById("saveability-score-delta");
     const scoreLabel = document.getElementById("saveability-score-label");
-    const utilVal = document.getElementById("saveability-util-val");
-    const utilBar = document.getElementById("saveability-util-bar");
-    const specVal = document.getElementById("saveability-spec-val");
-    const specBar = document.getElementById("saveability-spec-bar");
-    const everVal = document.getElementById("saveability-ever-val");
-    const everBar = document.getElementById("saveability-ever-bar");
+    const archetypeBadge = document.getElementById("reach-archetype-badge");
+    const barsBox = document.getElementById("reach-metrics-bars");
     const warningsBox = document.getElementById("saveability-warnings-box");
     const editsList = document.getElementById("saveability-edits-list");
+    const rewritesBox = document.getElementById("reach-rewrites-box");
+    const postPublishBox = document.getElementById("reach-postpublish-box");
+    const postPublishText = document.getElementById("reach-postpublish-text");
 
     const score = result.score || 0;
     if (scoreNum) scoreNum.textContent = score;
 
+    if (scoreDeltaEl) {
+      if (typeof result.scoreDelta === "number" && result.scoreDelta !== 0) {
+        const sign = result.scoreDelta > 0 ? "+" : "";
+        scoreDeltaEl.textContent = `${sign}${result.scoreDelta} dari audit sebelumnya`;
+        scoreDeltaEl.style.color = result.scoreDelta > 0 ? "#34d399" : "#f87171";
+        scoreDeltaEl.hidden = false;
+      } else {
+        scoreDeltaEl.hidden = true;
+      }
+    }
+
     if (scoreLabel) {
       if (score >= 75) {
-        scoreLabel.textContent = "🌟 Sangat Layak Simpan";
+        scoreLabel.textContent = "🚀 Potensi Distribusi Kuat";
         scoreLabel.style.color = "#34d399";
-      } else if (score >= 50) {
-        scoreLabel.textContent = "👍 Cukup Berpotensi";
+      } else if (score >= 55) {
+        scoreLabel.textContent = "👍 Cukup Siap Terbit";
         scoreLabel.style.color = "#38bdf8";
       } else {
-        scoreLabel.textContent = "⚠️ Butuh Perbaikan";
+        scoreLabel.textContent = "⚠️ Rentan Skip / Penalti";
         scoreLabel.style.color = "#fbbf24";
       }
     }
 
-    const bd = result.breakdown || { utility: 0, specificity: 0, evergreen: 0 };
-    if (utilVal && utilBar) {
-      utilVal.textContent = `${bd.utility}/100`;
-      utilBar.style.width = `${Math.min(100, Math.max(0, bd.utility))}%`;
+    if (archetypeBadge) {
+      if (result.archetype) {
+        archetypeBadge.textContent = result.archetype;
+        archetypeBadge.hidden = false;
+      } else {
+        archetypeBadge.hidden = true;
+      }
     }
-    if (specVal && specBar) {
-      specVal.textContent = `${bd.specificity}/100`;
-      specBar.style.width = `${Math.min(100, Math.max(0, bd.specificity))}%`;
-    }
-    if (everVal && everBar) {
-      everVal.textContent = `${bd.evergreen}/100`;
-      everBar.style.width = `${Math.min(100, Math.max(0, bd.evergreen))}%`;
+
+    // 5-Metric Proxy Bars (v2) or legacy 3-Metric Bars (v1)
+    if (barsBox) {
+      const m = result.metrics || (result.breakdown && result.breakdown.metrics);
+      if (m) {
+        const pColor = m.penaltyRisk >= 50 ? "#f87171" : m.penaltyRisk >= 30 ? "#fbbf24" : "#34d399";
+        barsBox.innerHTML =
+          renderMetricBarRow("⚡ Stop Power (Kekuatan 1–2 Baris Awal)", m.stopPower, "#38bdf8") +
+          renderMetricBarRow("🧲 Hold Power (Dwell Time / Alasan Baca)", m.holdPower, "#a855f7") +
+          renderMetricBarRow("💬 Reply Gravity (Pemicu Diskusi Organik)", m.replyGravity, "#34d399") +
+          renderMetricBarRow("🔖 Save & Share Worth (Bookmark / Quote)", m.saveShareWorth, "#f59e0b") +
+          renderMetricBarRow("🛡️ Penalty Risk (Makin Rendah Makin Aman)", m.penaltyRisk, pColor);
+      } else {
+        const bd = result.breakdown || { utility: 0, specificity: 0, evergreen: 0 };
+        barsBox.innerHTML =
+          renderMetricBarRow("📐 Utilitas (Audit v1)", bd.utility || 0, "#38bdf8") +
+          renderMetricBarRow("🎯 Spesifisitas (Audit v1)", bd.specificity || 0, "#a855f7") +
+          renderMetricBarRow("🌲 Evergreen (Audit v1)", bd.evergreen || 0, "#34d399");
+      }
     }
 
     // Warnings
@@ -1505,7 +1593,8 @@
       if (Array.isArray(result.warnings) && result.warnings.length > 0) {
         result.warnings.forEach((w) => {
           const wDiv = document.createElement("div");
-          wDiv.style.cssText = "background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); color: #fbbf24; border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 0.4rem;";
+          wDiv.style.cssText =
+            "background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); color: #fbbf24; border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 0.4rem;";
           wDiv.innerHTML = `<span>⚠️</span> <span>${escapeHtml(w.message || w)}</span>`;
           warningsBox.appendChild(wDiv);
         });
@@ -1515,28 +1604,98 @@
       }
     }
 
-    // Edits
+    // Prioritized Edits (max 3)
     if (editsList) {
       editsList.innerHTML = "";
       if (Array.isArray(result.edits) && result.edits.length > 0) {
-        result.edits.forEach((e) => {
+        result.edits.forEach((e, idx) => {
           const item = document.createElement("div");
-          item.style.cssText = "background: rgba(0,0,0,0.2); border-left: 3px solid #a855f7; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; font-size: 0.82rem;";
+          const prio = e.priority || idx + 1;
+          const borderColor = prio === 1 ? "#f87171" : prio === 2 ? "#fbbf24" : "#a855f7";
+          item.style.cssText = `background: rgba(0,0,0,0.2); border-left: 3px solid ${borderColor}; border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; font-size: 0.82rem;`;
+          const whyHtml = e.whyItMatters
+            ? `<div style="color: var(--muted); font-size: 0.75rem; margin-bottom: 0.25rem;">📉 Dampak: ${escapeHtml(e.whyItMatters)}</div>`
+            : "";
           item.innerHTML = `
-            <div style="font-weight: 600; color: #c084fc; margin-bottom: 0.2rem; font-size: 0.75rem;">
-              Tweet ${e.tweetIndex || 1}, Baris ${e.line || 1}
+            <div style="font-weight: 700; color: #c084fc; margin-bottom: 0.2rem; font-size: 0.74rem;">
+              Prioritas #${prio} • Tweet ${e.tweetIndex || 1}, Baris ${e.line || 1}
             </div>
-            <div style="color: var(--text); margin-bottom: 0.2rem;">${escapeHtml(e.problem)}</div>
+            <div style="color: var(--text); margin-bottom: 0.2rem; font-weight: 500;">${escapeHtml(e.problem)}</div>
+            ${whyHtml}
             <div style="color: #34d399; font-size: 0.78rem;">👉 ${escapeHtml(e.suggestion)}</div>
           `;
           editsList.appendChild(item);
         });
       } else {
-        editsList.innerHTML = '<div class="meta" style="font-size: 0.8rem;">Tidak ada saran perbaikan kritis. Draf sudah sangat rapi!</div>';
+        editsList.innerHTML =
+          '<div class="meta" style="font-size: 0.8rem;">Tidak ada masalah distribusi kritis. Draf sudah siap diuji!</div>';
+      }
+    }
+
+    // Auto-Rewrites (v2)
+    const rw = result.rewrites || (result.breakdown && result.breakdown.rewrites);
+    if (rewritesBox) {
+      if (rw && (rw.reach || rw.conversation)) {
+        currentReachRewrites = { reach: rw.reach || "", conversation: rw.conversation || "" };
+        activeRewriteMode = "reach";
+        updateRewritePreviewUI();
+        rewritesBox.hidden = false;
+      } else {
+        rewritesBox.hidden = true;
+      }
+    }
+
+    // Post-Publish Tip (v2)
+    const tip = result.postPublishTip || (result.breakdown && result.breakdown.postPublishTip);
+    if (postPublishBox && postPublishText) {
+      if (tip) {
+        postPublishText.textContent = tip;
+        postPublishBox.hidden = false;
+      } else {
+        postPublishBox.hidden = true;
       }
     }
 
     container.hidden = false;
+  }
+
+  function renderReachHistory(history) {
+    const section = document.getElementById("reach-history-section");
+    const list = document.getElementById("reach-history-list");
+    if (!section || !list) return;
+    if (!Array.isArray(history) || history.length === 0) {
+      section.hidden = true;
+      return;
+    }
+
+    list.innerHTML = "";
+    history.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.style.cssText =
+        "display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; color: var(--text); cursor: pointer; font-size: 0.78rem;";
+      const dateStr = item.createdAt
+        ? new Date(item.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+        : "";
+      const scoreColor = item.score >= 75 ? "#34d399" : item.score >= 55 ? "#38bdf8" : "#fbbf24";
+      btn.innerHTML = `
+        <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">
+          <span style="color: var(--muted); font-size: 0.72rem; margin-right: 0.4rem;">${escapeHtml(dateStr)}</span>
+          ${escapeHtml(item.inputPreview || "")}
+        </span>
+        <span style="font-weight: 700; color: ${scoreColor}; flex-shrink: 0;">${item.score}/100</span>
+      `;
+      btn.addEventListener("click", () => {
+        const input = document.getElementById("saveability-input-text");
+        if (input && item.inputText) {
+          input.value = item.inputText;
+          updateReachDraftCounter();
+        }
+        renderSaveabilityResult(item);
+      });
+      list.appendChild(btn);
+    });
+    section.hidden = false;
   }
 
   async function loadSaveabilityStudio() {
@@ -1546,11 +1705,12 @@
       if (!res.ok || !data.ok) return;
 
       if (quotaHint) {
+        const rem = typeof data.dailyRemaining === "number" ? ` (sisa ${data.dailyRemaining}/${data.dailyLimit} hari ini)` : "";
         if (data.freeEligibleToday) {
-          quotaHint.textContent = "1x Cek Gratis Hari Ini";
+          quotaHint.textContent = `1x Cek Gratis Hari Ini${rem}`;
           quotaHint.style.color = "#34d399";
         } else {
-          quotaHint.textContent = "Biaya: 1 Poin";
+          quotaHint.textContent = `Biaya: 1 Poin${rem}`;
           quotaHint.style.color = "#fbbf24";
         }
       }
@@ -1558,17 +1718,67 @@
       if (data.lastAudit) {
         renderSaveabilityResult(data.lastAudit);
       }
+      if (Array.isArray(data.history)) {
+        renderReachHistory(data.history);
+      }
     } catch (err) {
-      console.warn("Failed to load Saveability overview:", err);
+      console.warn("Failed to load Post Reach Coach overview:", err);
     }
   }
 
-  // Setup Saveability Actions
+  // Setup Post Reach Coach Actions
   const saveabilityInput = document.getElementById("saveability-input-text");
-  const saveabilityCharCount = document.getElementById("saveability-char-count");
-  if (saveabilityInput && saveabilityCharCount) {
-    saveabilityInput.addEventListener("input", () => {
-      saveabilityCharCount.textContent = `${saveabilityInput.value.length} karakter`;
+  if (saveabilityInput) {
+    saveabilityInput.addEventListener("input", updateReachDraftCounter);
+  }
+
+  const tabReachBtn = document.getElementById("rewrite-tab-reach");
+  const tabConvBtn = document.getElementById("rewrite-tab-conv");
+  if (tabReachBtn) {
+    tabReachBtn.addEventListener("click", () => {
+      activeRewriteMode = "reach";
+      updateRewritePreviewUI();
+    });
+  }
+  if (tabConvBtn) {
+    tabConvBtn.addEventListener("click", () => {
+      activeRewriteMode = "conversation";
+      updateRewritePreviewUI();
+    });
+  }
+
+  const applyRewriteBtn = document.getElementById("reach-apply-rewrite-btn");
+  if (applyRewriteBtn) {
+    applyRewriteBtn.addEventListener("click", () => {
+      const text =
+        activeRewriteMode === "conversation"
+          ? currentReachRewrites.conversation
+          : currentReachRewrites.reach;
+      if (!text || !saveabilityInput) return;
+      saveabilityInput.value = text;
+      updateReachDraftCounter();
+      saveabilityInput.focus();
+    });
+  }
+
+  const copyRewriteBtn = document.getElementById("reach-copy-rewrite-btn");
+  if (copyRewriteBtn) {
+    copyRewriteBtn.addEventListener("click", async () => {
+      const text =
+        activeRewriteMode === "conversation"
+          ? currentReachRewrites.conversation
+          : currentReachRewrites.reach;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = copyRewriteBtn.textContent;
+        copyRewriteBtn.textContent = "✅ Tersalin!";
+        setTimeout(() => {
+          copyRewriteBtn.textContent = orig;
+        }, 1500);
+      } catch {
+        alert("Gagal menyalin otomatis. Silakan salin manual dari kotak preview.");
+      }
     });
   }
 
@@ -1582,6 +1792,9 @@
         return;
       }
 
+      const goalSelect = document.getElementById("reach-coach-goal");
+      const goal = goalSelect ? goalSelect.value : "auto";
+
       saveabilityBtn.disabled = true;
       const loading = document.getElementById("saveability-loading");
       const container = document.getElementById("saveability-result-container");
@@ -1591,7 +1804,7 @@
       try {
         const { res, data } = await api("/v1/analytics/saveability/audit", {
           method: "POST",
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, goal }),
         });
 
         if (!res.ok || !data.ok) {
@@ -1609,7 +1822,6 @@
       }
     });
   }
-
 
   /* ========================================================
      Studio Segmented Tab Navigation Logic

@@ -54,6 +54,7 @@ export const env = {
   xChatKeyVersion: process.env.X_CHAT_KEY_VERSION ?? "",
   xaiApiKey: process.env.XAI_API_KEY ?? "",
   xaiModel: process.env.XAI_MODEL ?? "grok-2",
+  xaiCoachModel: process.env.XAI_COACH_MODEL ?? "grok-4-fast-non-reasoning",
   xObserverAuthToken: process.env.X_OBSERVER_AUTH_TOKEN ?? "",
   xObserverCt0: process.env.X_OBSERVER_CT0 ?? "",
   xaiBaseUrl: (process.env.XAI_BASE_URL ?? "https://api.x.ai/v1").replace(/\/+$/, ""),

@@ -1,4 +1,4 @@
-import { isAllowlistedAdmin } from "../lib/admin-x.js";
+﻿import { isAllowlistedAdmin } from "../lib/admin-x.js";
 import { auditSaveabilityDraft, getSaveabilityOverview } from "../lib/saveability-coach.js";
 import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview } from "../lib/grok-content.js";
 import { and, eq } from "drizzle-orm";
@@ -509,10 +509,11 @@ analytics.post("/saveability/audit", requireSender, async (c) => {
 
   const schema = z.object({
     text: z.string().min(1).max(4000),
+    goal: z.enum(["auto", "reach", "conversation", "saveable"]).optional().default("auto"),
   });
   const body = schema.parse(await c.req.json().catch(() => ({})));
 
-  const result = await auditSaveabilityDraft(actor.senderId, body.text);
+  const result = await auditSaveabilityDraft(actor.senderId, body.text, body.goal);
   return c.json({ ok: true, ...result });
 });
 
