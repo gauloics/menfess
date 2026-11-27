@@ -1,4 +1,4 @@
-const $ = (id) => document.getElementById(id);
+﻿const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -104,13 +104,14 @@ function paintAuth() {
             ${channelBadge}
           </div>
           <div class="handle">${esc(handle)}${profile.id ? ` · <span class="mono">${esc(profile.id)}</span>` : ""}</div>
-          <div class="credit-pill" id="credit-line">${creditLabel()}</div>
+          <button type="button" class="credit-pill" id="credit-line" title="Tukar kredit ke poin">${creditLabel()}</button>
         </div>
         <div class="who-actions">
           <a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a>
           <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
         </div>
       </div>`;
+    $("credit-line")?.addEventListener("click", openConvertModal);
     $("settings-btn")?.addEventListener("click", () => {
       showModal("settings-pop");
     });
@@ -654,7 +655,7 @@ function initCreditCalculator() {
 }
 initCreditCalculator();
 
-$("btn-open-convert")?.addEventListener("click", () => {
+function openConvertModal() {
   if (!authed) {
     showModal("gate");
     return;
@@ -668,7 +669,9 @@ $("btn-open-convert")?.addEventListener("click", () => {
       msg.textContent = "";
     }
   }
-});
+}
+
+$("btn-open-convert")?.addEventListener("click", openConvertModal);
 
 $("convert-pop-close")?.addEventListener("click", () => {
   const pop = $("convert-pop");
