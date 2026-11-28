@@ -3,6 +3,7 @@ import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { creatorAiPersonas, saveabilityAudits, senders } from "../db/schema.js";
 import { env } from "../env.js";
+import { isAllowlistedAdmin } from "./admin-x.js";
 import { chargeAiContentPoints, refundAiContentPoints } from "./currency.js";
 import { ApiError } from "./errors.js";
 import { getWibDayRange } from "./grok-content.js";
@@ -633,7 +634,8 @@ export async function auditSaveabilityDraft(
       ),
     );
 
-  if (todayAudits.length >= MAX_DAILY_COACH_AUDITS) {
+  const isAdmin = isAllowlistedAdmin(sender.xUserId);
+  if (!isAdmin && todayAudits.length >= MAX_DAILY_COACH_AUDITS) {
     throw new ApiError("RATE_LIMITED", {
       message: `Batas harian Post Reach Coach tercapai (${MAX_DAILY_COACH_AUDITS}x/hari). Silakan coba lagi besok WIB.`,
     });
@@ -817,7 +819,9 @@ export async function getSaveabilityOverview(senderId: string) {
       ),
     );
 
+  const isAdmin = isAllowlistedAdmin(sender.xUserId);
   const hasUsedFreeToday = todayAudits.some((a) => a.billing === "free_daily");
+  const effectiveDailyUsed = isAdmin ? todayAudits.length % MAX_DAILY_COACH_AUDITS : todayAudits.length;
 
   const recentAudits = await db
     .select()
@@ -833,8 +837,8 @@ export async function getSaveabilityOverview(senderId: string) {
     freeEligibleToday: !hasUsedFreeToday,
     costPerAudit: 1,
     dailyLimit: MAX_DAILY_COACH_AUDITS,
-    dailyUsed: todayAudits.length,
-    dailyRemaining: Math.max(0, MAX_DAILY_COACH_AUDITS - todayAudits.length),
+    dailyUsed: effectiveDailyUsed,
+    dailyRemaining: Math.max(0, MAX_DAILY_COACH_AUDITS - effectiveDailyUsed),
     lastAudit: history[0] ?? null,
     history,
   };
