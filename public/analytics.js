@@ -1271,6 +1271,106 @@
      ======================================================== */
   let aiContentPricing = null;
   let aiLatestIdeas = null;
+  let aiTrendSnapshot = null;
+  let aiSelectedTrendId = null;
+
+  function formatMinutesAgo(isoStr) {
+    if (!isoStr) return "";
+    const diffMin = Math.max(0, Math.round((Date.now() - new Date(isoStr).getTime()) / 60000));
+    if (diffMin < 1) return "baru saja";
+    if (diffMin < 60) return `diperbarui ${diffMin} menit lalu`;
+    const hours = Math.floor(diffMin / 60);
+    return `diperbarui ${hours} jam lalu`;
+  }
+
+  function renderAiTrendPreview(opt) {
+    const preview = document.getElementById("ai-trend-preview");
+    if (!preview) return;
+    if (!opt) {
+      preview.hidden = true;
+      preview.innerHTML = "";
+      return;
+    }
+    preview.innerHTML = `
+      <div><strong>📌 ${escapeHtml(opt.label)}</strong>${opt.volume ? ` <span class="meta">(${opt.volume.toLocaleString("id-ID")} posts)</span>` : ""}</div>
+      <div style="color: var(--text);">${escapeHtml(opt.summary || "")}</div>
+      <div class="meta">🔥 ${escapeHtml(opt.whyTrending || "")}</div>
+      <div style="color: #38bdf8;">💡 Sudut menfess: ${escapeHtml(opt.angleHint || "")}</div>
+      ${opt.safety === "caution" && opt.safetyNote ? `<div style="color: #fbbf24;">⚠️ ${escapeHtml(opt.safetyNote)}</div>` : ""}
+    `;
+    preview.hidden = false;
+  }
+
+  function updateTrendChipsActiveState() {
+    const chipsContainer = document.getElementById("ai-trends-chips");
+    if (!chipsContainer) return;
+    chipsContainer.querySelectorAll(".ai-trend-chip").forEach((btn) => {
+      const isSelected = btn.getAttribute("data-trend-id") === aiSelectedTrendId;
+      btn.style.background = isSelected ? "rgba(56, 189, 248, 0.22)" : "var(--surface-2)";
+      btn.style.borderColor = isSelected ? "#38bdf8" : "var(--line)";
+      btn.style.color = isSelected ? "#38bdf8" : "var(--text)";
+    });
+  }
+
+  function renderAiTrends(snapshot) {
+    const section = document.getElementById("ai-trends-section");
+    const sourceLabel = document.getElementById("ai-trends-source-label");
+    const updatedAt = document.getElementById("ai-trends-updated-at");
+    const chipsContainer = document.getElementById("ai-trends-chips");
+    if (!section || !chipsContainer) return;
+
+    if (!snapshot || !Array.isArray(snapshot.options) || snapshot.options.length === 0) {
+      section.hidden = true;
+      return;
+    }
+
+    aiTrendSnapshot = snapshot;
+    if (sourceLabel) {
+      sourceLabel.textContent = snapshot.degraded ? "💬 Sedang ramai dibicarakan" : "🔥 Sedang tren di X";
+    }
+    if (updatedAt) {
+      updatedAt.textContent = formatMinutesAgo(snapshot.capturedAt);
+    }
+
+    chipsContainer.innerHTML = "";
+    snapshot.options.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ai-trend-chip";
+      btn.setAttribute("data-trend-id", opt.id);
+      btn.style.cssText = "padding: 0.28rem 0.65rem; font-size: 0.78rem; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); border: 1px solid var(--line); cursor: pointer; transition: all 0.15s ease;";
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        const focusInput = document.getElementById("ai-focus-input");
+        if (aiSelectedTrendId === opt.id) {
+          aiSelectedTrendId = null;
+          if (focusInput) focusInput.value = "";
+          renderAiTrendPreview(null);
+        } else {
+          aiSelectedTrendId = opt.id;
+          if (focusInput) focusInput.value = opt.query;
+          renderAiTrendPreview(opt);
+        }
+        updateTrendChipsActiveState();
+      });
+      chipsContainer.appendChild(btn);
+    });
+
+    updateTrendChipsActiveState();
+    section.hidden = false;
+  }
+
+  async function loadAiTrends(forceRefresh = false) {
+    try {
+      const url = forceRefresh ? "/v1/analytics/ai-content/trends?refresh=1" : "/v1/analytics/ai-content/trends";
+      const { res, data } = await api(url);
+      if (res.ok && data.ok && data.snapshot) {
+        renderAiTrends(data.snapshot);
+      }
+    } catch (err) {
+      console.warn("Failed to load live AI trends:", err);
+    }
+  }
 
   function renderAiIdeas(angles) {
     const container = document.getElementById("ai-ideas-container");
@@ -1387,9 +1487,39 @@
       if (data.latestIdeas && Array.isArray(data.latestIdeas)) {
         renderAiIdeas(data.latestIdeas);
       }
+      loadAiTrends(false);
     } catch (err) {
       console.warn("Failed to load AI content studio overview:", err);
     }
+  }
+
+  // Clear selectedTrendId when user manually edits focus input
+  const aiFocusInputEl = document.getElementById("ai-focus-input");
+  if (aiFocusInputEl) {
+    aiFocusInputEl.addEventListener("input", () => {
+      if (!aiSelectedTrendId || !aiTrendSnapshot) return;
+      const currentOpt = aiTrendSnapshot.options.find((o) => o.id === aiSelectedTrendId);
+      if (!currentOpt || aiFocusInputEl.value.trim() !== currentOpt.query) {
+        aiSelectedTrendId = null;
+        renderAiTrendPreview(null);
+        updateTrendChipsActiveState();
+      }
+    });
+  }
+
+  const aiRefreshTrendsBtn = document.getElementById("ai-refresh-trends-btn");
+  if (aiRefreshTrendsBtn) {
+    aiRefreshTrendsBtn.addEventListener("click", async () => {
+      aiRefreshTrendsBtn.disabled = true;
+      const orig = aiRefreshTrendsBtn.textContent;
+      aiRefreshTrendsBtn.textContent = "Memuat…";
+      try {
+        await loadAiTrends(true);
+      } finally {
+        aiRefreshTrendsBtn.disabled = false;
+        aiRefreshTrendsBtn.textContent = orig;
+      }
+    });
   }
 
   // Setup AI Content Action Listeners
@@ -1407,6 +1537,7 @@
         const focus = focusInput ? focusInput.value.trim() : "";
         const payload = { idempotencyKey: crypto.randomUUID() };
         if (focus) payload.focus = focus;
+        if (aiSelectedTrendId) payload.selectedTrendId = aiSelectedTrendId;
 
         const { res, data } = await api("/v1/analytics/ai-content/generate", {
           method: "POST",

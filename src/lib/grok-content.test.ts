@@ -6,6 +6,9 @@ import {
   sanitizeTweetWithStyleCard,
   getWibDayRange,
   getWibDateKey,
+  getWibTrendSlotKey,
+  analyzeXTrendsWithGrok,
+  fetchTrendsViaGrokXSearch,
   callGrokForIdeas,
   type StyleCard,
 } from "./grok-content.js";
@@ -159,6 +162,109 @@ test("callGrokForIdeas parses enriched Grok JSON directly and honors user focus"
       assert.ok(a.whyItFits.length > 0);
       assert.equal(a.charCount, a.tweetText.length);
     });
+  } finally {
+    env.xaiApiKey = prevKey;
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("getWibTrendSlotKey computes 3-hour WIB slot keys accurately", () => {
+  // 2026-11-28T08:30:00Z = 15:30 WIB -> slot 5 (15:00-18:00 WIB)
+  const res = getWibTrendSlotKey(new Date("2026-11-28T08:30:00Z"));
+  assert.equal(res.dateKey, "2026-11-28");
+  assert.equal(res.slotIndex, 5);
+  assert.equal(res.slotKey, "2026-11-28:5");
+  assert.equal(res.expiresAt, "2026-11-28T11:00:00.000Z"); // 18:00 WIB
+});
+
+test("analyzeXTrendsWithGrok filters out avoid safety items and keeps safe options", async () => {
+  const prevKey = env.xaiApiKey;
+  const origFetch = globalThis.fetch;
+  env.xaiApiKey = "test-key-valid";
+
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                options: [
+                  {
+                    label: "Kopi Susu Gula Aren",
+                    query: "Kopi Susu Gula Aren",
+                    summary: "Warga X lagi debat takaran es di kopi susu.",
+                    whyTrending: "Banyak utas viral soal kopi susu terlalu banyak es.",
+                    angleHint: "Curhat pesan less ice tapi gelas tetap setengah.",
+                    category: "sehari-hari",
+                    safety: "safe",
+                  },
+                  {
+                    label: "Topik Berbahaya",
+                    query: "Topik Berbahaya",
+                    summary: "Tragedi sensitif.",
+                    whyTrending: "Berita duka.",
+                    angleHint: "Jangan bahas.",
+                    category: "lainnya",
+                    safety: "avoid",
+                  },
+                ],
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch;
+
+  try {
+    const res = await analyzeXTrendsWithGrok(
+      [{ trend_name: "Kopi Susu Gula Aren", tweet_count: 14500 }],
+      "2026-11-28:5",
+      "2026-11-28T08:30:00.000Z",
+    );
+    assert.ok(res);
+    assert.equal(res.options.length, 1);
+    assert.equal(res.options[0].label, "Kopi Susu Gula Aren");
+    assert.equal(res.options[0].volume, 14500);
+    assert.equal(res.options[0].source, "x_trends");
+  } finally {
+    env.xaiApiKey = prevKey;
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("fetchTrendsViaGrokXSearch parses xAI Responses API output", async () => {
+  const prevKey = env.xaiApiKey;
+  const origFetch = globalThis.fetch;
+  env.xaiApiKey = "test-key-valid";
+
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        output_text: JSON.stringify({
+          options: [
+            {
+              label: "Hujan Sore Jakarta",
+              query: "Hujan Sore Jakarta",
+              summary: "Hujan deras bikin macet jam pulang kantor.",
+              whyTrending: "Banyak pekerja curhat kehujanan di jalan.",
+              angleHint: "Bandingkan ekspektasi pulang cepat vs realitas macet.",
+              category: "sehari-hari",
+              safety: "safe",
+            },
+          ],
+        }),
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch;
+
+  try {
+    const res = await fetchTrendsViaGrokXSearch("2026-11-28:5", "2026-11-28T08:30:00.000Z");
+    assert.ok(res);
+    assert.equal(res.options.length, 1);
+    assert.equal(res.options[0].source, "x_search");
+    assert.equal(res.options[0].label, "Hujan Sore Jakarta");
   } finally {
     env.xaiApiKey = prevKey;
     globalThis.fetch = origFetch;

@@ -1,6 +1,6 @@
 ﻿import { isAllowlistedAdmin } from "../lib/admin-x.js";
 import { auditSaveabilityDraft, getSaveabilityOverview } from "../lib/saveability-coach.js";
-import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview } from "../lib/grok-content.js";
+import { forceRefreshCreatorPersona, generateDailyContentIdeas, getAiContentOverview, getLiveTrendSnapshot } from "../lib/grok-content.js";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -466,6 +466,16 @@ analytics.get("/ai-content/overview", requireSender, async (c) => {
   return c.json(overview);
 });
 
+analytics.get("/ai-content/trends", requireSender, async (c) => {
+  const actor = c.get("actor");
+  if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
+  await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
+
+  const forceRefresh = c.req.query("refresh") === "1";
+  const snapshot = await getLiveTrendSnapshot(forceRefresh);
+  return c.json({ ok: true, snapshot });
+});
+
 analytics.post("/ai-content/generate", requireSender, async (c) => {
   const actor = c.get("actor");
   if (actor.kind !== "sender") throw new ApiError("AUTH_REQUIRED");
@@ -474,11 +484,12 @@ analytics.post("/ai-content/generate", requireSender, async (c) => {
   const schema = z.object({
     idempotencyKey: z.string().optional(),
     focus: z.string().trim().max(140).optional(),
+    selectedTrendId: z.string().trim().max(64).optional(),
   });
   const body = schema.parse(await c.req.json().catch(() => ({})));
   const idempotencyKey = body.idempotencyKey || crypto.randomUUID();
 
-  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey, body.focus);
+  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey, body.focus, body.selectedTrendId);
   return c.json(result);
 });
 

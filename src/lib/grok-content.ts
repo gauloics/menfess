@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { creatorAiGenerations, creatorAiPersonas, platformSettings, senders, senderXCredentials } from "../db/schema.js";
@@ -45,10 +46,33 @@ export interface GrokIdeasResult {
   modelUsed: string;
 }
 
-interface DailyTrendSnapshot {
-  date: string;
-  topics: string[];
+export type TrendSafety = "safe" | "caution" | "avoid";
+export type TrendSource = "x_trends" | "x_search";
+
+export interface TrendOption {
+  id: string;
+  label: string;
+  query: string;
+  summary: string;
+  whyTrending: string;
+  angleHint: string;
+  category: "sehari-hari" | "hiburan" | "olahraga" | "kerja" | "hubungan" | "lainnya";
+  safety: TrendSafety;
+  safetyNote?: string;
+  volume: number | null;
+  source: TrendSource;
+  capturedAt: string;
+}
+
+export interface TrendSnapshot {
+  slot: string;
+  woeid: number;
+  source: TrendSource;
+  degraded: boolean;
+  capturedAt: string;
+  expiresAt: string;
   modelUsed: string;
+  options: TrendOption[];
 }
 
 const DEFAULT_BANNED_OPENERS = [
@@ -59,7 +83,9 @@ const DEFAULT_BANNED_OPENERS = [
   "Thread ini akan membahas",
 ];
 
-let inFlightTrendFetch: Promise<DailyTrendSnapshot | null> | null = null;
+let inFlightTrendFetch: Promise<TrendSnapshot | null> | null = null;
+const INDONESIA_WOEID = 23424846;
+const TREND_REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
 
 function getCandidateModels(): string[] {
   return Array.from(
@@ -86,6 +112,23 @@ export function getWibDateKey(now = new Date()): string {
   const m = String(wibTime.getUTCMonth() + 1).padStart(2, "0");
   const d = String(wibTime.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+export function getWibTrendSlotKey(now = new Date()): { dateKey: string; slotIndex: number; slotKey: string; expiresAt: string } {
+  const wibOffsetMs = 7 * 60 * 60 * 1000;
+  const wibTime = new Date(now.getTime() + wibOffsetMs);
+  const y = wibTime.getUTCFullYear();
+  const m = wibTime.getUTCMonth();
+  const d = wibTime.getUTCDate();
+  const slotIndex = Math.floor(wibTime.getUTCHours() / 3);
+  const dateKey = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const nextSlotUtcMs = Date.UTC(y, m, d, (slotIndex + 1) * 3, 0, 0) - wibOffsetMs;
+  return {
+    dateKey,
+    slotIndex,
+    slotKey: `${dateKey}:${slotIndex}`,
+    expiresAt: new Date(nextSlotUtcMs).toISOString(),
+  };
 }
 
 export async function fetchUserOriginalTweets(accessToken: string, xUserId: string): Promise<string[]> {
@@ -215,64 +258,316 @@ Keluarkan JSON dengan format PERSIS:
   return null;
 }
 
-export async function getSharedDailyTrendSnapshot(): Promise<DailyTrendSnapshot | null> {
-  const dateKey = getWibDateKey();
-  const settingKey = `daily_x_trends:${dateKey}`;
+function makeTrendOptionId(query: string, slotKey: string, source: TrendSource): string {
+  return crypto
+    .createHash("sha256")
+    .update(`${query.toLowerCase().trim()}|${slotKey}|${source}`)
+    .digest("hex")
+    .slice(0, 12);
+}
+
+function normalizeTrendOptions(
+  rawItems: unknown[],
+  slotKey: string,
+  source: TrendSource,
+  capturedAt: string,
+  volumeMap?: Map<string, number>,
+): TrendOption[] {
+  const validCategories = new Set(["sehari-hari", "hiburan", "olahraga", "kerja", "hubungan", "lainnya"]);
+  const result: TrendOption[] = [];
+
+  for (const item of rawItems) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const safety: TrendSafety =
+      obj.safety === "avoid" ? "avoid" : obj.safety === "caution" ? "caution" : "safe";
+    if (safety === "avoid") continue;
+
+    const query = String(obj.query || obj.label || "").trim().slice(0, 80);
+    const label = String(obj.label || query).trim().slice(0, 28);
+    if (query.length < 2 || label.length < 2) continue;
+
+    const categoryRaw = String(obj.category || "lainnya").toLowerCase();
+    const category = (validCategories.has(categoryRaw) ? categoryRaw : "lainnya") as TrendOption["category"];
+    const volFromObj = Number(obj.volume);
+    const volFromMap = volumeMap?.get(query.toLowerCase());
+    const volume = Number.isFinite(volFromObj) && volFromObj > 0
+      ? Math.round(volFromObj)
+      : typeof volFromMap === "number" && volFromMap > 0
+        ? Math.round(volFromMap)
+        : null;
+
+    result.push({
+      id: makeTrendOptionId(query, slotKey, source),
+      label,
+      query,
+      summary: String(obj.summary || `Topik ${label} sedang ramai dibahas di X Indonesia.`).trim().slice(0, 180),
+      whyTrending: String(obj.whyTrending || "Sedang banyak dibicarakan warga X saat ini.").trim().slice(0, 180),
+      angleHint: String(obj.angleHint || `Tulis sudut pandang santai dan relatable seputar ${label}.`).trim().slice(0, 180),
+      category,
+      safety,
+      safetyNote: safety === "caution" && obj.safetyNote ? String(obj.safetyNote).trim().slice(0, 120) : undefined,
+      volume,
+      source,
+      capturedAt,
+    });
+    if (result.length >= 8) break;
+  }
+
+  return result;
+}
+
+export async function fetchRawXTrendsIndonesia(): Promise<Array<{ trend_name: string; tweet_count?: number }> | null> {
+  if (!env.xAppBearer) return null;
+  try {
+    const res = await fetch(`https://api.x.com/2/trends/by/woeid/${INDONESIA_WOEID}`, {
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: `Bearer ${env.xAppBearer}`,
+        "User-Agent": "menfess-bot/0.1.0",
+      },
+    });
+    if (!res.ok) {
+      console.warn(`[LiveTrends] X API Trends returned HTTP ${res.status}`);
+      return null;
+    }
+    const json = (await res.json()) as { data?: Array<{ trend_name?: string; tweet_count?: number }> };
+    if (!Array.isArray(json.data) || json.data.length === 0) return null;
+    return json.data
+      .filter((t) => typeof t.trend_name === "string" && t.trend_name.trim().length > 0)
+      .map((t) => ({ trend_name: t.trend_name!.trim(), tweet_count: t.tweet_count }));
+  } catch (err) {
+    console.warn("[LiveTrends] X API Trends error:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function analyzeXTrendsWithGrok(
+  rawTrends: Array<{ trend_name: string; tweet_count?: number }>,
+  slotKey: string,
+  capturedAt: string,
+): Promise<{ options: TrendOption[]; modelUsed: string } | null> {
+  if (!env.xaiApiKey || rawTrends.length === 0) return null;
+
+  const volumeMap = new Map<string, number>();
+  for (const t of rawTrends) {
+    if (typeof t.tweet_count === "number" && t.tweet_count > 0) {
+      volumeMap.set(t.trend_name.toLowerCase(), t.tweet_count);
+    }
+  }
+
+  const trendListText = rawTrends
+    .slice(0, 30)
+    .map((t, i) => `${i + 1}. ${t.trend_name}${t.tweet_count ? ` (${t.tweet_count} posts)` : ""}`)
+    .join("\n");
+
+  const systemPrompt = `Anda adalah kurator tren X (Twitter) Indonesia untuk kreator konten & menfess.
+Tugas Anda: Pilih 5 sampai 8 tren yang PALING AMAN, RELATABLE, dan seru untuk dibahas jadi ide tweet dari daftar tren resmi X Indonesia.
+FILTER KEAMANAN WAJIB: Tandai "avoid" dan JANGAN pilih topik tragedi/korban jiwa, politik panas/konflik partisan, SARA/agama, atau nama individu yang sedang di-doxxing.
+Output WAJIB JSON murni.`;
+
+  const userPrompt = `Daftar tren resmi X Indonesia saat ini:
+${trendListText}
+
+Keluarkan JSON murni dengan format PERSIS:
+{
+  "options": [
+    {
+      "label": "teks chip singkat maks 28 karakter",
+      "query": "nama tren atau topik jelas",
+      "summary": "1 kalimat ringkas apa yang sedang terjadi",
+      "whyTrending": "1 kalimat kenapa topik ini ramai sekarang",
+      "angleHint": "1 kalimat saran sudut tulisan menfess yang relatable",
+      "category": "sehari-hari | hiburan | olahraga | kerja | hubungan | lainnya",
+      "safety": "safe | caution | avoid",
+      "safetyNote": "opsional, hanya jika caution",
+      "volume": 12000
+    }
+  ]
+}`;
+
+  const candidateModels = getCandidateModels();
+  const signal = AbortSignal.timeout(15000);
+
+  for (const modelName of candidateModels) {
+    try {
+      const res = await fetch(`${env.xaiBaseUrl}/chat/completions`, {
+        method: "POST",
+        signal,
+        headers: { Authorization: `Bearer ${env.xaiApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: modelName,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          temperature: 0.3,
+          max_tokens: 900,
+          response_format: { type: "json_object" },
+        }),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const raw = json.choices?.[0]?.message?.content?.trim() || "";
+      const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(cleaned) as { options?: unknown[] };
+      if (Array.isArray(parsed.options)) {
+        const options = normalizeTrendOptions(parsed.options, slotKey, "x_trends", capturedAt, volumeMap);
+        if (options.length > 0) return { options, modelUsed: modelName };
+      }
+    } catch (err: any) {
+      if (err?.name === "TimeoutError" || err?.name === "AbortError") break;
+    }
+  }
+  return null;
+}
+
+export async function fetchTrendsViaGrokXSearch(
+  slotKey: string,
+  capturedAt: string,
+): Promise<{ options: TrendOption[]; modelUsed: string } | null> {
+  if (!env.xaiApiKey) return null;
+
+  const prompt = `Gunakan x_search untuk mencari 5 sampai 6 topik yang sedang ramai dibicarakan di X (Twitter) Indonesia SAAT INI (hari ini).
+FILTER KEAMANAN WAJIB: Abaikan tragedi/korban jiwa, politik panas, konflik SARA, dan doxxing.
+Keluarkan HANYA JSON murni valid tanpa markdown:
+{
+  "options": [
+    {
+      "label": "teks chip singkat maks 28 karakter",
+      "query": "topik utama",
+      "summary": "1 kalimat ringkas apa yang sedang dibahas",
+      "whyTrending": "1 kalimat kenapa ramai saat ini",
+      "angleHint": "1 kalimat sudut tulisan santai/relatable",
+      "category": "sehari-hari | hiburan | olahraga | kerja | hubungan | lainnya",
+      "safety": "safe | caution"
+    }
+  ]
+}`;
+
+  const candidateModels = getCandidateModels();
+  const signal = AbortSignal.timeout(20000);
+
+  for (const modelName of candidateModels) {
+    try {
+      const res = await fetch(`${env.xaiBaseUrl}/responses`, {
+        method: "POST",
+        signal,
+        headers: { Authorization: `Bearer ${env.xaiApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: modelName,
+          input: prompt,
+          tools: [{ type: "x_search" }],
+        }),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        output_text?: string;
+        output?: Array<{ content?: Array<{ text?: string }> }>;
+      };
+      const rawText =
+        json.output_text ||
+        json.output?.flatMap((o) => o.content || []).map((c) => c.text || "").join("\n") ||
+        "";
+      const match = rawText.match(/\{[\s\S]*\}/);
+      if (!match) continue;
+      const parsed = JSON.parse(match[0]) as { options?: unknown[] };
+      if (Array.isArray(parsed.options)) {
+        const options = normalizeTrendOptions(parsed.options, slotKey, "x_search", capturedAt);
+        if (options.length > 0) return { options, modelUsed: modelName };
+      }
+    } catch (err: any) {
+      if (err?.name === "TimeoutError" || err?.name === "AbortError") break;
+    }
+  }
+  return null;
+}
+
+/**
+ * Shared Live Trend Snapshot (slot 3 jam WIB, cached in platform_settings).
+ * Primary: X API v2 Trends + 1 Grok analysis call.
+ * Fallback: xAI Responses API with x_search.
+ */
+export async function getLiveTrendSnapshot(forceRefresh = false): Promise<TrendSnapshot | null> {
+  const { slotKey, expiresAt } = getWibTrendSlotKey();
+  const settingKey = `trends:id:${slotKey}`;
+
+  let cachedSnapshot: TrendSnapshot | null = null;
   try {
     const [cached] = await db.select().from(platformSettings).where(eq(platformSettings.key, settingKey)).limit(1);
     if (cached?.value) {
-      const parsed = JSON.parse(cached.value) as DailyTrendSnapshot;
-      if (Array.isArray(parsed.topics) && parsed.topics.length > 0) return parsed;
-    }
-  } catch (err) {
-    console.warn("[DailyTrends] Failed reading cached trend snapshot:", err);
-  }
-
-  if (!env.xaiApiKey) return null;
-  if (inFlightTrendFetch) return inFlightTrendFetch;
-
-  inFlightTrendFetch = (async (): Promise<DailyTrendSnapshot | null> => {
-    const candidateModels = getCandidateModels();
-    const signal = AbortSignal.timeout(12000);
-    for (const modelName of candidateModels) {
-      try {
-        const res = await fetch(`${env.xaiBaseUrl}/chat/completions`, {
-          method: "POST",
-          signal,
-          headers: { Authorization: `Bearer ${env.xaiApiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: modelName,
-            messages: [
-              { role: "system", content: "Anda adalah kurator topik obrolan X (Twitter) Indonesia. Berikan 3 topik obrolan sehari-hari yang aman, spesifik, relatable, dan memicu diskusi sehat. Tolak politik panas, gosip selebritas, SARA, dan topik yang rawan doxxing. Output WAJIB JSON murni." },
-              { role: "user", content: `Tanggal WIB: ${dateKey}. Keluarkan JSON murni: { "topics": ["topik 1", "topik 2", "topik 3"] }` },
-            ],
-            temperature: 0.7,
-            max_tokens: 250,
-            response_format: { type: "json_object" },
-          }),
-        });
-        if (!res.ok) continue;
-        const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const raw = json.choices?.[0]?.message?.content?.trim() || "";
-        const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-        const parsed = JSON.parse(cleaned) as { topics?: unknown };
-        if (Array.isArray(parsed.topics)) {
-          const topics = parsed.topics.map((t) => String(t || "").trim()).filter((t) => t.length >= 4).slice(0, 3);
-          if (topics.length > 0) {
-            const snapshot: DailyTrendSnapshot = { date: dateKey, topics, modelUsed: modelName };
-            try {
-              await db.insert(platformSettings).values({ key: settingKey, value: JSON.stringify(snapshot) }).onConflictDoNothing();
-            } catch (dbErr) {
-              console.warn("[DailyTrends] Failed saving snapshot:", dbErr);
-            }
-            return snapshot;
-          }
-        }
-      } catch (err: any) {
-        if (err?.name === "TimeoutError" || err?.name === "AbortError") break;
+      const parsed = JSON.parse(cached.value) as TrendSnapshot;
+      if (Array.isArray(parsed.options) && parsed.options.length > 0) {
+        cachedSnapshot = parsed;
       }
     }
-    return null;
+  } catch (err) {
+    console.warn("[LiveTrends] Failed reading cached snapshot:", err);
+  }
+
+  if (cachedSnapshot) {
+    if (!forceRefresh) return cachedSnapshot;
+    const ageMs = Date.now() - new Date(cachedSnapshot.capturedAt).getTime();
+    if (Number.isFinite(ageMs) && ageMs < TREND_REFRESH_COOLDOWN_MS) {
+      return cachedSnapshot;
+    }
+  }
+
+  if (!env.xaiApiKey) return cachedSnapshot;
+  if (inFlightTrendFetch) return inFlightTrendFetch;
+
+  inFlightTrendFetch = (async (): Promise<TrendSnapshot | null> => {
+    const capturedAt = new Date().toISOString();
+    let snapshot: TrendSnapshot | null = null;
+
+    // 1. Primary: X API v2 Trends Indonesia + 1 call Grok analysis
+    const rawTrends = await fetchRawXTrendsIndonesia();
+    if (rawTrends && rawTrends.length > 0) {
+      const analyzed = await analyzeXTrendsWithGrok(rawTrends, slotKey, capturedAt);
+      if (analyzed && analyzed.options.length > 0) {
+        snapshot = {
+          slot: slotKey,
+          woeid: INDONESIA_WOEID,
+          source: "x_trends",
+          degraded: false,
+          capturedAt,
+          expiresAt,
+          modelUsed: analyzed.modelUsed,
+          options: analyzed.options,
+        };
+      }
+    }
+
+    // 2. Fallback: xAI Responses API with live x_search
+    if (!snapshot) {
+      const fallback = await fetchTrendsViaGrokXSearch(slotKey, capturedAt);
+      if (fallback && fallback.options.length > 0) {
+        snapshot = {
+          slot: slotKey,
+          woeid: INDONESIA_WOEID,
+          source: "x_search",
+          degraded: true,
+          capturedAt,
+          expiresAt,
+          modelUsed: fallback.modelUsed,
+          options: fallback.options,
+        };
+      }
+    }
+
+    if (snapshot) {
+      try {
+        await db
+          .insert(platformSettings)
+          .values({ key: settingKey, value: JSON.stringify(snapshot) })
+          .onConflictDoUpdate({ target: platformSettings.key, set: { value: JSON.stringify(snapshot) } });
+      } catch (dbErr) {
+        console.warn("[LiveTrends] Failed saving snapshot:", dbErr);
+      }
+      return snapshot;
+    }
+
+    return cachedSnapshot;
   })();
 
   try {
@@ -342,7 +637,7 @@ export async function ensureCreatorPersona(senderId: string, forceRefresh = fals
 
 export async function callGrokForIdeas(
   persona: typeof creatorAiPersonas.$inferSelect,
-  options?: { focus?: string; dailyTrends?: string[] | null },
+  options?: { focus?: string; selectedTrend?: TrendOption | null; dailyTrends?: string[] | null },
 ): Promise<GrokIdeasResult> {
   if (!env.xaiApiKey) {
     throw new ApiError("INTERNAL_ERROR", {
@@ -351,7 +646,8 @@ export async function callGrokForIdeas(
   }
 
   const styleCard = (persona.styleCard as StyleCard | null) || null;
-  const focus = options?.focus?.trim() || "";
+  const selectedTrend = options?.selectedTrend || null;
+  const focus = options?.focus?.trim() || selectedTrend?.query || "";
   const dailyTrends = Array.isArray(options?.dailyTrends) ? options.dailyTrends.filter(Boolean) : [];
   const sampleTweets = Array.isArray(persona.sampleTweets) ? (persona.sampleTweets as string[]) : [];
 
@@ -370,7 +666,13 @@ export async function callGrokForIdeas(
 ${styleCard.negative_space.map((n) => `  - ${n}`).join("\n")}`
     : `Bio pengguna: ${persona.bio || "(tidak ada bio)"}`;
 
-  const topicInstruction = focus
+  const topicInstruction = selectedTrend
+    ? `TREN PILIHAN PENGGUNA (PRIORITAS #1): "${selectedTrend.query}".
+Konteks tren saat ini: ${selectedTrend.summary}
+Kenapa ramai: ${selectedTrend.whyTrending}
+Saran sudut menfess: ${selectedTrend.angleHint}
+Semua 3 angle WAJIB membahas tren ini dengan memanfaatkan konteks di atas secara natural. Set "trendDecision": "connect" dan "trendTitle": "${selectedTrend.label}".`
+    : focus
     ? `FOKUS TOPIK PILIHAN PENGGUNA (PRIORITAS #1): "${focus}". Semua 3 angle WAJIB membahas fokus topik ini dengan sudut pandang yang berbeda. Set "trendDecision": "focus" dan "trendTitle": "${focus}".`
     : dailyTrends.length > 0
       ? `KANDIDAT TREN HARI INI DI X INDONESIA: ${dailyTrends.map((t, i) => `${i + 1}) ${t}`).join(" | ")}. Gunakan salah satu tren HANYA jika benar-benar nyambung dengan gaya/niche pengguna (set "trendDecision": "connect"). Jika tidak nyambung, abaikan tren dan tulis draf murni on-niche (set "trendDecision": "on_niche").`
@@ -529,7 +831,7 @@ Keluarkan JSON murni dengan format PERSIS:
   });
 }
 
-export async function generateDailyContentIdeas(senderId: string, idempotencyKey: string, focus?: string) {
+export async function generateDailyContentIdeas(senderId: string, idempotencyKey: string, focus?: string, selectedTrendId?: string) {
   const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
   if (!sender) throw new ApiError("AUTH_INVALID");
 
@@ -602,10 +904,14 @@ export async function generateDailyContentIdeas(senderId: string, idempotencyKey
 
   try {
     const cleanFocus = focus?.trim() || undefined;
-    const trendSnapshot = cleanFocus ? null : await getSharedDailyTrendSnapshot();
+    const trendSnapshot = !cleanFocus || selectedTrendId ? await getLiveTrendSnapshot(false) : null;
+    const selectedTrend = selectedTrendId && trendSnapshot
+      ? trendSnapshot.options.find((o) => o.id === selectedTrendId) ?? null
+      : null;
     const { angles, trendGate, generationSource, modelUsed } = await callGrokForIdeas(persona, {
       focus: cleanFocus,
-      dailyTrends: trendSnapshot?.topics ?? null,
+      selectedTrend,
+      dailyTrends: trendSnapshot?.options.map((o) => o.label) ?? null,
     });
 
     await db
