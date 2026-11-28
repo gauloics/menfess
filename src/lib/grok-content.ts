@@ -48,6 +48,7 @@ export interface GrokIdeasResult {
 
 export type TrendSafety = "safe" | "caution" | "avoid";
 export type TrendSource = "x_trends" | "x_search";
+export type TrendMode = "auto" | "x_trends" | "x_search";
 
 export interface TrendOption {
   id: string;
@@ -83,7 +84,7 @@ const DEFAULT_BANNED_OPENERS = [
   "Thread ini akan membahas",
 ];
 
-let inFlightTrendFetch: Promise<TrendSnapshot | null> | null = null;
+const inFlightTrendFetch = new Map<string, Promise<TrendSnapshot | null>>();
 const INDONESIA_WOEID = 23424846;
 const TREND_REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
 
@@ -488,93 +489,113 @@ Keluarkan HANYA JSON murni valid tanpa markdown:
  * Primary: X API v2 Trends + 1 Grok analysis call.
  * Fallback: xAI Responses API with x_search.
  */
-export async function getLiveTrendSnapshot(forceRefresh = false): Promise<TrendSnapshot | null> {
+export async function getLiveTrendSnapshot(
+  forceRefresh = false,
+  mode: TrendMode = "auto",
+): Promise<TrendSnapshot | null> {
   const { slotKey, expiresAt } = getWibTrendSlotKey();
-  const settingKey = `trends:id:${slotKey}`;
 
-  let cachedSnapshot: TrendSnapshot | null = null;
-  try {
-    const [cached] = await db.select().from(platformSettings).where(eq(platformSettings.key, settingKey)).limit(1);
-    if (cached?.value) {
-      const parsed = JSON.parse(cached.value) as TrendSnapshot;
-      if (Array.isArray(parsed.options) && parsed.options.length > 0) {
-        cachedSnapshot = parsed;
+  const readCached = async (sourceKey: TrendSource): Promise<TrendSnapshot | null> => {
+    const settingKey = `trends:id:${slotKey}:${sourceKey}`;
+    try {
+      const [cached] = await db.select().from(platformSettings).where(eq(platformSettings.key, settingKey)).limit(1);
+      if (cached?.value) {
+        const parsed = JSON.parse(cached.value) as TrendSnapshot;
+        if (Array.isArray(parsed.options) && parsed.options.length > 0) return parsed;
+      }
+    } catch (err) {
+      console.warn(`[LiveTrends] Failed reading cached ${sourceKey} snapshot:`, err);
+    }
+    return null;
+  };
+
+  const saveCached = async (sourceKey: TrendSource, snapshot: TrendSnapshot) => {
+    const settingKey = `trends:id:${slotKey}:${sourceKey}`;
+    try {
+      await db
+        .insert(platformSettings)
+        .values({ key: settingKey, value: JSON.stringify(snapshot) })
+        .onConflictDoUpdate({ target: platformSettings.key, set: { value: JSON.stringify(snapshot) } });
+    } catch (dbErr) {
+      console.warn(`[LiveTrends] Failed saving ${sourceKey} snapshot:`, dbErr);
+    }
+  };
+
+  const fetchForSource = async (sourceKey: TrendSource): Promise<TrendSnapshot | null> => {
+    const cachedSnapshot = await readCached(sourceKey);
+    if (cachedSnapshot) {
+      if (!forceRefresh) return cachedSnapshot;
+      const ageMs = Date.now() - new Date(cachedSnapshot.capturedAt).getTime();
+      if (Number.isFinite(ageMs) && ageMs < TREND_REFRESH_COOLDOWN_MS) {
+        return cachedSnapshot;
       }
     }
-  } catch (err) {
-    console.warn("[LiveTrends] Failed reading cached snapshot:", err);
-  }
 
-  if (cachedSnapshot) {
-    if (!forceRefresh) return cachedSnapshot;
-    const ageMs = Date.now() - new Date(cachedSnapshot.capturedAt).getTime();
-    if (Number.isFinite(ageMs) && ageMs < TREND_REFRESH_COOLDOWN_MS) {
+    if (!env.xaiApiKey) return cachedSnapshot;
+
+    const lockKey = `${slotKey}:${sourceKey}`;
+    const existingFlight = inFlightTrendFetch.get(lockKey);
+    if (existingFlight) return existingFlight;
+
+    const flight = (async (): Promise<TrendSnapshot | null> => {
+      const capturedAt = new Date().toISOString();
+      let snapshot: TrendSnapshot | null = null;
+
+      if (sourceKey === "x_trends") {
+        const rawTrends = await fetchRawXTrendsIndonesia();
+        if (rawTrends && rawTrends.length > 0) {
+          const analyzed = await analyzeXTrendsWithGrok(rawTrends, slotKey, capturedAt);
+          if (analyzed && analyzed.options.length > 0) {
+            snapshot = {
+              slot: slotKey,
+              woeid: INDONESIA_WOEID,
+              source: "x_trends",
+              degraded: false,
+              capturedAt,
+              expiresAt,
+              modelUsed: analyzed.modelUsed,
+              options: analyzed.options,
+            };
+          }
+        }
+      } else {
+        const searchRes = await fetchTrendsViaGrokXSearch(slotKey, capturedAt);
+        if (searchRes && searchRes.options.length > 0) {
+          snapshot = {
+            slot: slotKey,
+            woeid: INDONESIA_WOEID,
+            source: "x_search",
+            degraded: mode === "auto",
+            capturedAt,
+            expiresAt,
+            modelUsed: searchRes.modelUsed,
+            options: searchRes.options,
+          };
+        }
+      }
+
+      if (snapshot) {
+        await saveCached(sourceKey, snapshot);
+        return snapshot;
+      }
       return cachedSnapshot;
+    })();
+
+    inFlightTrendFetch.set(lockKey, flight);
+    try {
+      return await flight;
+    } finally {
+      inFlightTrendFetch.delete(lockKey);
     }
-  }
+  };
 
-  if (!env.xaiApiKey) return cachedSnapshot;
-  if (inFlightTrendFetch) return inFlightTrendFetch;
+  if (mode === "x_trends") return fetchForSource("x_trends");
+  if (mode === "x_search") return fetchForSource("x_search");
 
-  inFlightTrendFetch = (async (): Promise<TrendSnapshot | null> => {
-    const capturedAt = new Date().toISOString();
-    let snapshot: TrendSnapshot | null = null;
-
-    // 1. Primary: X API v2 Trends Indonesia + 1 call Grok analysis
-    const rawTrends = await fetchRawXTrendsIndonesia();
-    if (rawTrends && rawTrends.length > 0) {
-      const analyzed = await analyzeXTrendsWithGrok(rawTrends, slotKey, capturedAt);
-      if (analyzed && analyzed.options.length > 0) {
-        snapshot = {
-          slot: slotKey,
-          woeid: INDONESIA_WOEID,
-          source: "x_trends",
-          degraded: false,
-          capturedAt,
-          expiresAt,
-          modelUsed: analyzed.modelUsed,
-          options: analyzed.options,
-        };
-      }
-    }
-
-    // 2. Fallback: xAI Responses API with live x_search
-    if (!snapshot) {
-      const fallback = await fetchTrendsViaGrokXSearch(slotKey, capturedAt);
-      if (fallback && fallback.options.length > 0) {
-        snapshot = {
-          slot: slotKey,
-          woeid: INDONESIA_WOEID,
-          source: "x_search",
-          degraded: true,
-          capturedAt,
-          expiresAt,
-          modelUsed: fallback.modelUsed,
-          options: fallback.options,
-        };
-      }
-    }
-
-    if (snapshot) {
-      try {
-        await db
-          .insert(platformSettings)
-          .values({ key: settingKey, value: JSON.stringify(snapshot) })
-          .onConflictDoUpdate({ target: platformSettings.key, set: { value: JSON.stringify(snapshot) } });
-      } catch (dbErr) {
-        console.warn("[LiveTrends] Failed saving snapshot:", dbErr);
-      }
-      return snapshot;
-    }
-
-    return cachedSnapshot;
-  })();
-
-  try {
-    return await inFlightTrendFetch;
-  } finally {
-    inFlightTrendFetch = null;
-  }
+  // mode === "auto": try official x_trends first, fallback to x_search
+  const primary = await fetchForSource("x_trends");
+  if (primary && primary.options.length > 0) return primary;
+  return fetchForSource("x_search");
 }
 
 export async function ensureCreatorPersona(senderId: string, forceRefresh = false) {
@@ -831,7 +852,7 @@ Keluarkan JSON murni dengan format PERSIS:
   });
 }
 
-export async function generateDailyContentIdeas(senderId: string, idempotencyKey: string, focus?: string, selectedTrendId?: string) {
+export async function generateDailyContentIdeas(senderId: string, idempotencyKey: string, focus?: string, selectedTrendId?: string, trendMode: TrendMode = "auto") {
   const [sender] = await db.select().from(senders).where(eq(senders.id, senderId)).limit(1);
   if (!sender) throw new ApiError("AUTH_INVALID");
 
@@ -904,7 +925,7 @@ export async function generateDailyContentIdeas(senderId: string, idempotencyKey
 
   try {
     const cleanFocus = focus?.trim() || undefined;
-    const trendSnapshot = !cleanFocus || selectedTrendId ? await getLiveTrendSnapshot(false) : null;
+    const trendSnapshot = !cleanFocus || selectedTrendId ? await getLiveTrendSnapshot(false, trendMode) : null;
     const selectedTrend = selectedTrendId && trendSnapshot
       ? trendSnapshot.options.find((o) => o.id === selectedTrendId) ?? null
       : null;

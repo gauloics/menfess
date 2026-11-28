@@ -1273,6 +1273,7 @@
   let aiLatestIdeas = null;
   let aiTrendSnapshot = null;
   let aiSelectedTrendId = null;
+  let aiTrendMode = "x_trends";
 
   function formatMinutesAgo(isoStr) {
     if (!isoStr) return "";
@@ -1312,22 +1313,34 @@
     });
   }
 
+  function updateTrendModeButtons() {
+    document.querySelectorAll(".ai-trend-mode-btn").forEach((btn) => {
+      const isActive = btn.getAttribute("data-trend-mode") === aiTrendMode;
+      btn.style.background = isActive ? "rgba(56, 189, 248, 0.22)" : "transparent";
+      btn.style.color = isActive ? "#38bdf8" : "var(--muted)";
+    });
+  }
+
   function renderAiTrends(snapshot) {
     const section = document.getElementById("ai-trends-section");
-    const sourceLabel = document.getElementById("ai-trends-source-label");
     const updatedAt = document.getElementById("ai-trends-updated-at");
     const chipsContainer = document.getElementById("ai-trends-chips");
     if (!section || !chipsContainer) return;
 
+    section.hidden = false;
+    updateTrendModeButtons();
+
     if (!snapshot || !Array.isArray(snapshot.options) || snapshot.options.length === 0) {
-      section.hidden = true;
+      aiTrendSnapshot = null;
+      if (updatedAt) updatedAt.textContent = "";
+      const emptyMsg = aiTrendMode === "x_trends"
+        ? "Daftar tren resmi X sedang tidak tersedia — klik tab '💬 Ramai Dibicarakan' atau ketik topik manual."
+        : "Topik ramai dibicarakan sedang tidak tersedia — klik tab '🔥 Tren di X' atau ketik topik manual.";
+      chipsContainer.innerHTML = `<span class="meta" style="font-size: 0.76rem;">${emptyMsg}</span>`;
       return;
     }
 
     aiTrendSnapshot = snapshot;
-    if (sourceLabel) {
-      sourceLabel.textContent = snapshot.degraded ? "💬 Sedang ramai dibicarakan" : "🔥 Sedang tren di X";
-    }
     if (updatedAt) {
       updatedAt.textContent = formatMinutesAgo(snapshot.capturedAt);
     }
@@ -1357,18 +1370,28 @@
     });
 
     updateTrendChipsActiveState();
-    section.hidden = false;
   }
 
-  async function loadAiTrends(forceRefresh = false) {
+  async function loadAiTrends(forceRefresh = false, mode = aiTrendMode) {
+    const chipsContainer = document.getElementById("ai-trends-chips");
+    const section = document.getElementById("ai-trends-section");
+    if (section) section.hidden = false;
+    updateTrendModeButtons();
+    if (chipsContainer) {
+      chipsContainer.innerHTML = '<span class="meta" style="font-size: 0.76rem;">Memuat opsi topik…</span>';
+    }
     try {
-      const url = forceRefresh ? "/v1/analytics/ai-content/trends?refresh=1" : "/v1/analytics/ai-content/trends";
-      const { res, data } = await api(url);
-      if (res.ok && data.ok && data.snapshot) {
-        renderAiTrends(data.snapshot);
+      const params = new URLSearchParams({ mode });
+      if (forceRefresh) params.set("refresh", "1");
+      const { res, data } = await api(`/v1/analytics/ai-content/trends?${params.toString()}`);
+      if (res.ok && data.ok) {
+        renderAiTrends(data.snapshot || null);
+      } else {
+        renderAiTrends(null);
       }
     } catch (err) {
       console.warn("Failed to load live AI trends:", err);
+      renderAiTrends(null);
     }
   }
 
@@ -1507,6 +1530,17 @@
     });
   }
 
+  document.querySelectorAll(".ai-trend-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.getAttribute("data-trend-mode");
+      if (!nextMode || nextMode === aiTrendMode) return;
+      aiTrendMode = nextMode;
+      aiSelectedTrendId = null;
+      renderAiTrendPreview(null);
+      loadAiTrends(false, aiTrendMode);
+    });
+  });
+
   const aiRefreshTrendsBtn = document.getElementById("ai-refresh-trends-btn");
   if (aiRefreshTrendsBtn) {
     aiRefreshTrendsBtn.addEventListener("click", async () => {
@@ -1514,7 +1548,7 @@
       const orig = aiRefreshTrendsBtn.textContent;
       aiRefreshTrendsBtn.textContent = "Memuat…";
       try {
-        await loadAiTrends(true);
+        await loadAiTrends(true, aiTrendMode);
       } finally {
         aiRefreshTrendsBtn.disabled = false;
         aiRefreshTrendsBtn.textContent = orig;
@@ -1537,7 +1571,10 @@
         const focus = focusInput ? focusInput.value.trim() : "";
         const payload = { idempotencyKey: crypto.randomUUID() };
         if (focus) payload.focus = focus;
-        if (aiSelectedTrendId) payload.selectedTrendId = aiSelectedTrendId;
+        if (aiSelectedTrendId) {
+          payload.selectedTrendId = aiSelectedTrendId;
+          payload.trendMode = aiTrendMode;
+        }
 
         const { res, data } = await api("/v1/analytics/ai-content/generate", {
           method: "POST",

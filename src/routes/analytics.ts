@@ -472,8 +472,10 @@ analytics.get("/ai-content/trends", requireSender, async (c) => {
   await requireTemporaryAdminSender(actor.senderId); // [TEMPORARY_ADMIN_GATE]
 
   const forceRefresh = c.req.query("refresh") === "1";
-  const snapshot = await getLiveTrendSnapshot(forceRefresh);
-  return c.json({ ok: true, snapshot });
+  const rawMode = c.req.query("mode");
+  const mode = rawMode === "x_trends" || rawMode === "x_search" ? rawMode : "auto";
+  const snapshot = await getLiveTrendSnapshot(forceRefresh, mode);
+  return c.json({ ok: true, mode, snapshot });
 });
 
 analytics.post("/ai-content/generate", requireSender, async (c) => {
@@ -485,11 +487,18 @@ analytics.post("/ai-content/generate", requireSender, async (c) => {
     idempotencyKey: z.string().optional(),
     focus: z.string().trim().max(140).optional(),
     selectedTrendId: z.string().trim().max(64).optional(),
+    trendMode: z.enum(["auto", "x_trends", "x_search"]).optional(),
   });
   const body = schema.parse(await c.req.json().catch(() => ({})));
   const idempotencyKey = body.idempotencyKey || crypto.randomUUID();
 
-  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey, body.focus, body.selectedTrendId);
+  const result = await generateDailyContentIdeas(
+    actor.senderId,
+    idempotencyKey,
+    body.focus,
+    body.selectedTrendId,
+    body.trendMode,
+  );
   return c.json(result);
 });
 
