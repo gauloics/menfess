@@ -1599,7 +1599,20 @@
       if (detectedLang || tweetCtx) {
         if (langEl) langEl.textContent = detectedLang ? `🌐 Bahasa: ${detectedLang}` : "🌐 Bahasa terdeteksi otomatis";
         if (ctxEl) ctxEl.textContent = tweetCtx ? `🧠 Konteks: ${tweetCtx}` : "";
-        if (srcEl) srcEl.hidden = evalSrc !== "fallback";
+        const modelUsed = result.modelUsed || (result.breakdown && result.breakdown.modelUsed);
+        if (srcEl) {
+          if (evalSrc === "fallback") {
+            srcEl.textContent = "Riwayat Mode Lokal (v1/lama)";
+            srcEl.hidden = false;
+          } else if (modelUsed) {
+            srcEl.textContent = `Grok • ${modelUsed}`;
+            srcEl.style.background = "rgba(52, 211, 153, 0.14)";
+            srcEl.style.color = "#34d399";
+            srcEl.hidden = false;
+          } else {
+            srcEl.hidden = true;
+          }
+        }
         ctxBar.hidden = false;
       } else {
         ctxBar.hidden = true;
