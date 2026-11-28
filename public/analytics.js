@@ -1822,6 +1822,54 @@
     });
   }
 
+  async function openXComposerIntent(rawText, triggerBtn) {
+    const trimmed = (rawText || "").trim();
+    if (!trimmed) {
+      alert("Belum ada teks draf untuk diposting ke X.");
+      return;
+    }
+    const tweets = countDraftTweets(trimmed);
+    const firstTweet = tweets[0] || trimmed;
+    const intentUrl = `https://x.com/intent/post?text=${encodeURIComponent(firstTweet)}`;
+    window.open(intentUrl, "_blank", "noopener,noreferrer");
+
+    if (tweets.length > 1) {
+      const restText = tweets.slice(1).join("\n\n---\n\n");
+      try {
+        await navigator.clipboard.writeText(restText);
+        if (triggerBtn) {
+          const orig = triggerBtn.textContent;
+          triggerBtn.textContent = `✅ #1 dibuka, #2-${tweets.length} disalin`;
+          setTimeout(() => {
+            triggerBtn.textContent = orig;
+          }, 2600);
+        }
+      } catch {
+        alert(`Tweet #1 dibuka di X. Silakan salin manual Tweet #2 sampai #${tweets.length} untuk balasan thread.`);
+      }
+    }
+  }
+
+  const postDraftBtn = document.getElementById("reach-post-draft-btn");
+  if (postDraftBtn) {
+    postDraftBtn.addEventListener("click", () => {
+      const text = saveabilityInput ? saveabilityInput.value.trim() : "";
+      if (!text && saveabilityInput) saveabilityInput.focus();
+      openXComposerIntent(text, postDraftBtn);
+    });
+  }
+
+  const postRewriteBtn = document.getElementById("reach-post-rewrite-btn");
+  if (postRewriteBtn) {
+    postRewriteBtn.addEventListener("click", () => {
+      const text =
+        activeRewriteMode === "conversation"
+          ? currentReachRewrites.conversation
+          : currentReachRewrites.reach;
+      openXComposerIntent(text, postRewriteBtn);
+    });
+  }
+
   const saveabilityBtn = document.getElementById("saveability-audit-btn");
   if (saveabilityBtn) {
     saveabilityBtn.addEventListener("click", async () => {
