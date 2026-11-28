@@ -1313,6 +1313,9 @@
         <div style="font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; color: var(--text); background: rgba(0,0,0,0.15); padding: 0.65rem 0.8rem; border-radius: var(--radius-sm); border-left: 3px solid ${theme.color};">
           ${escapeHtml(item.tweetText || '')}
         </div>
+        ${item.hook ? `<div style="font-size: 0.78rem; color: var(--text);"><strong>🪝 Hook:</strong> ${escapeHtml(item.hook)}</div>` : ""}
+        ${item.replyBait ? `<div style="font-size: 0.78rem; color: var(--text);"><strong>💬 Pancingan Reply:</strong> ${escapeHtml(item.replyBait)}</div>` : ""}
+        ${item.whyItFits ? `<div style="font-size: 0.75rem; color: var(--muted);">✨ ${escapeHtml(item.whyItFits)}</div>` : ""}
         <div style="font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 0.3rem;">
           <span>🔥 <em>${escapeHtml(item.trendContext || '')}</em></span>
         </div>
@@ -1400,14 +1403,25 @@
       if (container) container.hidden = true;
 
       try {
+        const focusInput = document.getElementById("ai-focus-input");
+        const focus = focusInput ? focusInput.value.trim() : "";
+        const payload = { idempotencyKey: crypto.randomUUID() };
+        if (focus) payload.focus = focus;
+
         const { res, data } = await api("/v1/analytics/ai-content/generate", {
           method: "POST",
-          body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify(payload),
         });
 
         if (!res.ok || !data.ok) {
-          alert(data?.message || "Gagal menghasilkan ide konten. Silakan coba sesaat lagi.");
+          alert(data?.message || "Gagal menghasilkan ide konten dari Grok AI. Poin dan kuota harian Anda tidak dipotong.");
           return;
+        }
+
+        const modelBadge = document.getElementById("ai-model-badge");
+        if (modelBadge && data.modelUsed) {
+          modelBadge.textContent = `Grok AI · ${data.modelUsed}`;
+          modelBadge.hidden = false;
         }
 
         renderAiIdeas(data.angles);

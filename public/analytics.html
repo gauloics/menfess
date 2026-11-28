@@ -1197,6 +1197,7 @@
               <h3 style="margin: 0; font-size: 1.05rem;">💡 Ide Konten Harian (Grok AI)</h3>
               <span id="ai-beta-badge" style="font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">Beta</span>
               <span id="ai-persona-badge" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);">Memeriksa persona…</span>
+              <span id="ai-model-badge" style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(52, 211, 153, 0.12); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3);" hidden>Grok AI</span>
             </div>
             <p class="meta" style="margin: 0.25rem 0 0;">
               Analisis otomatis gaya tweet Anda dikombinasikan dengan topik tren lokal di X hari ini.
@@ -1218,6 +1219,12 @@
           <button type="button" class="btn-ghost btn-sm" id="ai-refresh-persona-btn" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-pill);" title="Perbarui gaya dari tweet terbaru (Biaya 11 poin)">
             🔄 Refresh Gaya (11 Poin)
           </button>
+        </div>
+
+        <!-- Optional Topic Focus Input -->
+        <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem;">
+          <label for="ai-focus-input" class="meta" style="font-size: 0.76rem; font-weight: 600;">🎯 Fokus / Topik Hari Ini (opsional):</label>
+          <input type="text" id="ai-focus-input" maxlength="140" placeholder="Contoh: kerja remote, ngopi sore, tugas kuliah… (kosongkan untuk otomatis)" style="width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.85rem; box-sizing: border-box;" />
         </div>
 
         <!-- Generated Ideas Result Container -->

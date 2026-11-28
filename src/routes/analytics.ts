@@ -473,11 +473,12 @@ analytics.post("/ai-content/generate", requireSender, async (c) => {
 
   const schema = z.object({
     idempotencyKey: z.string().optional(),
+    focus: z.string().trim().max(140).optional(),
   });
   const body = schema.parse(await c.req.json().catch(() => ({})));
   const idempotencyKey = body.idempotencyKey || crypto.randomUUID();
 
-  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey);
+  const result = await generateDailyContentIdeas(actor.senderId, idempotencyKey, body.focus);
   return c.json(result);
 });
 
