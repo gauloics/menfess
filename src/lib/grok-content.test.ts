@@ -177,7 +177,7 @@ test("getWibTrendSlotKey computes 3-hour WIB slot keys accurately", () => {
   assert.equal(res.expiresAt, "2026-11-28T11:00:00.000Z"); // 18:00 WIB
 });
 
-test("analyzeXTrendsWithGrok filters out avoid safety items and keeps safe options", async () => {
+test("analyzeXTrendsWithGrok requires x_search evidence and drops tragedy/unverified items like Celsi", async () => {
   const prevKey = env.xaiApiKey;
   const origFetch = globalThis.fetch;
   env.xaiApiKey = "test-key-valid";
@@ -185,47 +185,69 @@ test("analyzeXTrendsWithGrok filters out avoid safety items and keeps safe optio
   globalThis.fetch = (async () =>
     new Response(
       JSON.stringify({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                options: [
-                  {
-                    label: "Kopi Susu Gula Aren",
-                    query: "Kopi Susu Gula Aren",
-                    summary: "Warga X lagi debat takaran es di kopi susu.",
-                    whyTrending: "Banyak utas viral soal kopi susu terlalu banyak es.",
-                    angleHint: "Curhat pesan less ice tapi gelas tetap setengah.",
-                    category: "sehari-hari",
-                    safety: "safe",
-                  },
-                  {
-                    label: "Topik Berbahaya",
-                    query: "Topik Berbahaya",
-                    summary: "Tragedi sensitif.",
-                    whyTrending: "Berita duka.",
-                    angleHint: "Jangan bahas.",
-                    category: "lainnya",
-                    safety: "avoid",
-                  },
-                ],
-              }),
+        output: [{ type: "x_search_call", id: "xs_1" }],
+        output_text: JSON.stringify({
+          options: [
+            {
+              label: "Kopi Susu Gula Aren",
+              query: "Kopi Susu Gula Aren",
+              entityType: "food",
+              summary: "Warga X lagi debat takaran es di kopi susu gula aren.",
+              whyTrending: "Banyak utas viral soal kopi susu terlalu banyak es.",
+              angleHint: "Curhat pesan less ice tapi gelas tetap setengah.",
+              category: "sehari-hari",
+              safety: "safe",
+              contextVerified: true,
+              sensitiveFlags: [],
+              evidence: ["Utas viral soal takaran es kopi susu di X Indonesia"],
             },
-          },
-        ],
+            {
+              label: "Celsi",
+              query: "Celsi",
+              entityType: "other",
+              summary: "Kasus perundungan yang menyebabkan korban meninggal.",
+              whyTrending: "Warga X menuntut keadilan.",
+              angleHint: "Jangan dijadikan konten.",
+              category: "tragedy",
+              safety: "avoid",
+              contextVerified: true,
+              sensitiveFlags: ["TRAGEDY_DEATH", "BULLYING_HARASSMENT"],
+              evidence: ["Berita duka kasus perundungan"],
+            },
+            {
+              label: "Kata Ambigu",
+              query: "Kata Ambigu",
+              entityType: "other",
+              summary: "Tidak jelas.",
+              whyTrending: "Tidak jelas.",
+              angleHint: "Tidak jelas.",
+              category: "lainnya",
+              safety: "safe",
+              contextVerified: false,
+              sensitiveFlags: [],
+              evidence: [],
+            },
+          ],
+        }),
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     )) as typeof fetch;
 
   try {
     const res = await analyzeXTrendsWithGrok(
-      [{ trend_name: "Kopi Susu Gula Aren", tweet_count: 14500 }],
+      [
+        { trend_name: "Kopi Susu Gula Aren", tweet_count: 14500 },
+        { trend_name: "Celsi", tweet_count: 52000 },
+      ],
       "2026-11-28:5",
       "2026-11-28T08:30:00.000Z",
     );
     assert.ok(res);
     assert.equal(res.options.length, 1);
     assert.equal(res.options[0].label, "Kopi Susu Gula Aren");
+    assert.equal(res.options[0].entityType, "food");
+    assert.equal(res.options[0].contextVerified, true);
+    assert.equal(res.options[0].eligibleForIdeas, true);
     assert.equal(res.options[0].volume, 14500);
     assert.equal(res.options[0].source, "x_trends");
   } finally {
@@ -234,7 +256,7 @@ test("analyzeXTrendsWithGrok filters out avoid safety items and keeps safe optio
   }
 });
 
-test("fetchTrendsViaGrokXSearch parses xAI Responses API output", async () => {
+test("analyzeXTrendsWithGrok rejects ungrounded response without x_search tool evidence", async () => {
   const prevKey = env.xaiApiKey;
   const origFetch = globalThis.fetch;
   env.xaiApiKey = "test-key-valid";
@@ -242,16 +264,64 @@ test("fetchTrendsViaGrokXSearch parses xAI Responses API output", async () => {
   globalThis.fetch = (async () =>
     new Response(
       JSON.stringify({
+        output: [{ type: "message" }],
+        output_text: JSON.stringify({
+          options: [
+            {
+              label: "Kopi Susu",
+              query: "Kopi Susu",
+              entityType: "food",
+              summary: "Tebakan tanpa search.",
+              whyTrending: "Tebakan.",
+              angleHint: "Tebakan.",
+              category: "sehari-hari",
+              safety: "safe",
+              contextVerified: true,
+              sensitiveFlags: [],
+              evidence: ["Klaim palsu"],
+            },
+          ],
+        }),
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch;
+
+  try {
+    const res = await analyzeXTrendsWithGrok(
+      [{ trend_name: "Kopi Susu", tweet_count: 5000 }],
+      "2026-11-28:5",
+      "2026-11-28T08:30:00.000Z",
+    );
+    assert.equal(res, null);
+  } finally {
+    env.xaiApiKey = prevKey;
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("fetchTrendsViaGrokXSearch parses grounded xAI Responses API output", async () => {
+  const prevKey = env.xaiApiKey;
+  const origFetch = globalThis.fetch;
+  env.xaiApiKey = "test-key-valid";
+
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        output: [{ type: "x_search_call", id: "xs_2" }],
         output_text: JSON.stringify({
           options: [
             {
               label: "Hujan Sore Jakarta",
               query: "Hujan Sore Jakarta",
+              entityType: "other",
               summary: "Hujan deras bikin macet jam pulang kantor.",
               whyTrending: "Banyak pekerja curhat kehujanan di jalan.",
               angleHint: "Bandingkan ekspektasi pulang cepat vs realitas macet.",
               category: "sehari-hari",
               safety: "safe",
+              contextVerified: true,
+              sensitiveFlags: [],
+              evidence: ["Ramai laporan hujan deras & macet sore di Jakarta"],
             },
           ],
         }),
@@ -265,6 +335,7 @@ test("fetchTrendsViaGrokXSearch parses xAI Responses API output", async () => {
     assert.equal(res.options.length, 1);
     assert.equal(res.options[0].source, "x_search");
     assert.equal(res.options[0].label, "Hujan Sore Jakarta");
+    assert.equal(res.options[0].contextVerified, true);
   } finally {
     env.xaiApiKey = prevKey;
     globalThis.fetch = origFetch;
