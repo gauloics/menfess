@@ -1484,13 +1484,20 @@
     }
   }
 
-  function renderMetricBarRow(label, value, color, suffix = "/100") {
+  function renderMetricBarRow(label, value, color, delta = null, invertDeltaColor = false, suffix = "/100") {
     const safeVal = Math.min(100, Math.max(0, Number(value) || 0));
+    let deltaHtml = "";
+    if (typeof delta === "number" && delta !== 0) {
+      const isGood = invertDeltaColor ? delta < 0 : delta > 0;
+      const dColor = isGood ? "#34d399" : "#f87171";
+      const sign = delta > 0 ? "+" : "";
+      deltaHtml = ` <span style="color: ${dColor}; font-size: 0.7rem; font-weight: 700;">(${sign}${delta})</span>`;
+    }
     return `
       <div>
         <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.2rem;">
           <span>${label}</span>
-          <span style="font-weight: 600;">${safeVal}${suffix}</span>
+          <span style="font-weight: 600;">${safeVal}${suffix}${deltaHtml}</span>
         </div>
         <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
           <div style="height: 100%; width: ${safeVal}%; background: ${color}; transition: width 0.45s;"></div>
@@ -1572,12 +1579,13 @@
       const m = result.metrics || (result.breakdown && result.breakdown.metrics);
       if (m) {
         const pColor = m.penaltyRisk >= 50 ? "#f87171" : m.penaltyRisk >= 30 ? "#fbbf24" : "#34d399";
+        const md = result.metricsDelta || (result.breakdown && result.breakdown.metricsDelta) || {};
         barsBox.innerHTML =
-          renderMetricBarRow("⚡ Stop Power (Kekuatan 1–2 Baris Awal)", m.stopPower, "#38bdf8") +
-          renderMetricBarRow("🧲 Hold Power (Dwell Time / Alasan Baca)", m.holdPower, "#a855f7") +
-          renderMetricBarRow("💬 Reply Gravity (Pemicu Diskusi Organik)", m.replyGravity, "#34d399") +
-          renderMetricBarRow("🔖 Save & Share Worth (Bookmark / Quote)", m.saveShareWorth, "#f59e0b") +
-          renderMetricBarRow("🛡️ Penalty Risk (Makin Rendah Makin Aman)", m.penaltyRisk, pColor);
+          renderMetricBarRow("⚡ Stop Power (Kekuatan 1–2 Baris Awal)", m.stopPower, "#38bdf8", md.stopPower) +
+          renderMetricBarRow("🧲 Hold Power (Dwell Time / Alasan Baca)", m.holdPower, "#a855f7", md.holdPower) +
+          renderMetricBarRow("💬 Reply Gravity (Pemicu Diskusi Organik)", m.replyGravity, "#34d399", md.replyGravity) +
+          renderMetricBarRow("🔖 Save & Share Worth (Bookmark / Quote)", m.saveShareWorth, "#f59e0b", md.saveShareWorth) +
+          renderMetricBarRow("🛡️ Penalty Risk (Makin Rendah Makin Aman)", m.penaltyRisk, pColor, md.penaltyRisk, true);
       } else {
         const bd = result.breakdown || { utility: 0, specificity: 0, evergreen: 0 };
         barsBox.innerHTML =
