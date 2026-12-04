@@ -1,0 +1,30 @@
+---
+description: Base menfess vs Tools akun X are separate products. Never mix them.
+alwaysApply: true
+---
+
+# Dua domain produk (jangan dicampur)
+
+Menfess punya **dua produk terpisah**. Hanya berbagi akun login X, kredit/poin, dan session. **Tidak berbagi base, slug, antrian posting, filter, atau admin base.**
+
+## 1. Base = kirim confess/menfess
+
+- User memilih **base** (akun X tujuan) lalu mengirim pesan anonim.
+- File inti: `src/routes/public.ts`, `src/lib/compose.ts`, `src/lib/filter.ts`, `src/worker.ts`, `public/index.html`, `public/app.js`, admin base.
+- Rute: `/dashboard`, `/b/:slug`. API: `/v1/bases`, submissions.
+- Jangan taruh fitur tools di sini, dan jangan minta `baseId`/`slug` untuk tools.
+
+## 2. Tools = fitur tambahan untuk akun X user
+
+- Unfollow Tracker, visibilitas, ide konten Grok, Post Reach Coach, notifikasi unfollow.
+- Melayani **akun X pengirim itu sendiri**, bukan tweet base.
+- File inti: `src/routes/analytics.ts`, `src/lib/grok-content.ts`, `src/lib/saveability-coach.ts`, `src/lib/creator-analytics.ts`, `src/lib/x-visibility.ts`, `public/analytics.html`, `public/analytics.js`.
+- Rute: `/profil`, `/tools`. API: `/v1/analytics/*`.
+- Identitas: `resolveCreatorXSender` (kredensial X user). **Bukan** `bases.id` / handle base.
+
+## Aturan saat coding
+
+- Tools **tidak** butuh base aktif, listed, follow-base, prefix/suffix, atau filter menfess.
+- Jangan reuse error/kuota menfess (`MUST_FOLLOW`, `FILTER_*`, `BASE_*`) untuk tools.
+- Kredit = kirim menfess. Poin Tools = fitur akun X. Bonus poin dari menfess hanyalah **jembatan saldo**, bukan ketergantungan fitur.
+- Copy UI: sebut "akun X Anda" / "Tools X", jangan "base" / "menfess" kecuali menjelaskan pemisahan.

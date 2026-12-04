@@ -614,7 +614,12 @@ auth.post("/me/detach/instant", requireSender, async (c) => {
       senderId: actor.senderId,
       expiresAt: new Date(Date.now() + 15 * 60_000),
     });
-    const url = authorizeUrl(state, pkce.challenge, ADMIN_SCOPES, true);
+    const url = authorizeUrl({
+      state,
+      challenge: pkce.challenge,
+      scopes: ADMIN_SCOPES,
+      forceLogin: true,
+    });
     return c.json({ ok: true, ...result, authorize_url: url });
   }
 

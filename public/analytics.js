@@ -297,7 +297,7 @@
     warnTitle.textContent = "Login X Diperlukan";
     warnDesc.textContent = isTg
       ? TG_LOGIN_HINT
-      : "Silakan masuk dengan akun X untuk mengakses profil dan pengaturan.";
+      : "Masuk dengan akun X untuk memakai Tools (unfollow, visibilitas, AI) pada akun Anda — terpisah dari kirim menfess ke base.";
     warnActionBtn.textContent = "Masuk dengan X";
     warnActionBtn.href = "/v1/auth/x/start?return_to=/profil";
     syncWarnTerms();
@@ -2187,8 +2187,16 @@
     if (report.observerConfigured === false) {
       const notice = document.createElement("div");
       notice.style.cssText = "margin-bottom: 0.75rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); font-size: 0.78rem; color: #38bdf8;";
-      notice.textContent = "ℹ️ Mode Pengamat (X_OBSERVER_AUTH_TOKEN) belum dikonfigurasi di server. Cek lanjutan menampilkan status jujur sesuai batas tampilan tamu.";
+      notice.textContent = "ℹ️ Sesi pengamat tidak terpakai. Isi X_OBSERVER_AUTH_TOKEN (boleh cookie utuh auth_token=...; ct0=...) di cloud. Tanpa itu tiga baris bawah hampir selalu ?.";
       root.append(notice);
+    } else {
+      const unknownN = (report.checks || []).filter((c) => c.status !== "ok" && c.status !== "banned").length;
+      if (unknownN >= 3) {
+        const notice = document.createElement("div");
+        notice.style.cssText = "margin-bottom: 0.75rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); font-size: 0.78rem; color: #fbbf24;";
+        notice.textContent = "⚠️ Token pengamat terdeteksi, tetapi X masih menolak 3 cek GraphQL. Cookie auth_token mungkin kedaluwarsa, atau ct0 tidak ikut tersimpan. Perbarui cookie auth_token + ct0 dari browser akun pengamat.";
+        root.append(notice);
+      }
     }
     const list = document.createElement("div");
     list.className = "visibility-list";
@@ -2196,6 +2204,7 @@
       const status = check.status === "ok" || check.status === "banned" ? check.status : "unknown";
       const details = document.createElement("details");
       details.className = "visibility-row";
+      if (status === "unknown") details.open = true;
       const summary = document.createElement("summary");
       const mark = document.createElement("span");
       mark.className = `visibility-mark visibility-mark-${status}`;

@@ -69,6 +69,7 @@ app.get("/profil", async (c) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   return c.html(await page("analytics.html"));
 });
+app.get("/tools", (c) => c.redirect("/profil", 302));
 app.get("/analytics", (c) => c.redirect("/profil", 302));
 app.get("/analytics.html", (c) => c.redirect("/profil", 302));
 app.get("/admin", async (c) => {

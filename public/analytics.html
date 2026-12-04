@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Profil | Menfess</title>
+  <title>Tools X | Menfess</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="/app.css" />
   <style>
@@ -945,7 +945,7 @@
           stroke-linecap="round" stroke-linejoin="round">
           <path d="m15 18-6-6 6-6" />
         </svg>
-        <span>Kembali ke Kirim Menfess</span>
+        <span>Kirim Menfess (Base)</span>
       </a>
 
       <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -1022,7 +1022,11 @@
     <div id="studio-content" hidden>
       <!-- Studio Creator Tools Tab Navigation -->
       <!-- [TEMPORARY_ADMIN_GATE] Hidden by default for regular users; shown only for admins -->
-      <nav class="studio-nav-tabs" id="studio-nav-tabs" role="tablist" aria-label="Navigasi Tool Kreator">
+      <p class="meta" id="tools-domain-note" style="margin: 0 0 0.85rem;">
+        Tools untuk <strong>akun X Anda</strong> (unfollow, visibilitas, ide konten, coach).
+        Bukan pengiriman menfess — base dipilih di halaman Kirim Menfess.
+      </p>
+      <nav class="studio-nav-tabs" id="studio-nav-tabs" role="tablist" aria-label="Tools akun X">
         <button type="button" class="studio-tab-btn active" role="tab" aria-selected="true" data-tab="unfollow" data-target="unfollow-tracker-panel">
           <span class="tab-icon">🔍</span>
           <span class="tab-label">Unfoll Tracker</span>
@@ -1048,7 +1052,7 @@
         <div class="card-header-row">
           <div>
             <h3 style="margin: 0; font-size: 1.05rem;">Unfoll Tracker</h3>
-            <p class="meta" style="margin: 0.2rem 0 0;">Daftar akun yang berhenti mengikuti Anda di X secara real-time via webhook.</p>
+            <p class="meta" style="margin: 0.2rem 0 0;">Jejak unfollow <strong>akun X Anda</strong> (bukan follower base menfess), real-time via webhook.</p>
             <p class="meta" style="margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
               🔒 <em>Penyanggahan: Informasi unfollow ini hanya untuk keperluan pribadi. Dilarang menyalahgunakan data ini untuk menyerang pengguna lain sesuai Peraturan X.</em>
             </p>
@@ -1200,7 +1204,7 @@
               <span id="ai-model-badge" style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(52, 211, 153, 0.12); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3);" hidden>Grok AI</span>
             </div>
             <p class="meta" style="margin: 0.25rem 0 0;">
-              Analisis otomatis gaya tweet Anda dikombinasikan dengan topik tren lokal di X hari ini.
+              Ide untuk tweet di <strong>akun X Anda sendiri</strong>, dari gaya posting + tren X. Bukan naskah menfess ke base.
             </p>
           </div>
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
@@ -1271,7 +1275,7 @@
               <span style="font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3);">Optimasi Impresi X</span>
             </div>
             <p class="meta" style="margin: 0.25rem 0 0;">
-              Uji potensi distribusi &amp; impresi draf tweet/thread sebelum terbit — cek Stop Power, Hold Power, Reply Gravity, Save Worth, dan risiko penalti.
+              Audit draf tweet/thread <strong>akun X Anda</strong> sebelum terbit (bukan antrian menfess). Cek Stop Power, Hold Power, Reply Gravity, Save Worth, dan risiko penalti.
             </p>
           </div>
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
@@ -1384,7 +1388,7 @@
           <div>
             <h3 style="margin: 0; font-size: 1.05rem;">Cek Visibilitas</h3>
             <p class="meta" style="margin: 0.25rem 0 0; font-size: 0.8rem; line-height: 1.4;">
-              Perkiraan visibilitas akun X dari tampilan pengamat (bukan label resmi X).
+              Lima cek visibilitas <strong>akun X</strong> (bukan base menfess). Tanpa sesi pengamat di server, X biasanya hanya mengizinkan 2 cek tamu; 3 sisanya tampil ? sampai GraphQL/HTML thread bisa dibaca.
             </p>
           </div>
           <a href="https://x.com/i/jf/under_the_hood" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-sm" style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--line); border-radius: var(--radius-pill); text-decoration: none; color: var(--text); white-space: nowrap;" title="Lihat statistik agregat resmi label visibilitas akun & postingan Anda bulan lalu di X">

@@ -1,3 +1,4 @@
+/** Ide konten Grok untuk tweet akun X user. Bukan compose menfess/base. */
 import crypto from "node:crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/index.js";

@@ -4,6 +4,7 @@ import { applyMigrations } from "./db/migrate.js";
 import { env } from "./env.js";
 import { installGlobalBot } from "./lib/global-bot.js";
 import { ensureBotActivitySubscriptions } from "./lib/x-activity.js";
+import { hasObserverSession } from "./lib/x-visibility.js";
 import { ensureBotChatKeys } from "./lib/x-chat.js";
 import { startWorker } from "./worker.js";
 
@@ -39,4 +40,5 @@ ensureBotChatKeys()
 
 serve({ fetch: app.fetch, port: env.port, hostname: "0.0.0.0" }, (info) => {
   console.log(`menfess api http://0.0.0.0:${info.port}`);
+  console.log(`[startup] X observer visibility: ${hasObserverSession() ? "ready" : "inactive"}`);
 });

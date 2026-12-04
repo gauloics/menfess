@@ -30,7 +30,12 @@ export function newOAuthState() {
   return randomBytes(24).toString("base64url");
 }
 
-export function authorizeUrl(input: { state: string; challenge: string; scopes?: string }) {
+export function authorizeUrl(input: {
+  state: string;
+  challenge: string;
+  scopes?: string;
+  forceLogin?: boolean;
+}) {
   if (!env.xClientId) throw new ApiError("X_OAUTH_NOT_CONFIGURED");
   const url = new URL(AUTHORIZE);
   url.searchParams.set("response_type", "code");
@@ -40,6 +45,7 @@ export function authorizeUrl(input: { state: string; challenge: string; scopes?:
   url.searchParams.set("state", input.state);
   url.searchParams.set("code_challenge", input.challenge);
   url.searchParams.set("code_challenge_method", "S256");
+  if (input.forceLogin) url.searchParams.set("force_login", "true");
   return url.toString();
 }
 

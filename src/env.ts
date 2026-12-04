@@ -56,7 +56,7 @@ export const env = {
   xaiModel: process.env.XAI_MODEL ?? "grok-2",
   xaiCoachModel: process.env.XAI_COACH_MODEL ?? "grok-4-fast-non-reasoning",
   xaiContentModel: process.env.XAI_CONTENT_MODEL ?? process.env.XAI_COACH_MODEL ?? "grok-4-fast-non-reasoning",
-  xObserverAuthToken: process.env.X_OBSERVER_AUTH_TOKEN ?? "",
+  xObserverAuthToken: process.env.X_OBSERVER_AUTH_TOKEN ?? process.env.X_OBSERVER_COOKIE ?? "",
   xObserverCt0: process.env.X_OBSERVER_CT0 ?? "",
   xaiBaseUrl: (process.env.XAI_BASE_URL ?? "https://api.x.ai/v1").replace(/\/+$/, ""),
 };

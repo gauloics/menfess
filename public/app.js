@@ -107,7 +107,7 @@ function paintAuth() {
           <button type="button" class="credit-pill" id="credit-line" title="Tukar kredit ke poin">${creditLabel()}</button>
         </div>
         <div class="who-actions">
-          <a class="btn-ghost btn-sm profile-link" href="/profil">Profil</a>
+          <a class="btn-ghost btn-sm profile-link" href="/profil">Tools X</a>
           <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
         </div>
       </div>`;
@@ -132,7 +132,7 @@ function paintAuth() {
           </label>
           <div style="display:flex; gap:0.5rem; align-items:center; width:100%; justify-content:flex-end; flex-wrap:wrap;">
             <a class="btn btn-sm btn-warn disabled" id="guest-login-btn" href="${loginHref()}" style="text-decoration:none; white-space:nowrap;" aria-disabled="true">Masuk dengan X</a>
-            <a class="btn-ghost btn-sm profile-link" href="/profil" style="white-space:nowrap;">Profil</a>
+            <a class="btn-ghost btn-sm profile-link" href="/profil" style="white-space:nowrap;">Tools X</a>
           </div>
         </div>
       </section>`;

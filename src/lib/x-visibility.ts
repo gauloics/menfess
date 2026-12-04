@@ -450,13 +450,35 @@ export function parseTimelineTweets(json: unknown, userId: string): TimelineTwee
 }
 
 function searchInstructions(json: unknown): unknown[] | null {
-  const search = asRecord(asRecord(asRecord(json)?.data)?.search_by_raw_query);
-  const instructions = asRecord(asRecord(search?.search_timeline)?.timeline)?.instructions;
-  return Array.isArray(instructions) ? instructions : null;
+  const data = asRecord(asRecord(json)?.data);
+  const candidates = [
+    asRecord(asRecord(asRecord(data?.search_by_raw_query)?.search_timeline)?.timeline)?.instructions,
+    asRecord(asRecord(asRecord(asRecord(data?.search_by_raw_query)?.result)?.search_timeline)?.timeline)?.instructions,
+    asRecord(asRecord(asRecord(data?.search)?.search_timeline)?.timeline)?.instructions,
+    asRecord(asRecord(asRecord(data?.search)?.timeline)?.timeline)?.instructions,
+  ];
+  for (const inst of candidates) {
+    if (Array.isArray(inst)) return inst;
+  }
+  return null;
 }
 
 export function parseVisibleStatusIds(html: string): string[] {
   return [...new Set([...html.matchAll(/status\/(\d{6,})/g)].map((match) => match[1]))].slice(0, 10);
+}
+
+export function isXLoginWall(html: string): boolean {
+  const statusCount = (html.match(/status\/\d{6,}/g) ?? []).length;
+  const login = /\/i\/flow\/login|Sign in to X|Log in to X|Masuk ke X/i.test(html);
+  return login && statusCount < 2;
+}
+
+export function classifyReplyFromHtml(html: string, replyId: string): ReplySample {
+  if (!html || isXLoginWall(html)) return "error";
+  const ids = parseVisibleStatusIds(html);
+  if (ids.includes(replyId) || html.includes(replyId)) return "visible";
+  if (ids.length < 2) return "error";
+  return "missing";
 }
 
 export function parseSearchIds(json: unknown, userId: string): string[] | null {
@@ -562,20 +584,50 @@ function guestHeaders(token: string): Record<string, string> {
 const RESULT_CACHE_TTL_MS = 15 * 60 * 1000;
 const resultCache = new Map<string, { at: number; report: VisibilityReport }>();
 
+export function parseObserverSecrets(input: { authToken?: string; ct0?: string }): {
+  authToken: string;
+  ct0: string;
+} | null {
+  const rawAuth = (input.authToken ?? "").trim();
+  const rawCt0 = (input.ct0 ?? "").trim();
+  const blob = [rawAuth, rawCt0].filter(Boolean).join("; ");
+  const cookieVal = (name: string) => {
+    const match = blob.match(new RegExp(`(?:^|[;\\s])${name}=([^;\\s]+)`, "i"));
+    return match?.[1]?.trim() ?? "";
+  };
+  const authToken = cookieVal("auth_token") || (rawAuth && !/[;=]/.test(rawAuth) ? rawAuth : "");
+  const ct0 = cookieVal("ct0") || (rawCt0 && !/[;=]/.test(rawCt0) ? rawCt0 : "");
+  if (!authToken) return null;
+  return { authToken, ct0 };
+}
+
+function observerSecrets() {
+  return parseObserverSecrets({
+    authToken: env.xObserverAuthToken,
+    ct0: env.xObserverCt0,
+  });
+}
+
 export function hasObserverSession(): boolean {
-  return Boolean(env.xObserverAuthToken && env.xObserverCt0);
+  return Boolean(observerSecrets()?.authToken);
 }
 
 function observerHeaders(): Record<string, string> {
-  return {
+  const secrets = observerSecrets();
+  if (!secrets) return guestHeaders("");
+  const cookie = secrets.ct0
+    ? `auth_token=${secrets.authToken}; ct0=${secrets.ct0}`
+    : `auth_token=${secrets.authToken}`;
+  const headers: Record<string, string> = {
     authorization: `Bearer ${WEB_BEARER}`,
-    "x-csrf-token": env.xObserverCt0,
-    cookie: `auth_token=${env.xObserverAuthToken}; ct0=${env.xObserverCt0}`,
+    cookie,
     "x-twitter-active-user": "yes",
     "x-twitter-auth-type": "OAuth2Session",
     "x-twitter-client-language": "en",
     "user-agent": UA,
   };
+  if (secrets.ct0) headers["x-csrf-token"] = secrets.ct0;
+  return headers;
 }
 
 export function parseOfficialTimelineTweets(json: unknown): TimelineTweets | null {
@@ -752,9 +804,15 @@ async function resolveQueryId(op: OperationName): Promise<string> {
   const fresh = queryCache && Date.now() - queryCache.at < QUERY_TTL_MS && queryCache.ids.has(op);
   if (!fresh) await discoverQueryIds();
   let id = queryCache?.ids.get(op);
-  if (!id && (op === "TweetDetail" || op === "UserTweetsAndReplies")) {
-    const pageUrl = op === "TweetDetail" ? "https://x.com/X/status/1" : "https://x.com/X/with_replies";
-    id = (await discoverOpFromPage(op, pageUrl)) ?? undefined;
+  if (!id) {
+    const pageByOp: Record<OperationName, string> = {
+      UserByScreenName: "https://x.com/X",
+      UserTweets: "https://x.com/X",
+      UserTweetsAndReplies: "https://x.com/X/with_replies",
+      SearchTimeline: "https://x.com/search?q=hello&src=typed_query&f=live",
+      TweetDetail: "https://x.com/X/status/20",
+    };
+    id = (await discoverOpFromPage(op, pageByOp[op])) ?? undefined;
   }
   if (!id) throw new Error(`query-id ${op}`);
   return id;
@@ -793,6 +851,9 @@ async function gql(op: OperationName, variables: Record<string, unknown>, idRetr
   if (!useObserver && (res.status === 401 || res.status === 403)) {
     token = await guestToken(true);
     res = await fetch(url, { headers: activeHeaders(), signal: AbortSignal.timeout(15_000) });
+  }
+  if (useObserver && !res.ok) {
+    console.warn(`[x-visibility] gql ${op} HTTP ${res.status} (observer session)`);
   }
   const json = (await res.json().catch(() => null)) as unknown;
   if (res.status === 404 && idRetry < 1) {
@@ -835,6 +896,31 @@ async function safeCall<T>(fn: () => Promise<T>): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+function pageHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "user-agent": UA,
+    accept: "text/html,application/xhtml+xml",
+    referer: "https://x.com/",
+  };
+  if (hasObserverSession()) {
+    const secrets = observerSecrets();
+    headers.cookie = secrets?.ct0
+      ? `auth_token=${secrets.authToken}; ct0=${secrets.ct0}`
+      : `auth_token=${secrets?.authToken ?? ""}`;
+  }
+  return headers;
+}
+
+async function fetchHtml(url: string): Promise<string | null> {
+  const res = await fetch(url, {
+    headers: pageHeaders(),
+    signal: AbortSignal.timeout(15_000),
+    redirect: "follow",
+  });
+  if (!res.ok) return null;
+  return res.text();
 }
 
 export type CheckVisibilityInput = string | { handle: string; xUserId?: string; userToken?: string };
@@ -926,7 +1012,14 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
             withV2Timeline: true,
           }),
         );
-        replySamples.push(detail ? classifyReply(detail, reply.id) : "error");
+        if (detail) {
+          replySamples.push(classifyReply(detail, reply.id));
+          continue;
+        }
+        const threadHtml = await safeCall(() =>
+          fetchHtml(`https://x.com/i/status/${encodeURIComponent(reply.parentId)}`),
+        );
+        replySamples.push(threadHtml ? classifyReplyFromHtml(threadHtml, reply.id) : "error");
       }
     } else {
       const profileHtml = await safeCall(async () => {
@@ -943,7 +1036,17 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
       }
     }
 
-    const searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
+    let searchIds = searchJson ? parseSearchIds(searchJson, user.id) : null;
+    if (searchIds == null) {
+      const searchHtml = await safeCall(() =>
+        fetchHtml(
+          `https://x.com/search?q=${encodeURIComponent(`from:${user.handle}`)}&src=typed_query&f=live`,
+        ),
+      );
+      if (searchHtml && !isXLoginWall(searchHtml)) {
+        searchIds = parseVisibleStatusIds(searchHtml);
+      }
+    }
 
     const report = buildVisibilityReport({
       handle: user.handle,
@@ -982,7 +1085,10 @@ export async function checkAccountVisibility(input: CheckVisibilityInput): Promi
         confidence: chk.status === "unknown" ? "none" : "medium",
       };
     });
-    resultCache.set(cacheKey, { at: Date.now(), report });
+    const unknownCount = report.checks.filter((chk) => chk.status === "unknown").length;
+    if (unknownCount < 3) {
+      resultCache.set(cacheKey, { at: Date.now(), report });
+    }
     return report;
   } catch {
     return buildVisibilityReport({ handle: clean, user: { state: "error", handle: clean } });

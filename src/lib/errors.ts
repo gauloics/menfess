@@ -89,6 +89,14 @@ export const errorCatalog = {
     retryable: true,
     message: "Isi kredit belum dikonfigurasi.",
   },
+  VALIDATION_ERROR: { http: 400, retryable: false, message: "Data tidak valid." },
+  FORBIDDEN: { http: 403, retryable: false, message: "Tidak diizinkan." },
+  INTERNAL_ERROR: {
+    http: 503,
+    retryable: true,
+    message: "Layanan sedang sibuk. Coba lagi.",
+  },
+  BODY_BLOCKED: { http: 400, retryable: false, message: "Konten tidak dapat diproses." },
 } as const;
 
 export type ErrorCode = keyof typeof errorCatalog;

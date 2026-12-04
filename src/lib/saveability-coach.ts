@@ -1,14 +1,25 @@
-﻿import crypto from "node:crypto";
+﻿/** Post Reach Coach untuk draf tweet akun X user. Bukan menfess/base. */
+import crypto from "node:crypto";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { creatorAiPersonas, saveabilityAudits, senders } from "../db/schema.js";
 import { env } from "../env.js";
 import { isAllowlistedAdmin } from "./admin-x.js";
+import { resolveCreatorXSender } from "./creator-analytics.js";
 import { chargeAiContentPoints, refundAiContentPoints } from "./currency.js";
 import { ApiError } from "./errors.js";
 import { getWibDayRange } from "./grok-content.js";
 
 export const MAX_DAILY_COACH_AUDITS = 10;
+
+async function senderIsAllowlistedAdmin(senderId: string) {
+  try {
+    const resolved = await resolveCreatorXSender(senderId);
+    return isAllowlistedAdmin(resolved.credentials.xUserId);
+  } catch {
+    return false;
+  }
+}
 
 export type ReachCoachGoal = "auto" | "reach" | "conversation" | "saveable";
 
@@ -634,7 +645,7 @@ export async function auditSaveabilityDraft(
       ),
     );
 
-  const isAdmin = isAllowlistedAdmin(sender.xUserId);
+  const isAdmin = await senderIsAllowlistedAdmin(senderId);
   if (!isAdmin && todayAudits.length >= MAX_DAILY_COACH_AUDITS) {
     throw new ApiError("RATE_LIMITED", {
       message: `Batas harian Post Reach Coach tercapai (${MAX_DAILY_COACH_AUDITS}x/hari). Silakan coba lagi besok WIB.`,
@@ -819,7 +830,7 @@ export async function getSaveabilityOverview(senderId: string) {
       ),
     );
 
-  const isAdmin = isAllowlistedAdmin(sender.xUserId);
+  const isAdmin = await senderIsAllowlistedAdmin(senderId);
   const hasUsedFreeToday = todayAudits.some((a) => a.billing === "free_daily");
   const effectiveDailyUsed = isAdmin ? todayAudits.length % MAX_DAILY_COACH_AUDITS : todayAudits.length;
 

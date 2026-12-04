@@ -3,11 +3,14 @@ import test from "node:test";
 import {
   buildVisibilityReport,
   classifyReply,
+  classifyReplyFromHtml,
+  isXLoginWall,
   parseSearchIds,
   parseSuggestion,
   parseTimelineTweets,
   parseUser,
   parseOfficialTimelineTweets,
+  parseObserverSecrets,
   parseVisibleStatusIds,
   rememberVisibilityCheck,
   visibilityCooldownSec,
@@ -24,6 +27,24 @@ const publicUser = {
     },
   },
 };
+
+test("parseObserverSecrets accepts raw token, cookie blob, or split ct0", () => {
+  assert.equal(parseObserverSecrets({ authToken: "" }), null);
+  assert.deepEqual(parseObserverSecrets({ authToken: "abc123token" }), {
+    authToken: "abc123token",
+    ct0: "",
+  });
+  assert.deepEqual(
+    parseObserverSecrets({
+      authToken: "auth_token=tokAAA; ct0=csrfBBB; other=1",
+    }),
+    { authToken: "tokAAA", ct0: "csrfBBB" },
+  );
+  assert.deepEqual(
+    parseObserverSecrets({ authToken: "tokAAA", ct0: "csrfBBB" }),
+    { authToken: "tokAAA", ct0: "csrfBBB" },
+  );
+});
 
 test("parseUser reads the current user_result_by_screen_name payload", () => {
   const user = parseUser(
@@ -42,6 +63,37 @@ test("parseUser reads the current user_result_by_screen_name payload", () => {
   );
   assert.equal(user.state, "public");
   if (user.state === "public") assert.equal(user.id, "99");
+});
+
+test("parseSearchIds reads the nested search_by_raw_query.result payload", () => {
+  const ids = parseSearchIds(
+    {
+      data: {
+        search_by_raw_query: {
+          result: {
+            search_timeline: {
+              timeline: { instructions: [{ entries: [tweetEntry("88", "99")] }] },
+            },
+          },
+        },
+      },
+    },
+    "99",
+  );
+  assert.deepEqual(ids, ["88"]);
+});
+
+test("classifyReplyFromHtml and login-wall detection", () => {
+  assert.equal(isXLoginWall('<a href="/i/flow/login">Sign in to X</a>'), true);
+  assert.equal(
+    classifyReplyFromHtml('<a href="/ada/status/2123089023963169120">x</a><a href="/bob/status/2123089023963169121">y</a>', "2123089023963169120"),
+    "visible",
+  );
+  assert.equal(
+    classifyReplyFromHtml('<a href="/ada/status/2123089023963169120">x</a><a href="/bob/status/2123089023963169121">y</a>', "999999999999999999"),
+    "missing",
+  );
+  assert.equal(classifyReplyFromHtml('<a href="/i/flow/login">Sign in to X</a>', "20"), "error");
 });
 
 test("parseVisibleStatusIds reads tweet ids from a logged-out profile page", () => {
