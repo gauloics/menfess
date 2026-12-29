@@ -5,7 +5,6 @@ import { admins, bases, platformSettings, senders, submissions } from "../db/sch
 import { env } from "../env.js";
 import { isAllowlistedAdmin } from "./admin-x.js";
 import { composePostText, pickQueuedMatch } from "./compose.js";
-import { rewardSubmissionPoints } from "./currency.js";
 import { editBotMessage, sendAdminPostCard } from "./telegram.js";
 
 const ADMIN_CHAT_KEY = "admin_tg_bind";
@@ -89,9 +88,6 @@ export async function confirmActivityPost(event: { data?: { event_type?: string;
       .returning();
     if (!saved) continue;
     await db.update(bases).set({ lastPublishedAt: createdAt, updatedAt: new Date() }).where(eq(bases.id, base.id));
-    rewardSubmissionPoints(saved.id, saved.senderId).catch((err) =>
-      console.error("failed to reward menfess points (manual)", saved.id, err),
-    );
     if (saved.adminChatId && saved.adminMessageId && env.globalBotToken) {
       await editBotMessage(
         env.globalBotToken,

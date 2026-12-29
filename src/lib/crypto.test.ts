@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { decryptSecret, encryptSecret } from "./crypto.js";
 
-test("encryptSecret and decryptSecret preserves user X OAuth tokens", () => {
+test("encryptSecret and decryptSecret preserves encrypted secrets", () => {
   const sampleAccessToken = "sample_access_token_abc123_xyz456_secure";
   const sampleRefreshToken = "sample_refresh_token_789_refresh_secret";
 

@@ -139,8 +139,8 @@
         <li><strong>Nama Tampilan</strong> — nama yang terlihat di profil X Anda</li>
         <li><strong>Foto Profil (Avatar URL)</strong> — URL gambar profil dari server X</li>
         <li><strong>Bio Profil</strong> — deskripsi singkat profil X Anda</li>
-        <li><strong>OAuth Access Token &amp; Refresh Token</strong> — token yang memungkinkan kami memposting atas nama Anda, <em>disimpan dalam keadaan terenkripsi penuh</em></li>
       </ul>
+      <p>Login pengirim hanya dipakai untuk membaca identitas akun X. Token OAuth pengirim tidak disimpan. Token OAuth akun base dan admin disimpan terenkripsi agar layanan bisa memposting dan memeriksa follow.</p>
 
       <h3>2.2 Data dari Akun Telegram</h3>
       <p>Jika Anda menggunakan layanan melalui Bot Telegram:</p>
@@ -167,10 +167,8 @@
       </ul>
       <p class="doc-meta">Kami <strong>tidak memproses kartu kredit/debit</strong>. Pembayaran sepenuhnya diproses oleh Trakteer. Kebijakan privasi Trakteer berlaku untuk transaksi keuangan Anda.</p>
 
-      <h3>2.5 Data Teknis & Analytics</h3>
+      <h3>2.5 Data Teknis</h3>
       <ul>
-        <li><strong>Data Follower/Unfollow X</strong> — daftar pengguna yang berhenti mengikuti akun X Anda (hanya jika Anda mengaktifkan fitur Analytics Unfollow)</li>
-        <li><strong>Metrik Akun X</strong> — jumlah pengikut, mengikuti, tweet (snapshot harian, hanya untuk fitur analytics)</li>
         <li><strong>Log Penggunaan API</strong> — catatan operasi teknis untuk pemantauan biaya dan kuota API</li>
         <li><strong>Webhook Events</strong> — data peristiwa dari X Activity API dan Trakteer</li>
       </ul>
@@ -189,7 +187,7 @@
           <tr><th>Dasar Hukum</th><th>Penerapan</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>Persetujuan (Psl. 20 UU PDP)</strong></td><td>Login OAuth X/Telegram, penggunaan layanan Analytics, pengaktifan notifikasi</td></tr>
+          <tr><td><strong>Persetujuan (Psl. 20 UU PDP)</strong></td><td>Login OAuth X/Telegram dan penautan akun</td></tr>
           <tr><td><strong>Pelaksanaan Kontrak (Psl. 20)</strong></td><td>Memproses dan mengirimkan menfess yang Anda kirim, mengelola sesi login</td></tr>
           <tr><td><strong>Kepentingan Sah (Psl. 20)</strong></td><td>Pencegahan spam, moderasi konten, keamanan sistem, pencegahan penyalahgunaan</td></tr>
           <tr><td><strong>Kewajiban Hukum (Psl. 20)</strong></td><td>Memenuhi permintaan otoritas yang berwenang sesuai hukum Indonesia yang berlaku</td></tr>
@@ -204,8 +202,7 @@
         <li><strong>Pengiriman Menfess</strong> — memposting pesan ke akun X base yang Anda tuju atas nama akun base tersebut</li>
         <li><strong>Verifikasi Follow</strong> — memeriksa apakah Anda mengikuti akun X base sebagai prasyarat pengiriman</li>
         <li><strong>Moderasi Konten</strong> — memeriksa konten pesan dari kata/pola terlarang dan menerapkan batas kuota per pengirim</li>
-        <li><strong>Notifikasi</strong> — mengirimkan konfirmasi dan pembaruan status kiriman melalui Telegram atau X DM (hanya jika diaktifkan)</li>
-        <li><strong>Analytics Unfollow</strong> — melacak peristiwa unfollow akun X Anda (hanya jika Anda berlangganan fitur ini)</li>
+        <li><strong>Notifikasi</strong> — mengirimkan konfirmasi tautan dan kartu posting admin melalui Telegram</li>
         <li><strong>Pembayaran &amp; Kredit</strong> — mencocokkan donasi Trakteer dengan akun Anda dan menambahkan kredit</li>
         <li><strong>Keamanan Sistem</strong> — pencegahan spam, penyalahgunaan, dan serangan siber</li>
       </ol>
@@ -220,8 +217,8 @@
         <tbody>
           <tr>
             <td><strong>X / Twitter (api.x.com)</strong></td>
-            <td>OAuth token, X User ID, isi tweet</td>
-            <td>Memposting menfess dan memeriksa status follow</td>
+            <td>X User ID pengirim, token akun base, isi tweet</td>
+            <td>Login, memposting menfess, dan memeriksa status follow</td>
           </tr>
           <tr>
             <td><strong>Telegram (api.telegram.org)</strong></td>
@@ -246,7 +243,7 @@
       <h2>6. Keamanan Data</h2>
       <p>Kami menerapkan langkah-langkah teknis sebagai berikut untuk melindungi data Anda:</p>
       <ul>
-        <li><strong>Enkripsi AES-256-GCM</strong> — semua OAuth token X (access &amp; refresh token) disimpan dalam bentuk terenkripsi dengan initialization vector (IV) acak</li>
+        <li><strong>Enkripsi AES-256-GCM</strong> — OAuth token akun base dan admin disimpan dalam bentuk terenkripsi dengan initialization vector (IV) acak</li>
         <li><strong>HMAC-SHA256 dengan Pepper</strong> — identitas pengirim diubah menjadi sidik jari satu arah sehingga tidak dapat dibaca balik meski database bocor</li>
         <li><strong>PKCE (Proof Key for Code Exchange)</strong> — alur OAuth menggunakan PKCE untuk mencegah serangan intersepsi kode otorisasi</li>
         <li><strong>Cookie HttpOnly &amp; Secure</strong> — token sesi disimpan dalam cookie yang tidak dapat diakses JavaScript dan hanya dikirim melalui HTTPS</li>
@@ -265,9 +262,8 @@
         </thead>
         <tbody>
           <tr><td>Data profil pengirim (nama, handle, avatar)</td><td>Selama akun aktif; dihapus paling lama 1 tahun setelah permintaan penghapusan</td></tr>
-          <tr><td>OAuth Token X (terenkripsi)</td><td>Dihapus segera saat Anda mencabut akses atau menghapus akun</td></tr>
+          <tr><td>OAuth Token X base/admin (terenkripsi)</td><td>Disimpan selama akun base atau admin terhubung; dihapus saat akses dicabut</td></tr>
           <tr><td>Isi kiriman (submissions)</td><td>Disimpan maksimal 1 tahun, kemudian dihapus secara berkala</td></tr>
-          <tr><td>Data Analytics Unfollow</td><td>Disimpan selama langganan aktif; dihapus saat berlangganan dibatalkan</td></tr>
           <tr><td>Data Pembayaran (Trakteer)</td><td>Disimpan 1 tahun untuk keperluan rekonsiliasi dan audit</td></tr>
           <tr><td>Log Teknis &amp; API Usage</td><td>Disimpan maksimal 90 hari</td></tr>
           <tr><td>Token Sesi</td><td>Kedaluwarsa otomatis sesuai masa berlaku; dihapus saat logout</td></tr>

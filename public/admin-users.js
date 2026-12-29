@@ -14,7 +14,6 @@ export async function loadUsersStats() {
   const stats = data.stats || {};
   if ($("stat-total-users")) $("stat-total-users").textContent = (stats.total_accounts ?? 0).toLocaleString("id-ID");
   if ($("stat-active-users")) $("stat-active-users").textContent = (stats.active_users_7d ?? 0).toLocaleString("id-ID");
-  if ($("stat-unfoll-subs")) $("stat-unfoll-subs").textContent = (stats.unfollow_subscribers ?? 0).toLocaleString("id-ID");
   if ($("stat-circulating-credits")) $("stat-circulating-credits").textContent = (stats.circulating_credits ?? 0).toLocaleString("id-ID");
   if ($("stat-total-submissions")) $("stat-total-submissions").textContent = (stats.total_submissions ?? 0).toLocaleString("id-ID");
 }
@@ -57,14 +56,6 @@ export function renderIdentities(identities = [], tgChatLinked = false) {
     .join("");
 }
 
-export function unfollowBadge(sub) {
-  if (!sub || !sub.is_active) {
-    return '<span class="badge" style="background: rgba(255,255,255,0.05); color: var(--muted); font-size: 0.75rem;">Belum Aktif</span>';
-  }
-  const channel = sub.channel === "telegram" ? "Telegram" : "DM X";
-  return `<span class="badge badge-published" style="font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">🔔 Aktif (${esc(channel)})</span>`;
-}
-
 export async function loadUsers() {
   const tbody = $("users-tbody");
   const table = $("users-table");
@@ -76,12 +67,10 @@ export async function loadUsers() {
   table.hidden = true;
 
   const channel = $("users-channel-filter")?.value || "all";
-  const unfollow = $("users-unfollow-filter")?.value || "all";
   const qStr = $("users-search")?.value.trim() || "";
 
   const q = new URLSearchParams({
     channel,
-    unfollow,
     q: qStr,
     page: String(usersPage),
     limit: String(usersLimit),
@@ -99,7 +88,7 @@ export async function loadUsers() {
 
   if (!list.length) {
     empty.textContent =
-      qStr || channel !== "all" || unfollow !== "all"
+      qStr || channel !== "all"
         ? "Tidak ada pengguna yang cocok dengan kriteria pencarian/filter."
         : "Belum ada akun pengguna yang terdaftar di database.";
     if ($("users-meta")) $("users-meta").textContent = `Menampilkan 0 dari ${usersTotal} pengguna`;
@@ -142,9 +131,6 @@ export async function loadUsers() {
             <strong style="font-size: 1.05rem; color: #fbbf24; font-family: var(--mono);">${(u.credits ?? 0).toLocaleString("id-ID")}</strong>
             <span class="meta" style="font-size: 0.75rem;">kredit</span>
           </div>
-        </td>
-        <td style="padding: 0.65rem 0.75rem; white-space: nowrap;">
-          ${unfollowBadge(u.unfollow_subscription)}
         </td>
         <td style="padding: 0.65rem 0.75rem; font-size: 0.8rem;">
           <div><strong style="color: var(--ink);">${u.stats.submissions_count}</strong> <span class="meta">menfess</span></div>
@@ -193,7 +179,6 @@ export function initUsersModule() {
   const closeBtn = $("admin-users-close");
   const refreshBtn = $("users-refresh-btn");
   const channelFilter = $("users-channel-filter");
-  const unfollowFilter = $("users-unfollow-filter");
   const searchInput = $("users-search");
   const prevBtn = $("users-prev-btn");
   const nextBtn = $("users-next-btn");
@@ -216,13 +201,6 @@ export function initUsersModule() {
 
   if (channelFilter) {
     channelFilter.onchange = () => {
-      usersPage = 1;
-      loadUsers();
-    };
-  }
-
-  if (unfollowFilter) {
-    unfollowFilter.onchange = () => {
       usersPage = 1;
       loadUsers();
     };

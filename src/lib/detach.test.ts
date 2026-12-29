@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 
 // Pure-logic test: callback_data format parsing (no DB needed)
 test("instant detach callback_data format parsing", () => {
@@ -33,4 +33,10 @@ test("setUnlinkGraceHours clamps values between 1 and 720", { skip: !process.env
   // Restore to standard 72 hours
   const standard = await setUnlinkGraceHours(72);
   assert.equal(standard, 72);
+});
+
+after(async () => {
+  if (!process.env.DATABASE_URL) return;
+  const { sql } = await import("../db/index.js");
+  await sql.end({ timeout: 1 }).catch(() => {});
 });
