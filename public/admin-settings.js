@@ -80,14 +80,6 @@ export function initSettingsModule(onDataChanged) {
     const { res, data } = await api("/v1/admin/settings");
     if (res.ok && $("unlink-hours")) $("unlink-hours").value = String(data.unlink_grace_hours ?? 72);
     if (res.ok && $("follow-days")) $("follow-days").value = String(data.follow_cache_days ?? 30);
-    if (res.ok && $("unfollow-signup-cost")) $("unfollow-signup-cost").value = String(data.signupCost ?? 1);
-    if (res.ok && $("unfollow-event-cost")) $("unfollow-event-cost").value = String(data.eventCost ?? 1);
-    if ($("bot-token-card")) $("bot-token-card").open = true;
-    if (res.ok && $("bot-token-status")) {
-      $("bot-token-status").innerHTML = data.has_x_bot_token
-        ? '<span style="color: #22c55e;">🟢 Token bot X aktif dan tersimpan terenkripsi.</span>'
-        : '<span style="color: #ef4444;">⚠️ Token bot X belum aktif / kosong di database maupun .env.</span>';
-    }
   });
 
   $("admin-settings-close")?.addEventListener("click", () => {
@@ -96,31 +88,6 @@ export function initSettingsModule(onDataChanged) {
 
   $("admin-settings-pop")?.addEventListener("click", (e) => {
     if (e.target === $("admin-settings-pop")) hideModal("admin-settings-pop");
-  });
-
-  $("bot-token-save")?.addEventListener("click", async () => {
-    const token = $("bot-token-input")?.value?.trim();
-    if (!token) {
-      if ($("bot-token-msg")) {
-        $("bot-token-msg").className = "msg err";
-        $("bot-token-msg").textContent = "Masukkan token bot X.";
-      }
-      return;
-    }
-    const { res, data } = await api("/v1/admin/bot-token", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-    if ($("bot-token-msg")) {
-      $("bot-token-msg").className = `msg ${res.ok ? "ok" : "err"}`;
-      $("bot-token-msg").textContent = res.ok
-        ? "Token bot X berhasil diperbarui!"
-        : data.message || "Gagal menyimpan token.";
-    }
-    if (res.ok) {
-      if ($("bot-token-input")) $("bot-token-input").value = "";
-      if ($("bot-token-status")) $("bot-token-status").textContent = "✅ Token bot X terkonfigurasi dan aktif";
-    }
   });
 
   $("follow-save")?.addEventListener("click", async () => {
@@ -147,21 +114,6 @@ export function initSettingsModule(onDataChanged) {
       $("unlink-msg").className = `msg ${res.ok ? "ok" : "err"}`;
       $("unlink-msg").textContent = res.ok
         ? `Jeda disimpan: ${data.unlink_grace_hours} jam.`
-        : data.message || "Gagal menyimpan.";
-    }
-  });
-
-  $("unfollow-pricing-save")?.addEventListener("click", async () => {
-    const signup = Number($("unfollow-signup-cost")?.value);
-    const eventCost = Number($("unfollow-event-cost")?.value);
-    const { res, data } = await api("/v1/admin/settings", {
-      method: "PUT",
-      body: JSON.stringify({ unfollow_signup_cost: signup, unfollow_event_cost: eventCost }),
-    });
-    if ($("unfollow-pricing-msg")) {
-      $("unfollow-pricing-msg").className = `msg ${res.ok ? "ok" : "err"}`;
-      $("unfollow-pricing-msg").textContent = res.ok
-        ? `Tarif disimpan: daftar ${data.signupCost} poin, tiap notifikasi ${data.eventCost} poin.`
         : data.message || "Gagal menyimpan.";
     }
   });

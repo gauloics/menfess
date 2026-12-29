@@ -20,7 +20,6 @@ import {
 } from "../lib/auth.js";
 import { isAllowlistedAdmin, saveAdminXTokens, upsertAllowlistedAdmin } from "../lib/admin-x.js";
 import { saveBaseXAccount } from "../lib/base-x.js";
-import { saveSenderXTokens } from "../lib/sender-x.js";
 import { sha256 } from "../lib/crypto.js";
 import { safeReturnTo } from "../lib/urls.js";
 import { accountAlreadyLinked, accountHasX, accountSenderIds, claimLinkCode, ensureAccount, issueLinkCode, linkXSenderToTelegram } from "../lib/accounts.js";
@@ -230,7 +229,6 @@ auth.get("/auth/x/callback", async (c) => {
     const [telegramSender] = await db.select().from(senders).where(eq(senders.id, row.senderId)).limit(1);
     const tgAccount = telegramSender ? await ensureAccount(telegramSender) : null;
     const already = tgAccount ? await accountHasX(tgAccount.account.id) : false;
-    let targetXSenderId: string | null = null;
     if (!already) {
       const xSender = await upsertSender("x", user.id, {
         displayName: user.name,
@@ -239,24 +237,6 @@ auth.get("/auth/x/callback", async (c) => {
         bio: user.description,
       });
       await linkXSenderToTelegram(row.senderId, xSender.id);
-      targetXSenderId = xSender.id;
-    } else if (tgAccount) {
-      const [existingX] = await db
-        .select({ id: senders.id })
-        .from(senders)
-        .where(and(eq(senders.accountId, tgAccount.account.id), eq(senders.channel, "x")))
-        .limit(1);
-      if (existingX) targetXSenderId = existingX.id;
-    }
-    if (targetXSenderId) {
-      await saveSenderXTokens({
-        senderId: targetXSenderId,
-        xUserId: user.id,
-        xUsername: user.username,
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-        expiresAt: tokens.expiresAt,
-      });
     }
     await notifyTelegramLink(row.baseId, telegramSender?.platformSubject, row.telegramMessageId, already);
     return c.redirect(row.returnTo || "/linked", 302);
@@ -298,7 +278,7 @@ auth.get("/auth/x/callback", async (c) => {
       await approveInstantDetach(pendingReq.id);
     }
 
-    return c.redirect(row.returnTo || "/profil", 302);
+    return c.redirect(row.returnTo || "/dashboard", 302);
   }
 
   if (row.purpose === "sender_login") {
@@ -307,14 +287,6 @@ auth.get("/auth/x/callback", async (c) => {
       handle: user.username,
       avatarUrl: user.avatarUrl,
       bio: user.description,
-    });
-    await saveSenderXTokens({
-      senderId: sender.id,
-      xUserId: user.id,
-      xUsername: user.username,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-      expiresAt: tokens.expiresAt,
     });
     const token = await createSession({
       kind: "sender",
@@ -439,7 +411,6 @@ auth.get("/me", requireSender, async (c) => {
     banned_at_platform: identities.some((s) => s.bannedAt),
     bases_banned: [...new Set(bans.map((b) => b.slug))],
     credits: account.credits,
-    points: account.points ?? 0,
     credit_cost: env.confessCreditCost,
     has_x: identities.some((s) => s.channel === "x"),
     needs_x_link: sender.channel === "telegram" && !identities.some((s) => s.channel === "x"),
@@ -461,8 +432,6 @@ auth.get("/me", requireSender, async (c) => {
     unlink_grace_hours: await unlinkGraceHours(),
     detach,
     instant_detach: await instantDetachView(account.id),
-    // [TEMPORARY_ADMIN_GATE] Expose is_admin flag for gated Studio tools
-    is_admin: identities.some((s) => s.channel === "x" && Boolean(s.platformSubject) && isAllowlistedAdmin(s.platformSubject!)),
     telegram_linked: Boolean(account.profileTelegramChatId),
     telegram_bot_url: globalBotLink(),
   });
@@ -610,14 +579,13 @@ auth.post("/me/detach/instant", requireSender, async (c) => {
       purpose: "detach_confirm",
       state,
       codeVerifier: pkce.verifier,
-      returnTo: "/profil",
+      returnTo: "/dashboard",
       senderId: actor.senderId,
       expiresAt: new Date(Date.now() + 15 * 60_000),
     });
     const url = authorizeUrl({
       state,
       challenge: pkce.challenge,
-      scopes: ADMIN_SCOPES,
       forceLogin: true,
     });
     return c.json({ ok: true, ...result, authorize_url: url });

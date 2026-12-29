@@ -50,7 +50,6 @@ const handle = profile.handle ? `@${profile.handle}` : "";
 const name = profile.name || (tg?.initData ? "Telegram" : "");
 const cost = Number(me.data.credit_cost || 0);
 let credits = Number(me.data.credits ?? 0);
-let points = Number(me.data.points ?? 0);
 
 function creditLabel() {
   return cost > 0 ? `Sisa kredit ${credits}` : `Kredit ${credits} · gratis`;
@@ -67,12 +66,9 @@ function paintCredits() {
     $("stat-credits").textContent = String(credits);
     $("stat-credits").classList.toggle("credit-low", lowCredit);
   }
-  if ($("stat-points")) {
-    $("stat-points").textContent = String(points);
-  }
   const pay = me.data.pay || {};
   if ($("settings-pay-help") && pay.enabled && pay.page_url) {
-    $("settings-pay-help").textContent = `Sisa ${credits} kredit · ${points} poin. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
+    $("settings-pay-help").textContent = `Sisa ${credits} kredit. 1 unit Trakteer = ${pay.credits_per_unit} kredit.`;
   }
 }
 
@@ -80,10 +76,8 @@ async function refreshCredits() {
   const next = await api("/v1/me");
   if (!next.res.ok) return;
   const n = Number(next.data.credits ?? 0);
-  const p = Number(next.data.points ?? 0);
-  if (n === credits && p === points) return;
+  if (n === credits) return;
   credits = n;
-  points = p;
   paintCredits();
 }
 
@@ -104,14 +98,12 @@ function paintAuth() {
             ${channelBadge}
           </div>
           <div class="handle">${esc(handle)}${profile.id ? ` · <span class="mono">${esc(profile.id)}</span>` : ""}</div>
-          <button type="button" class="credit-pill" id="credit-line" title="Tukar kredit ke poin">${creditLabel()}</button>
+          <span class="credit-pill" id="credit-line">${creditLabel()}</span>
         </div>
         <div class="who-actions">
-          <a class="btn-ghost btn-sm profile-link" href="/profil">Tools X</a>
           <button type="button" class="btn-ghost btn-sm settings-btn" id="settings-btn">⚙️ Pengaturan</button>
         </div>
       </div>`;
-    $("credit-line")?.addEventListener("click", openConvertModal);
     $("settings-btn")?.addEventListener("click", () => {
       showModal("settings-pop");
     });
@@ -132,7 +124,6 @@ function paintAuth() {
           </label>
           <div style="display:flex; gap:0.5rem; align-items:center; width:100%; justify-content:flex-end; flex-wrap:wrap;">
             <a class="btn btn-sm btn-warn disabled" id="guest-login-btn" href="${loginHref()}" style="text-decoration:none; white-space:nowrap;" aria-disabled="true">Masuk dengan X</a>
-            <a class="btn-ghost btn-sm profile-link" href="/profil" style="white-space:nowrap;">Tools X</a>
           </div>
         </div>
       </section>`;
@@ -611,7 +602,6 @@ function initCreditCalculator() {
   const unitsLabel = $("calc-units-label");
   const creditsGain = $("calc-credits-gain");
   const menfessVal = $("calc-menfess-val");
-  const unfollowVal = $("calc-unfollow-val");
   const presets = document.querySelectorAll(".calc-btn-preset");
 
   if (!slider) return;
@@ -620,13 +610,10 @@ function initCreditCalculator() {
     const u = Math.max(1, Math.min(50, Number(units) || 1));
     const rupiah = (u * 5000).toLocaleString("id-ID");
     const earnedCredits = u * 2;
-    const bonusPoints = earnedCredits * 11;
-    const directPoints = earnedCredits * 10;
 
     if (unitsLabel) unitsLabel.textContent = `${u} Unit (Rp ${rupiah})`;
     if (creditsGain) creditsGain.textContent = `+${earnedCredits} Kredit Menfess`;
-    if (menfessVal) menfessVal.textContent = `${earnedCredits}x Menfess (+${bonusPoints} Poin Tools)`;
-    if (unfollowVal) unfollowVal.textContent = `${directPoints} Poin (${directPoints}x Notif Unfollow)`;
+    if (menfessVal) menfessVal.textContent = `${earnedCredits}x Menfess`;
 
     presets.forEach((btn) => {
       btn.classList.toggle("active", Number(btn.dataset.units) === u);
@@ -654,58 +641,6 @@ function initCreditCalculator() {
   });
 }
 initCreditCalculator();
-
-function openConvertModal() {
-  if (!authed) {
-    showModal("gate");
-    return;
-  }
-  const pop = $("convert-pop");
-  if (pop) {
-    pop.hidden = false;
-    const msg = $("convert-pop-msg");
-    if (msg) {
-      msg.className = "msg";
-      msg.textContent = "";
-    }
-  }
-}
-
-$("btn-open-convert")?.addEventListener("click", openConvertModal);
-
-$("convert-pop-close")?.addEventListener("click", () => {
-  const pop = $("convert-pop");
-  if (pop) pop.hidden = true;
-});
-
-document.querySelectorAll(".btn-convert-action").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    const cr = Number(btn.dataset.credits);
-    const msg = $("convert-pop-msg");
-    if (msg) {
-      msg.className = "msg";
-      msg.textContent = "Memproses penukaran...";
-    }
-    const res = await api("/v1/analytics/convert-credits", {
-      method: "POST",
-      body: JSON.stringify({ credits: cr }),
-    });
-    if (!res.res.ok) {
-      if (msg) {
-        msg.className = "msg msg-err";
-        msg.textContent = res.data.message || "Gagal melakukan penukaran.";
-      }
-      return;
-    }
-    credits = res.data.credits;
-    points = res.data.points;
-    paintCredits();
-    if (msg) {
-      msg.className = "msg msg-ok";
-      msg.textContent = `Berhasil menukar ${cr} Kredit menjadi ${res.data.pointsAdded} Poin Tools!`;
-    }
-  });
-});
 
 $("pay-claim")?.addEventListener("click", async () => {
   const { res, data } = await api("/v1/me/pay-claim", {

@@ -38,13 +38,8 @@ export interface FormattedUserCrmItem {
     platform_subject: string | null;
     banned_at: Date | null;
     ban_reason: string | null;
-    has_credentials: boolean;
     created_at: Date;
   }>;
-  unfollow_subscription: {
-    is_active: boolean;
-    channel: string | null;
-  };
   stats: UserCrmStats;
   is_banned: boolean;
   ban_reason: string | null;
@@ -71,15 +66,11 @@ export function calculatePagination(total: number, page: number, limit: number) 
 export function formatUserCrmItem(
   account: RawUserAccount,
   senders: RawSenderIdentity[],
-  notifMap: Map<string, { channel: string }>,
-  credMap: Map<string, { xUsername?: string | null }>,
   subMap: Map<string, { count: number | bigint; lastSubmission: Date | null }>,
   tip?: { count: number | bigint; totalCredits: number },
 ): FormattedUserCrmItem {
   let isBanned = false;
   let banReason: string | null = null;
-  let unfollowActive = false;
-  let unfollowChannel: string | null = null;
   let totalSubmissions = 0;
   let latestActivity: Date = account.createdAt;
 
@@ -88,12 +79,6 @@ export function formatUserCrmItem(
       isBanned = true;
       banReason = s.banReason ?? "Banned";
     }
-    const notif = notifMap.get(s.id);
-    if (notif && notif.channel !== "none") {
-      unfollowActive = true;
-      unfollowChannel = notif.channel;
-    }
-    const cred = credMap.get(s.id);
     const subInfo = subMap.get(s.id);
     if (subInfo) {
       totalSubmissions += Number(subInfo.count);
@@ -111,7 +96,6 @@ export function formatUserCrmItem(
       platform_subject: s.platformSubject ?? null,
       banned_at: s.bannedAt ?? null,
       ban_reason: s.banReason ?? null,
-      has_credentials: Boolean(cred),
       created_at: s.createdAt,
     };
   });
@@ -122,10 +106,6 @@ export function formatUserCrmItem(
     created_at: account.createdAt,
     telegram_chat_linked: Boolean(account.profileTelegramChatId),
     identities,
-    unfollow_subscription: {
-      is_active: unfollowActive,
-      channel: unfollowChannel,
-    },
     stats: {
       submissions_count: totalSubmissions,
       trakteer_orders_count: Number(tip?.count ?? 0),

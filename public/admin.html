@@ -85,17 +85,6 @@
           <button type="button" class="btn-ghost btn-sm" id="admin-settings-close">Tutup</button>
         </div>
 
-        <!-- Token Bot X diletakkan di paling atas dan terbuka secara default agar langsung terlihat -->
-        <details class="settings-item" id="bot-token-card" open style="border: 1px solid rgba(59, 130, 246, 0.4); background: rgba(59, 130, 246, 0.05); border-radius: 8px; padding: 0.8rem; margin-bottom: 0.8rem">
-          <summary style="font-weight: 600; cursor: pointer;">🔑 Token Bot X (@AE_menfess_bot / DM &amp; Chat)</summary>
-          <p class="meta" style="margin-top: 0.4rem">Token Bearer bot X (<code>xcbot_...</code> atau OAuth bot) untuk membalas DM, verifikasi follow, dan X Chat. Disimpan dengan enkripsi AES-256 di database.</p>
-          <div id="bot-token-status" class="meta" style="margin-top: 0.6rem; font-weight: 600;"></div>
-          <label for="bot-token-input" style="margin-top: 0.6rem">Token Bot X Baru</label>
-          <input id="bot-token-input" type="password" placeholder="xcbot_... atau Bearer token" autocomplete="off" />
-          <button type="button" id="bot-token-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan Token Bot</button>
-          <p id="bot-token-msg" class="msg"></p>
-        </details>
-
         <details class="settings-item" id="credit-card">
           <summary>Kredit Menfess</summary>
           <p class="meta" style="margin-top: 0.4rem">Bisa diisi User ID dari profil user (contoh: 18472918471), @handle X/Telegram, kode bayar MF-..., atau UUID. Delta positif menambah, negatif mengurangi (tidak di bawah 0).</p>
@@ -105,17 +94,6 @@
           <input id="credit-delta" type="number" value="10" />
           <button type="button" id="credit-grant" class="btn btn-sm" style="margin-top: 0.8rem">Simpan kredit</button>
           <p id="credit-msg" class="msg"></p>
-        </details>
-
-        <details class="settings-item" id="unfollow-pricing-card">
-          <summary>Tarif pelacak unfollow &amp; tools</summary>
-          <p class="meta" style="margin-top: 0.4rem">Biaya pendaftaran dan tiap notifikasi unfollow (keduanya dalam satuan Poin Tools).</p>
-          <label for="unfollow-signup-cost" style="margin-top: 0.6rem">Biaya daftar (Poin Tools)</label>
-          <input id="unfollow-signup-cost" type="number" min="0" max="1000" value="1" />
-          <label for="unfollow-event-cost" style="margin-top: 0.6rem">Biaya tiap notifikasi unfollow (Poin Tools)</label>
-          <input id="unfollow-event-cost" type="number" min="0" max="1000" value="1" />
-          <button type="button" id="unfollow-pricing-save" class="btn btn-sm" style="margin-top: 0.8rem">Simpan tarif</button>
-          <p id="unfollow-pricing-msg" class="msg"></p>
         </details>
 
         <details class="settings-item" id="unlink-card">
@@ -305,7 +283,7 @@
         <div class="row" style="margin-bottom: 0.8rem; align-items: center; justify-content: space-between;">
           <div>
             <h2 id="admin-users-title" style="margin: 0; font-size: 1.25rem;">👥 Direktori Pengguna (CRM)</h2>
-            <p class="meta" style="margin: 0.2rem 0 0;">Pantau seluruh pengguna terdaftar, status identitas X &amp; Telegram, langganan unfoll tracker, dan saldo kredit.</p>
+            <p class="meta" style="margin: 0.2rem 0 0;">Pantau seluruh pengguna terdaftar, status identitas X &amp; Telegram, dan saldo kredit.</p>
           </div>
           <div class="row" style="gap: 0.4rem;">
             <button type="button" class="btn-ghost btn-sm" id="users-refresh-btn">🔄 Segarkan</button>
@@ -324,10 +302,6 @@
             <div id="stat-active-users" style="font-size: 1.25rem; font-weight: 700; color: #38bdf8;">-</div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
-            <div class="meta" style="font-size: 0.75rem;">Unfoll Tracker</div>
-            <div id="stat-unfoll-subs" style="font-size: 1.25rem; font-weight: 700; color: #10b981;">-</div>
-          </div>
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border, #333); border-radius: 8px; padding: 0.6rem 0.8rem;">
             <div class="meta" style="font-size: 0.75rem;">Kredit Beredar</div>
             <div id="stat-circulating-credits" style="font-size: 1.25rem; font-weight: 700; color: #fbbf24;">-</div>
           </div>
@@ -344,11 +318,6 @@
             <option value="x">𝕏 Twitter / X</option>
             <option value="telegram">✈️ Telegram</option>
           </select>
-          <select id="users-unfollow-filter" style="padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.85rem;">
-            <option value="all">Semua Status Unfoll</option>
-            <option value="subscribed">Langganan Aktif</option>
-            <option value="unsubscribed">Belum Langganan</option>
-          </select>
           <input type="search" id="users-search" placeholder="Cari @handle, nama, ID profil, atau UUID…" style="flex: 1; min-width: 200px; padding: 0.35rem 0.6rem; font-size: 0.85rem;" />
         </div>
 
@@ -360,7 +329,6 @@
               <tr style="border-bottom: 1px solid var(--border, #333); text-align: left; background: rgba(255,255,255,0.03);">
                 <th style="padding: 0.5rem 0.75rem;">Pengguna &amp; Identitas</th>
                 <th style="padding: 0.5rem 0.75rem;">Saldo Kredit</th>
-                <th style="padding: 0.5rem 0.75rem;">Unfoll Tracker</th>
                 <th style="padding: 0.5rem 0.75rem;">Aktivitas</th>
                 <th style="padding: 0.5rem 0.75rem; text-align: right;">Aksi</th>
               </tr>

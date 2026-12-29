@@ -2,7 +2,6 @@
   bigint,
   boolean,
   customType,
-  date,
   index,
   integer,
   jsonb,
@@ -11,7 +10,6 @@
   primaryKey,
   text,
   timestamp,
-  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -144,27 +142,9 @@ export const platformSettings = pgTable("platform_settings", {
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey(),
   credits: integer("credits").notNull().default(0),
-  points: integer("points").notNull().default(0),
   profileTelegramChatId: bigint("profile_telegram_chat_id", { mode: "bigint" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
-
-export const currencyTransactions = pgTable(
-  "currency_transactions",
-  {
-    id: uuid("id").primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    currency: text("currency").notNull(), // 'credit' | 'point'
-    amount: integer("amount").notNull(),
-    action: text("action").notNull(), // 'menfess_submit' | 'menfess_reward' | 'convert_exchange' | 'unfollow_charge' | 'admin_adjust'
-    referenceId: text("reference_id"),
-    metadata: jsonb("metadata"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("currency_tx_account_idx").on(t.accountId)],
-);
 
 export const accountDetaches = pgTable("account_detaches", {
   id: uuid("id").primaryKey(),
@@ -190,24 +170,6 @@ export const senders = pgTable("senders", {
   banReason: text("ban_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
-
-export const senderXCredentials = pgTable(
-  "sender_x_credentials",
-  {
-    senderId: uuid("sender_id")
-      .primaryKey()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    xUserId: text("x_user_id").notNull(),
-    xUsername: text("x_username"),
-    xAccessTokenEnc: byteaCol("x_access_token_enc").notNull(),
-    xRefreshTokenEnc: byteaCol("x_refresh_token_enc"),
-    xTokenExpiresAt: timestamp("x_token_expires_at", { withTimezone: true }),
-    scope: text("scope"),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("sender_x_credentials_user_id_idx").on(t.xUserId)],
-);
 
 export const instantDetachRequests = pgTable(
   "instant_detach_requests",
@@ -361,29 +323,6 @@ export const webhookEvents = pgTable(
   ],
 );
 
-export const creatorMetricSnapshots = pgTable(
-  "creator_metric_snapshots",
-  {
-    id: uuid("id").primaryKey(),
-    senderId: uuid("sender_id")
-      .notNull()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    xUserId: text("x_user_id").notNull(),
-    followersCount: integer("followers_count").notNull().default(0),
-    followingCount: integer("following_count").notNull().default(0),
-    tweetCount: integer("tweet_count").notNull().default(0),
-    listedCount: integer("listed_count").notNull().default(0),
-    likeCount: integer("like_count").notNull().default(0),
-    activeFollowerCount: integer("active_follower_count"),
-    snapshotDate: date("snapshot_date").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("creator_metric_snapshots_sender_date_idx").on(t.senderId, t.snapshotDate),
-    index("creator_metric_snapshots_user_idx").on(t.xUserId, t.snapshotDate),
-  ],
-);
-
 export const apiUsage = pgTable(
   "api_usage",
   {
@@ -402,109 +341,5 @@ export const apiUsage = pgTable(
     index("api_usage_created_idx").on(t.createdAt),
     index("api_usage_operation_created_idx").on(t.operation, t.createdAt),
     index("api_usage_source_created_idx").on(t.source, t.createdAt),
-  ],
-);
-
-export const creatorFollowerEvents = pgTable(
-  "creator_follower_events",
-  {
-    id: uuid("id").primaryKey(),
-    senderId: uuid("sender_id")
-      .notNull()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    xUserId: text("x_user_id").notNull(),
-    eventType: text("event_type").notNull(),
-    targetUserId: text("target_user_id").notNull(),
-    targetUsername: text("target_username"),
-    targetDisplayName: text("target_display_name"),
-    targetAvatarUrl: text("target_avatar_url"),
-    isMutual: boolean("is_mutual").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("creator_follower_events_sender_idx").on(t.senderId, t.createdAt),
-    index("creator_follower_events_target_idx").on(t.targetUserId),
-  ],
-);
-
-export const creatorNotificationSettings = pgTable(
-  "creator_notification_settings",
-  {
-    senderId: uuid("sender_id")
-      .primaryKey()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    channel: text("channel").notNull().default("none"),
-    xDmOptinAt: timestamp("x_dm_optin_at", { withTimezone: true }),
-    xDmVerified: boolean("x_dm_verified").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("creator_notif_channel_idx").on(t.channel)],
-);
-
-export const creatorAiPersonas = pgTable(
-  "creator_ai_personas",
-  {
-    senderId: uuid("sender_id")
-      .primaryKey()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    xUserId: text("x_user_id").notNull(),
-    bio: text("bio"),
-    locationHint: text("location_hint"),
-    personaSummary: jsonb("persona_summary"),
-    styleCard: jsonb("style_card"),
-    sampleTweets: jsonb("sample_tweets").$type<string[]>().default([]),
-    status: text("status").notNull().default("ready"),
-    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("creator_ai_personas_expires_idx").on(t.expiresAt)],
-);
-
-export const creatorAiGenerations = pgTable(
-  "creator_ai_generations",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    senderId: uuid("sender_id")
-      .notNull()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    idempotencyKey: text("idempotency_key").notNull(),
-    kind: text("kind").notNull().default("generate"),
-    billing: text("billing").notNull(),
-    pointsCost: integer("points_cost").notNull().default(0),
-    status: text("status").notNull(),
-    angles: jsonb("angles"),
-    personaSnapshot: jsonb("persona_snapshot"),
-    errorCode: text("error_code"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    completedAt: timestamp("completed_at", { withTimezone: true }),
-  },
-  (t) => [
-    uniqueIndex("creator_ai_generations_sender_idempotency_idx").on(t.senderId, t.idempotencyKey),
-    index("creator_ai_generations_sender_created_idx").on(t.senderId, t.createdAt),
-  ],
-);
-
-export const saveabilityAudits = pgTable(
-  "saveability_audits",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    senderId: uuid("sender_id")
-      .notNull()
-      .references(() => senders.id, { onDelete: "cascade" }),
-    inputHash: text("input_hash").notNull(),
-    inputText: text("input_text").notNull(),
-    score: integer("score").notNull(),
-    breakdown: jsonb("breakdown").notNull(),
-    edits: jsonb("edits").notNull().default([]),
-    warnings: jsonb("warnings").notNull().default([]),
-    billing: text("billing").notNull(),
-    pointsCost: integer("points_cost").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("saveability_audits_sender_idx").on(t.senderId, t.createdAt),
-    index("saveability_audits_hash_idx").on(t.senderId, t.inputHash),
   ],
 );

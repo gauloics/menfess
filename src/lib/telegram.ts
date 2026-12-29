@@ -95,11 +95,6 @@ export type BotGuidanceOptions = {
   hasX: boolean;
   notice?: string;
   linkCode?: string;
-  unfollowSubActive?: boolean;
-  tgChannelActive?: boolean;
-  userPoints?: number;
-  xHandle?: string | null;
-  tgUsername?: string | null;
 };
 
 export function formatTelegramGuidance(
@@ -115,29 +110,6 @@ export function formatTelegramGuidance(
       buttonText: "🚀 Buka Mini App",
       url,
       parseMode: "HTML",
-    };
-  }
-
-  // When all unfollow tracker prerequisites are met for Telegram
-  if (input.hasX && input.unfollowSubActive && input.tgChannelActive) {
-    const greetingUser = input.tgUsername ? `@${input.tgUsername.replace(/^@/, "")}` : "Kak";
-    const xUser = input.xHandle ? `@${input.xHandle.replace(/^@/, "")}` : "akun X Anda";
-    const points = input.userPoints ?? 0;
-
-    const text =
-      `Halo ${greetingUser}! 🎉 Sempurna! Akun Telegram Anda telah tertaut dengan ${xUser} dan langganan pelacak unfollow aktif.\n\n` +
-      `📊 Status Akun Anda:\n` +
-      `• Saldo Poin Tools: ${points} Poin\n` +
-      `• Saluran Notifikasi Telegram: Aktif\n\n` +
-      `ℹ️ Informasi Fitur:\n` +
-      `Saat ini belum ada fitur lain yang dapat dilakukan melalui chat bot ini selain menerima notifikasi unfollow otomatis dan pengiriman menfess melalui Mini App.\n\n` +
-      `💡 Ada saran atau permintaan fitur baru? Silakan kirimkan DM langsung ke akun @AE_Confess di X.\n\n` +
-      `Kelola akun atau kirim menfess di Studio:\n👉 ${publicUrl}/profil`;
-
-    return {
-      text,
-      buttonText: "🚀 Buka Mini App",
-      url,
     };
   }
 

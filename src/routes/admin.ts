@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, inArray, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db/index.js";
@@ -8,13 +8,11 @@ import {
   admins,
   baseCredentials,
   bases,
-  creatorNotificationSettings,
   filterRules,
   oauthStates,
   payCodes,
   senderBaseBans,
   senders,
-  senderXCredentials,
   submissions,
   trakteerOrders,
 } from "../db/schema.js";
@@ -33,12 +31,8 @@ import { globalBotView } from "../lib/global-bot.js";
 import { issueAdminChatCode, notifyManualPost } from "../lib/manual-post.js";
 import { setUnlinkGraceHours, unlinkGraceHours } from "../lib/detach.js";
 import { followCacheDays, setFollowCacheDays } from "../lib/follows.js";
-import { getUnfollowCosts, getUnfollowPricingTier, setUnfollowCosts, setUnfollowPricingTier } from "../lib/unfollow-pricing.js";
 import { listTrakteerHistory } from "../lib/trakteer.js";
 import { calculatePagination, formatUserCrmItem } from "../lib/admin-crm.js";
-import { getActiveBotToken, setActiveBotToken } from "../lib/bot-notification.js";
-import { ensureBotActivitySubscriptions } from "../lib/x-activity.js";
-import { ensureBotChatKeys } from "../lib/x-chat.js";
 import { liveAccess } from "../worker.js";
 import { authorizeUrl, BASE_SCOPES, deleteTweet, newOAuthState, pkcePair } from "../lib/x-oauth.js";
 
@@ -618,9 +612,6 @@ admin.get("/settings", async (c) => {
     ok: true,
     unlink_grace_hours: await unlinkGraceHours(),
     follow_cache_days: await followCacheDays(),
-    unfollow_pricing_tier: await getUnfollowPricingTier(),
-    has_x_bot_token: Boolean(await getActiveBotToken()),
-    ...(await getUnfollowCosts()),
   });
 });
 
@@ -629,61 +620,18 @@ admin.put("/settings", async (c) => {
     .object({
       unlink_grace_hours: z.number().int().min(1).max(720).optional(),
       follow_cache_days: z.number().int().min(1).max(365).optional(),
-      unfollow_pricing_tier: z.enum(["free", "discount", "full"]).optional(),
-      unfollow_signup_cost: z.number().int().min(0).max(1000).optional(),
-      unfollow_event_cost: z.number().int().min(0).max(1000).optional(),
-      x_bot_bearer_token: z.string().min(5).optional(),
     })
     .parse(await c.req.json());
-    if (
-      body.unlink_grace_hours == null &&
-      body.follow_cache_days == null &&
-      body.unfollow_pricing_tier == null &&
-      body.unfollow_signup_cost == null &&
-      body.unfollow_event_cost == null &&
-      body.x_bot_bearer_token == null
-    ) {
+    if (body.unlink_grace_hours == null && body.follow_cache_days == null) {
       throw new ApiError("BODY_REQUIRED", { message: "Tidak ada pengaturan yang diubah." });
     }
     const hours = body.unlink_grace_hours == null ? await unlinkGraceHours() : await setUnlinkGraceHours(body.unlink_grace_hours);
     const days = body.follow_cache_days == null ? await followCacheDays() : await setFollowCacheDays(body.follow_cache_days);
-    const unfollowTier =
-      body.unfollow_pricing_tier == null
-        ? await getUnfollowPricingTier()
-        : await setUnfollowPricingTier(body.unfollow_pricing_tier);
-    const currentCosts = await getUnfollowCosts();
-    const unfollowCosts =
-      body.unfollow_signup_cost == null && body.unfollow_event_cost == null
-        ? currentCosts
-        : await setUnfollowCosts(body.unfollow_signup_cost ?? currentCosts.signupCost, body.unfollow_event_cost ?? currentCosts.eventCost);
-    if (body.x_bot_bearer_token != null) {
-      await setActiveBotToken(body.x_bot_bearer_token.trim());
-    }
     return c.json({
       ok: true,
       unlink_grace_hours: hours,
       follow_cache_days: days,
-      unfollow_pricing_tier: unfollowTier,
-      signupCost: unfollowCosts.signupCost,
-      eventCost: unfollowCosts.eventCost,
-      has_x_bot_token: Boolean(await getActiveBotToken()),
     });
-});
-
-admin.post("/bot-token", async (c) => {
-  const body = z.object({ token: z.string().min(10) }).parse(await c.req.json());
-  await setActiveBotToken(body.token.trim());
-  return c.json({ ok: true, message: "Token bot X berhasil diperbarui." });
-});
-
-admin.post("/x/sync-subscriptions", async (c) => {
-  const result = await ensureBotActivitySubscriptions();
-  return c.json(result);
-});
-
-admin.post("/x/sync-chat-keys", async (c) => {
-  const result = await ensureBotChatKeys();
-  return c.json(result);
 });
 
 admin.get("/trakteer/history", async (c) => {
@@ -826,21 +774,12 @@ admin.get("/users/stats", async (c) => {
       ),
     );
 
-  const [unfollowSubsRes] = await db
-    .select({
-      val: sql<number>`count(distinct coalesce(${senders.accountId}, ${senders.id}))`,
-    })
-    .from(creatorNotificationSettings)
-    .innerJoin(senders, eq(senders.id, creatorNotificationSettings.senderId))
-    .where(ne(creatorNotificationSettings.channel, "none"));
-
   return c.json({
     ok: true,
     stats: {
       total_accounts: Number(totalAccountsRes?.val ?? 0),
       total_senders: Number(totalSendersRes?.val ?? 0),
       active_users_7d: Number(activeUsersRes?.val ?? 0),
-      unfollow_subscribers: Number(unfollowSubsRes?.val ?? 0),
       circulating_credits: Number(totalCreditsRes?.val ?? 0),
       total_submissions: Number(totalSubmissionsRes?.val ?? 0),
     },
@@ -850,7 +789,6 @@ admin.get("/users/stats", async (c) => {
 admin.get("/users", async (c) => {
   const q = c.req.query("q")?.trim();
   const channel = c.req.query("channel")?.trim().toLowerCase();
-  const unfollow = c.req.query("unfollow")?.trim().toLowerCase();
   const pagination = calculatePagination(
     0, // updated after total query
     Number(c.req.query("page") || 1),
@@ -897,22 +835,6 @@ admin.get("/users", async (c) => {
     conditions.push(or(inArray(accounts.id, tgSenders), sql`${accounts.profileTelegramChatId} IS NOT NULL`));
   }
 
-  if (unfollow === "subscribed") {
-    const subscribedSenders = db
-      .select({ accountId: senders.accountId })
-      .from(senders)
-      .innerJoin(creatorNotificationSettings, eq(creatorNotificationSettings.senderId, senders.id))
-      .where(ne(creatorNotificationSettings.channel, "none"));
-    conditions.push(inArray(accounts.id, subscribedSenders));
-  } else if (unfollow === "unsubscribed") {
-    const subscribedSenders = db
-      .select({ accountId: senders.accountId })
-      .from(senders)
-      .innerJoin(creatorNotificationSettings, eq(creatorNotificationSettings.senderId, senders.id))
-      .where(ne(creatorNotificationSettings.channel, "none"));
-    conditions.push(sql`${accounts.id} NOT IN (${subscribedSenders})`);
-  }
-
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const [totalRes] = await db
@@ -949,24 +871,6 @@ admin.get("/users", async (c) => {
     .orderBy(desc(senders.createdAt));
 
   const senderIds = senderRows.map((s) => s.id);
-
-  const notifRows =
-    senderIds.length > 0
-      ? await db
-          .select()
-          .from(creatorNotificationSettings)
-          .where(inArray(creatorNotificationSettings.senderId, senderIds))
-      : [];
-  const notifMap = new Map(notifRows.map((n) => [n.senderId, n]));
-
-  const credRows =
-    senderIds.length > 0
-      ? await db
-          .select({ senderId: senderXCredentials.senderId, xUsername: senderXCredentials.xUsername })
-          .from(senderXCredentials)
-          .where(inArray(senderXCredentials.senderId, senderIds))
-      : [];
-  const credMap = new Map(credRows.map((cr) => [cr.senderId, cr]));
 
   const subStats =
     senderIds.length > 0
@@ -1006,8 +910,6 @@ admin.get("/users", async (c) => {
     return formatUserCrmItem(
       acc,
       userSenders,
-      notifMap,
-      credMap,
       subMap,
       tipMap.get(acc.id),
     );

@@ -8,7 +8,6 @@ import { db } from "./db/index.js";
 import { ApiError, errorBody, errorCatalog } from "./lib/errors.js";
 import { activityRoutes } from "./routes/activity.js";
 import { admin } from "./routes/admin.js";
-import { analytics } from "./routes/analytics.js";
 import { auth } from "./routes/auth.js";
 import { publicRoutes } from "./routes/public.js";
 import { telegramRoutes } from "./routes/telegram.js";
@@ -65,13 +64,10 @@ app.get("/tg", async (c) => {
 });
 app.get("/b/:slug", async (c) => c.html(await page("index.html")));
 app.get("/linked", async (c) => c.html(await page("linked.html")));
-app.get("/profil", async (c) => {
-  c.header("X-Robots-Tag", "noindex, nofollow");
-  return c.html(await page("analytics.html"));
-});
-app.get("/tools", (c) => c.redirect("/profil", 302));
-app.get("/analytics", (c) => c.redirect("/profil", 302));
-app.get("/analytics.html", (c) => c.redirect("/profil", 302));
+app.get("/profil", (c) => c.redirect("/dashboard", 302));
+app.get("/tools", (c) => c.redirect("/dashboard", 302));
+app.get("/analytics", (c) => c.redirect("/dashboard", 302));
+app.get("/analytics.html", (c) => c.redirect("/dashboard", 302));
 app.get("/admin", async (c) => {
   c.header("X-Robots-Tag", "noindex, nofollow");
   return c.html(await page("admin.html"));
@@ -90,7 +86,6 @@ app.get("/v1/health", async (c) => {
 
 app.route("/v1", activityRoutes);
 app.route("/", activityRoutes);
-app.route("/v1/analytics", analytics);
 app.route("/v1", auth);
 app.route("/v1", publicRoutes);
 app.route("/v1", telegramRoutes);

@@ -64,7 +64,6 @@ export async function mergeAccountInto(sourceAccountId: string, targetAccountId:
     .update(accounts)
     .set({
       credits: target.credits + source.credits,
-      points: (target.points ?? 0) + (source.points ?? 0),
       profileTelegramChatId: target.profileTelegramChatId ?? source.profileTelegramChatId,
     })
     .where(eq(accounts.id, targetAccountId));
